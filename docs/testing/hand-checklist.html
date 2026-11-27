@@ -162,8 +162,8 @@ const PHASES = [
     ['run-cli', 'In a terminal: `.\\cli.cmd status`, `.\\cli.cmd close`, `.\\cli.cmd open`', '"running 0.1.0 profile=dev …"; the window closes (tray stays) and reopens.', '', 'run-scripts'],
     ['run-quit', 'Tray icon, right-click, Quit', 'The icon and the process go away. `.\\cli.cmd status` says not running.', '', 'm1-skeleton'],
     ['run-icon', 'Look at the tray icon on a light and a dark taskbar, then the title bar, taskbar button and Alt+Tab', 'A crisp Ochre ring everywhere, with no grey or dark fringe.', 'h', 'app-icon'],
-    ['run-dpi', 'Change display scale to 125% or 150%, restart Ochre', 'The tray ring stays crisp.', 'h', 'app-icon'],
-    ['run-headless', 'Next time Claude tests headless, look at the tray and left-click it', 'A greyed icon with a blue badge, "headless test run" in its tooltip, and a notification explaining instead of a window.', 'h', 'dev-headless-tray'],
+    ['run-dpi', 'Change display scale to 125% or 150% without signing out, restart Ochre; then change it again while Ochre runs', 'The tray ring stays crisp, as sharp as Shrike\'s.', 'h', 'app-icon'],
+    ['run-headless', '`.\\cli.cmd quit`, then `.\\run.cmd -Headless`; look at the tray and left-click it. `.\\cli.cmd quit` when done', 'A greyed icon with a blue badge, "headless test run" in its tooltip, and a notification explaining instead of a window.', 'h', 'dev-headless-tray'],
   ]],
   ['tasks', 'Tasks', 'Creating and editing tasks. Task files live in `%APPDATA%\\Ochre-dev\\tasks`.', [
     ['t-create', 'Tasks, + (New task): a title, a markdown description and the ochre-test path as its repo, Create', 'The task opens with its notes and repo. Pressing Esc in the dialog instead creates nothing.', 'c', 'm1-tasks-ui'],

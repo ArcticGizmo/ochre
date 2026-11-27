@@ -1,23 +1,20 @@
-using System.Runtime.InteropServices;
-
 namespace Ochre.Platform.Windows.Shell;
 
 /// <summary>
 /// Ochre's icon, from the frames tools/Ochre.IconGen renders out of ochre.svg. Both icons live for the whole process.
 /// </summary>
-internal static partial class AppIcon
+internal static class AppIcon
 {
-    private const int SmCxSmIcon = 49;
+    private const int TraySize = 32;
 
     /// <summary>
-    /// The notification area shows a small icon at the system DPI. Handing it the frame drawn for exactly that size
-    /// keeps Windows from shrinking a larger one, which is what blurs tray icons.
+    /// Explorer draws the tray icon at the taskbar's current scale, which the process can't rely on reading: the system
+    /// DPI is fixed at sign-in. A 32 px frame is only ever shrunk, up to 200 %, and a stretched frame is what blurs.
     /// </summary>
     public static Icon Tray()
     {
-        var size = GetSystemMetricsForDpi(SmCxSmIcon, GetDpiForSystem());
         using var stream = Open("ochre.ico");
-        return new Icon(stream, size, size);
+        return new Icon(stream, TraySize, TraySize);
     }
 
     /// <summary>
@@ -68,10 +65,4 @@ internal static partial class AppIcon
 
     private static Stream Open(string name) =>
         typeof(AppIcon).Assembly.GetManifestResourceStream($"Ochre.Assets.{name}") ?? throw new InvalidOperationException($"missing resource {name}");
-
-    [LibraryImport("user32.dll")]
-    private static partial int GetSystemMetricsForDpi(int index, uint dpi);
-
-    [LibraryImport("user32.dll")]
-    private static partial uint GetDpiForSystem();
 }

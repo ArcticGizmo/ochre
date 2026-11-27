@@ -43,6 +43,32 @@ public sealed record SessionRefDto(string Id, string Cwd, string Binding, string
 
 public sealed record ParkDto(string At, string Note);
 
+[JsonConverter(typeof(JsonStringEnumConverter<TaskSectionKindDto>))]
+public enum TaskSectionKindDto
+{
+    [JsonStringEnumMemberName("free")]
+    Free,
+
+    [JsonStringEnumMemberName("plan")]
+    Plan,
+
+    [JsonStringEnumMemberName("log")]
+    Log,
+
+    [JsonStringEnumMemberName("block")]
+    Block,
+}
+
+/// <summary>One section of the task's body, in file order (ADR 0016).</summary>
+/// <param name="Name">The heading without its markers; empty for the untitled text at the top.</param>
+/// <param name="Id">The reserved id that gives the section its meaning, e.g. <c>plan</c> or <c>agents</c>.</param>
+/// <param name="Classes">Display hints, e.g. <c>collapsed</c>, <c>checklist</c>; unknown ones too.</param>
+/// <param name="Body">Markdown, for a free section; the raw lines for the others.</param>
+/// <param name="Duplicate">A second plan, log or block marker, shown as free text.</param>
+public sealed record TaskSectionDto(string Name, string? Id, IReadOnlyList<string> Classes, TaskSectionKindDto Kind, string Body, bool Duplicate);
+
+/// <param name="Sections">The body's sections in file order; the plan's steps are in <see cref="Plan"/>.</param>
+/// <param name="AgentChangedNotes">An agent added to the section called Notes since the user last reviewed.</param>
 public sealed record TaskDetail(
     string Id,
     string Title,
@@ -56,7 +82,7 @@ public sealed record TaskDetail(
     ParkDto? Park,
     IReadOnlyList<PlanItemDto> Plan,
     string PlanText,
-    string Notes,
+    IReadOnlyList<TaskSectionDto> Sections,
     IReadOnlyList<string> Log,
     IReadOnlyList<string> AgentChangedItems,
     bool AgentChangedNotes,
@@ -70,8 +96,25 @@ public sealed record TaskIdRequest(string Id);
 /// <param name="Notes">The description; becomes the task's Notes section.</param>
 public sealed record CreateTaskRequest(string Title, string? Notes, IReadOnlyList<string>? Repos);
 
-/// <summary>Only the fields that are present change.</summary>
-public sealed record UpdateTaskRequest(string Id, string? Title, string? Notes, IReadOnlyList<string>? Repos);
+/// <summary>Only the fields that are present change. Section text changes through the section messages.</summary>
+public sealed record UpdateTaskRequest(string Id, string? Title, IReadOnlyList<string>? Repos);
+
+// Sections are named by their heading (case doesn't matter); an empty name is the untitled text at the top.
+
+public sealed record SectionTextRequest(string Id, string Name, string Text);
+
+/// <param name="SectionId">A reserved id (<c>plan</c>, <c>agents</c>, a module's) to place that block; absent for text.</param>
+/// <param name="After">The section to add it after; empty for the top; absent for just before the log.</param>
+public sealed record AddSectionRequest(string Id, string Name, string? SectionId, IReadOnlyList<string>? Classes, string? After, string? Text);
+
+public sealed record RenameSectionRequest(string Id, string Name, string NewName);
+
+/// <param name="Direction">-1 moves it up, 1 down.</param>
+public sealed record MoveSectionRequest(string Id, string Name, int Direction);
+
+public sealed record SectionClassRequest(string Id, string Name, string Class, bool On);
+
+public sealed record SectionRequest(string Id, string Name);
 
 public sealed record SetStateRequest(string Id, TaskStateDto State);
 

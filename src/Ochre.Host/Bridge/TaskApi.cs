@@ -6,7 +6,7 @@ namespace Ochre.Host.Bridge;
 
 /// <summary>
 /// Task messages from the UI. The UI acts as the user, so it may do what agents may not (change state, edit
-/// notes); every input is still validated here because the renderer is untrusted.
+/// sections); every input is still validated here because the renderer is untrusted.
 /// </summary>
 internal static class TaskApi
 {
@@ -86,15 +86,6 @@ internal static class TaskApi
                 doc.Title = title;
                 changes.Add("renamed");
             }
-            if (r.Notes is { } notes)
-            {
-                if (notes.Length > MaxNotes) throw new BridgeRejectException("notes too long");
-                if (notes.Trim() != doc.Notes)
-                {
-                    doc.SetNotes(notes);
-                    changes.Add("edited notes");
-                }
-            }
             if (r.Repos is { } repos)
             {
                 var clean = ValidRepos(repos);
@@ -105,6 +96,47 @@ internal static class TaskApi
                 }
             }
             return changes.Count == 0 ? null : string.Join(", ", changes);
+        }));
+
+        // Section edits (ADR 0016). The rules (no # or ## in a body, one plan, unique names) live in TaskDocument and
+        // come back as TaskEditException, which Update turns into a refusal the page shows as it is.
+        bridge.Handle("tasks.setSectionText", j.SectionTextRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
+        {
+            if (r.Text.Length > MaxNotes) throw new BridgeRejectException("the text is too long");
+            var current = doc.Sections.FirstOrDefault(s => SameName(s.Name, r.Name))?.Body ?? "";
+            if (Normalised(r.Text) == Normalised(current)) return null;
+            doc.SetSectionBody(r.Name, r.Text);
+            return $"edited {Called(r.Name)}";
+        }));
+
+        bridge.Handle("tasks.addSection", j.AddSectionRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
+        {
+            if (r.Text is { Length: > MaxNotes }) throw new BridgeRejectException("the text is too long");
+            if (r.Classes is { Count: > 8 }) throw new BridgeRejectException("too many display options");
+            doc.AddSection(r.Name, r.SectionId, r.Classes, r.After, r.Text ?? "");
+            return $"added section {r.Name.Trim()}";
+        }));
+
+        bridge.Handle("tasks.renameSection", j.RenameSectionRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
+        {
+            if (SameName(r.Name, r.NewName) && r.Name.Trim() == r.NewName.Trim()) return null;
+            doc.RenameSection(r.Name, r.NewName);
+            return $"renamed {Called(r.Name)} to {r.NewName.Trim()}";
+        }));
+
+        bridge.Handle("tasks.moveSection", j.MoveSectionRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
+        {
+            if (r.Direction is not (-1 or 1)) throw new BridgeRejectException("direction is -1 or 1");
+            return doc.MoveSection(r.Name, r.Direction) ? $"moved {Called(r.Name)} {(r.Direction < 0 ? "up" : "down")}" : null;
+        }));
+
+        bridge.Handle("tasks.setSectionClass", j.SectionClassRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
+            doc.SetSectionClass(r.Name, r.Class, r.On) ? $"{(r.On ? "set" : "cleared")} {r.Class} on {Called(r.Name)}" : null));
+
+        bridge.Handle("tasks.removeSection", j.SectionRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
+        {
+            doc.RemoveSection(r.Name);
+            return $"removed section {r.Name.Trim()}";
         }));
 
         bridge.Handle("tasks.setState", j.SetStateRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
@@ -183,6 +215,20 @@ internal static class TaskApi
         return clean;
     }
 
+    private static bool SameName(string a, string b) => a.Trim().Equals(b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string Called(string name) => name.Trim().Length == 0 ? "the untitled text" : name.Trim();
+
+    private static string Normalised(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+
+    private static TaskSectionDto ToDto(TaskSection s) => new(s.Name, s.Id, s.Classes, s.Kind switch
+    {
+        TaskSectionKind.Plan => TaskSectionKindDto.Plan,
+        TaskSectionKind.Log => TaskSectionKindDto.Log,
+        TaskSectionKind.Block => TaskSectionKindDto.Block,
+        _ => TaskSectionKindDto.Free,
+    }, s.Body, s.Duplicate);
+
     private static TaskState FromDto(TaskStateDto s) => s switch
     {
         TaskStateDto.Active => TaskState.Active,
@@ -225,7 +271,7 @@ internal static class TaskApi
             doc.Park is { } p ? new ParkDto(Iso(p.At)!, p.Note) : null,
             doc.Plan.Select(ToDto).ToList(),
             doc.PlanText,
-            doc.Notes,
+            doc.Sections.Select(ToDto).ToList(),
             doc.Log.Select(l => l.Text).ToList(),
             unreviewed.PlanItems,
             unreviewed.Notes,

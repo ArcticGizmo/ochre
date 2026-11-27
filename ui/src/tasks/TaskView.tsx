@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type ComponentType } from 'react';
-import { on, request, type PlanItemDto, type TaskDetail, type TaskStateDto } from '../bridge';
+import { Fragment, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { on, request, type PlanItemDto, type TaskDetail, type TaskSectionDto, type TaskStateDto } from '../bridge';
 import { ConfirmDialog } from '../Dialog';
 import { renderMarkdown } from '../markdown';
 import { Menu } from '../Menu';
@@ -12,14 +12,18 @@ import { LinkSuggestions } from '../sessions/OutsideSessions';
 import type { AppContext, FolderStatuses, TaskSectionProps } from '../modules';
 import { TaskFolders } from '../worktrees/TaskFolders';
 import { agentStatus, agentWord, ParkNote, sessionName, stateLabel, states, when } from './present';
+import { chipsFor, FreeSection, SectionHeading, SectionShell } from './sections';
 
 interface Props {
   id: string;
   /** The agent whose thread this window shows in place of the task; per window, so two windows can differ. */
   openSession: string | null;
   onOpenSession: (sessionId: string | null) => void;
-  /** Sections the running modules add below Agents (ADR 0012). */
-  sections: { id: string; Section: ComponentType<TaskSectionProps> }[];
+  /**
+   * Blocks the running modules add to the task (ADR 0012), each placed by a `{#blockId}` heading in the task file
+   * (ADR 0016), else in its default place after Agents.
+   */
+  sections: { id: string; blockId: string; Section: ComponentType<TaskSectionProps> }[];
   /** What the running modules add beside the Agents heading. */
   agentsActions: { id: string; Section: ComponentType<TaskSectionProps> }[];
   /** What the running modules show beside each repo and worktree. */
@@ -85,8 +89,10 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   if (openSession)
     return <SessionView key={openSession} id={openSession} backLabel={task.id} parkNote={task.park?.note ?? null} onBack={() => onOpenSession(null)} onError={onError} />;
 
-  const update = (fields: { title?: string; notes?: string; repos?: string[] }) =>
-    run(request('tasks.update', { id, title: fields.title ?? null, notes: fields.notes ?? null, repos: fields.repos ?? null }));
+  const update = (fields: { title?: string; repos?: string[] }) => run(request('tasks.update', { id, title: fields.title ?? null, repos: fields.repos ?? null }));
+
+  // Throws, so the editor can keep the draft and show why it was refused.
+  const setText = async (name: string, text: string) => setTask(await request('tasks.setSectionText', { id, name, text }));
 
   function chooseState(s: TaskStateDto) {
     if (!task || s === task.state) return;
@@ -94,6 +100,164 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     if (s === 'parked') setParking(true);
     else if (s === 'done') setConfirmDone(true);
     else void run(request('tasks.setState', { id, state: s }));
+  }
+
+  // Live blocks, in their default order. A `{#id}` heading in the file places one there and names it; the rest show
+  // just before the log, as the page always laid them out.
+  type Block = { id: string; render: (title: string | null, chips: string[], collapsed: boolean) => ReactNode };
+  const blocks: Block[] = [
+    {
+      id: 'repos',
+      render: (title, chips, collapsed) => (
+        <SectionShell title={title ?? 'Repos'} chips={chips} collapsed={collapsed}>
+          <TaskFolders taskId={task.id} repos={task.repos} worktrees={task.worktrees} statuses={folderStatuses} ctx={ctx} onSaveRepos={(repos) => update({ repos })} />
+        </SectionShell>
+      ),
+    },
+    {
+      id: 'agents',
+      render: (title, chips, collapsed) => (
+        <SectionShell
+          title={title ?? 'Agents'}
+          chips={chips}
+          collapsed={collapsed}
+          actions={agentsActions.map(({ id: moduleId, Section }) => (
+            <Section key={moduleId} task={task} ctx={ctx} />
+          ))}
+        >
+          {task.sessions.length === 0 ? (
+            <p className="empty">No agents yet.</p>
+          ) : (
+            <ul className="plain agents">
+              {task.sessions.map((s) => {
+                const status = agentStatus(s.id, live);
+                return (
+                  <li key={s.id}>
+                    <span className={`status status-${status}`}>
+                      <span className="dot" />
+                      {agentWord(status)}
+                    </span>
+                    <span className="who">{sessionName(s)}</span>
+                    {s.binding === 'confirmed' && <span className="tag-outside">outside Ochre</span>}
+                    <PathText path={s.cwd} />
+                    <code title={s.id}>{s.id.slice(0, 8)}</code>
+                    {status !== 'ended' && (
+                      <button className="link" onClick={() => onOpenSession(s.id)}>
+                        Open
+                      </button>
+                    )}
+                    {s.binding === 'confirmed' && (
+                      <button className="link" title="Take this session off the task; it carries on outside Ochre" onClick={() => request('sessions.unbind', { id: s.id }).catch((e: Error) => onError(e.message))}>
+                        Unlink
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <button className="start-agent" onClick={() => setStartingAgent(true)}>
+            Start agent
+          </button>
+        </SectionShell>
+      ),
+    },
+    ...sections.map(({ id: moduleId, blockId, Section }) => ({
+      id: blockId,
+      render: (title: string | null, chips: string[]) => <Section key={moduleId} task={task} ctx={ctx} heading={title === null ? undefined : <SectionHeading title={title} chips={chips} />} />,
+    })),
+    {
+      id: 'links',
+      render: (title, chips, collapsed) =>
+        (title !== null || task.links.length > 0) && (
+          <SectionShell title={title ?? 'Links'} chips={chips} collapsed={collapsed}>
+            {task.links.length === 0 ? (
+              <p className="empty">No links.</p>
+            ) : (
+              <ul className="plain">
+                {task.links.map((l) => (
+                  <li key={l.id}>
+                    <span className="kind">{l.kind}</span> {l.ref}
+                    {l.title && <> - {l.title}</>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionShell>
+        ),
+    },
+  ];
+
+  const plan = (s: TaskSectionDto | null) => (
+    <SectionShell title={s?.name || 'Plan'} chips={s ? chipsFor(s, true) : []} collapsed={s?.classes.includes('collapsed') ?? false}>
+      {task.planText && <div className="markdown plan-text" dangerouslySetInnerHTML={{ __html: renderMarkdown(task.planText) }} />}
+      <Plan
+        items={task.plan}
+        agentChanged={task.agentChangedItems}
+        onCheck={(itemId, done) => run(request('plan.check', { id, itemId, done }))}
+        onAdd={(text, parentId) => run(request('plan.add', { id, text, parentId }))}
+      />
+    </SectionShell>
+  );
+
+  const log = (s: TaskSectionDto) => (
+    <section>
+      <details>
+        <summary>
+          {s.name || 'Log'} ({task.log.length})
+          {s.id === 'log' && <span className="section-chip">log</span>}
+        </summary>
+        <ul className="log">
+          {[...task.log].reverse().map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+
+  /** The task's sections in file order (ADR 0016), with the plan and the unplaced blocks where they belong. */
+  function body() {
+    if (!task) return null;
+    const placed = new Set(task.sections.flatMap((s) => (s.kind === 'block' && s.id ? [s.id] : [])));
+    const out: ReactNode[] = [];
+    // A task with no plan still offers one where adding a step will put it: at the top.
+    let planShown = task.sections.some((s) => s.kind === 'plan');
+    let unplacedShown = false;
+    const showPlan = () => {
+      planShown = true;
+      out.push(<Fragment key="plan:new">{plan(null)}</Fragment>);
+    };
+    const showUnplaced = () => {
+      unplacedShown = true;
+      for (const b of blocks) if (!placed.has(b.id)) out.push(<Fragment key={`block:${b.id}`}>{b.render(null, [], false)}</Fragment>);
+    };
+
+    task.sections.forEach((s, i) => {
+      const key = `${i}:${s.name}`;
+      if (!planShown && s.name !== '') showPlan();
+      if (s.kind === 'plan') return out.push(<Fragment key={key}>{plan(s)}</Fragment>);
+      if (s.kind === 'log') {
+        if (!unplacedShown) showUnplaced();
+        return out.push(<Fragment key={key}>{log(s)}</Fragment>);
+      }
+      const block = s.kind === 'block' ? blocks.find((b) => b.id === s.id) : undefined;
+      if (block) return out.push(<Fragment key={key}>{block.render(s.name, chipsFor(s, true), s.classes.includes('collapsed'))}</Fragment>);
+      // A marker for a block that isn't here (its module is off) places nothing; text under it still shows.
+      if (s.kind === 'block' && !s.body) return;
+      out.push(
+        <FreeSection
+          key={key}
+          section={s}
+          chips={chipsFor(s, false)}
+          agentChanged={task.agentChangedNotes && s.name.trim().toLowerCase() === 'notes'}
+          onSave={s.kind === 'free' ? (text) => setText(s.name, text) : undefined}
+        />,
+      );
+    });
+    if (!planShown) showPlan();
+    if (!unplacedShown) showUnplaced();
+    return out;
   }
 
   return (
@@ -224,110 +388,21 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         </div>
       )}
 
-      <section>
-        <h3>Plan</h3>
-        {task.planText && <div className="markdown plan-text" dangerouslySetInnerHTML={{ __html: renderMarkdown(task.planText) }} />}
-        <Plan
-          items={task.plan}
-          agentChanged={task.agentChangedItems}
-          onCheck={(itemId, done) => run(request('plan.check', { id, itemId, done }))}
-          onAdd={(text, parentId) => run(request('plan.add', { id, text, parentId }))}
-        />
-      </section>
+      {body()}
 
-      <section className={task.agentChangedNotes ? 'agent-changed-notes' : undefined}>
-        <h3>Notes{task.agentChangedNotes && <span className="agent-tag">agent</span>}</h3>
-        <Notes notes={task.notes} onSave={(notes) => update({ notes })} />
-      </section>
-
-      <section>
-        <h3>Repos</h3>
-        <TaskFolders taskId={task.id} repos={task.repos} worktrees={task.worktrees} statuses={folderStatuses} ctx={ctx} onSaveRepos={(repos) => update({ repos })} />
-      </section>
-
-      <section>
-        <div className="section-head">
-          <h3>Agents</h3>
-          {agentsActions.map(({ id: moduleId, Section }) => (
-            <Section key={moduleId} task={task} ctx={ctx} />
-          ))}
-        </div>
-        {task.sessions.length === 0 ? (
-          <p className="empty">No agents yet.</p>
-        ) : (
-          <ul className="plain agents">
-            {task.sessions.map((s) => {
-              const status = agentStatus(s.id, live);
-              return (
-                <li key={s.id}>
-                  <span className={`status status-${status}`}>
-                    <span className="dot" />
-                    {agentWord(status)}
-                  </span>
-                  <span className="who">{sessionName(s)}</span>
-                  {s.binding === 'confirmed' && <span className="tag-outside">outside Ochre</span>}
-                  <PathText path={s.cwd} />
-                  <code title={s.id}>{s.id.slice(0, 8)}</code>
-                  {status !== 'ended' && (
-                    <button className="link" onClick={() => onOpenSession(s.id)}>
-                      Open
-                    </button>
-                  )}
-                  {s.binding === 'confirmed' && (
-                    <button className="link" title="Take this session off the task; it carries on outside Ochre" onClick={() => request('sessions.unbind', { id: s.id }).catch((e: Error) => onError(e.message))}>
-                      Unlink
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <button className="start-agent" onClick={() => setStartingAgent(true)}>
-          Start agent
-        </button>
-        <StartAgentDialog
-          open={startingAgent}
-          taskId={task.id}
-          title={task.title}
-          repos={task.repos}
-          worktrees={task.worktrees}
-          onClose={() => setStartingAgent(false)}
-          onStarted={(sessionId) => {
-            setStartingAgent(false);
-            onOpenSession(sessionId);
-          }}
-        />
-      </section>
-
-      {sections.map(({ id: moduleId, Section }) => (
-        <Section key={moduleId} task={task} ctx={ctx} />
-      ))}
-
-      {task.links.length > 0 && (
-        <section>
-          <h3>Links</h3>
-          <ul className="plain">
-            {task.links.map((l) => (
-              <li key={l.id}>
-                <span className="kind">{l.kind}</span> {l.ref}
-                {l.title && <> - {l.title}</>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section>
-        <details>
-          <summary>Log ({task.log.length})</summary>
-          <ul className="log">
-            {[...task.log].reverse().map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-        </details>
-      </section>
+      {/* Outside the Agents block, which can sit anywhere on the page or nowhere. */}
+      <StartAgentDialog
+        open={startingAgent}
+        taskId={task.id}
+        title={task.title}
+        repos={task.repos}
+        worktrees={task.worktrees}
+        onClose={() => setStartingAgent(false)}
+        onStarted={(sessionId) => {
+          setStartingAgent(false);
+          onOpenSession(sessionId);
+        }}
+      />
     </article>
   );
 }
@@ -432,43 +507,3 @@ function StepInput({ placeholder, autoFocus, onSubmit, onCancel }: { placeholder
   );
 }
 
-function Notes({ notes, onSave }: { notes: string; onSave: (notes: string) => void }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(notes);
-
-  if (editing) {
-    return (
-      <div className="notes-edit">
-        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={10} autoFocus />
-        <div className="actions">
-          <button
-            onClick={() => {
-              onSave(draft);
-              setEditing(false);
-            }}
-          >
-            Save
-          </button>
-          <button className="link" onClick={() => setEditing(false)}>
-            Cancel
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="notes">
-      {notes ? <div className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(notes) }} /> : <p className="empty">No notes.</p>}
-      <button
-        className="link"
-        onClick={() => {
-          setDraft(notes);
-          setEditing(true);
-        }}
-      >
-        Edit notes
-      </button>
-    </div>
-  );
-}

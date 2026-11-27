@@ -25,6 +25,8 @@ export type ResolutionDto = 'pending' | 'allowed' | 'denied' | 'expired' | 'answ
 
 export type SessionStatusDto = 'idle' | 'busy' | 'waiting' | 'dormant';
 
+export type TaskSectionKindDto = 'free' | 'plan' | 'log' | 'block';
+
 export type TaskStateDto = 'backlog' | 'active' | 'parked' | 'done';
 
 export type ToolStatusDto = 'running' | 'done' | 'failed';
@@ -39,6 +41,15 @@ export interface AddItemRequest {
   id: string;
   text: string;
   parentId: string | null;
+}
+
+export interface AddSectionRequest {
+  id: string;
+  name: string;
+  sectionId: string | null;
+  classes: string[] | null;
+  after: string | null;
+  text: string | null;
 }
 
 export interface AppInfo {
@@ -384,6 +395,12 @@ export interface ModuleDto {
   error: string | null;
 }
 
+export interface MoveSectionRequest {
+  id: string;
+  name: string;
+  direction: number;
+}
+
 export interface OpenTaskRequest {
   id: string;
   choice: OpenTaskChoiceDto;
@@ -462,6 +479,12 @@ export interface RemoveWorktreeRequest {
   deleteBranch: boolean;
 }
 
+export interface RenameSectionRequest {
+  id: string;
+  name: string;
+  newName: string;
+}
+
 export interface RespondRequest {
   id: string;
   requestId: string;
@@ -525,6 +548,24 @@ export interface RoostSessionRequest {
 export interface RoostZoomRequest {
   taskId: string;
   regionId: number | null;
+}
+
+export interface SectionClassRequest {
+  id: string;
+  name: string;
+  class: string;
+  on: boolean;
+}
+
+export interface SectionRequest {
+  id: string;
+  name: string;
+}
+
+export interface SectionTextRequest {
+  id: string;
+  name: string;
+  text: string;
 }
 
 export interface SendPromptRequest {
@@ -735,7 +776,7 @@ export interface TaskDetail {
   park: ParkDto | null;
   plan: PlanItemDto[];
   planText: string;
-  notes: string;
+  sections: TaskSectionDto[];
   log: string[];
   agentChangedItems: string[];
   agentChangedNotes: boolean;
@@ -760,6 +801,15 @@ export interface TaskListItem {
   sessions: SessionRefDto[];
   repos: string[];
   worktrees: WorktreeDto[];
+}
+
+export interface TaskSectionDto {
+  name: string;
+  id: string | null;
+  classes: string[];
+  kind: TaskSectionKindDto;
+  body: string;
+  duplicate: boolean;
 }
 
 export interface TerminalDto {
@@ -827,7 +877,6 @@ export interface UpdateDto {
 export interface UpdateTaskRequest {
   id: string;
   title: string | null;
-  notes: string | null;
   repos: string[] | null;
 }
 
@@ -916,6 +965,12 @@ export interface Requests {
   'tasks.delete': { req: TaskIdRequest; res: Ack };
   'tasks.reviewAgentChanges': { req: TaskIdRequest; res: TaskDetail };
   'tasks.park': { req: ParkTaskRequest; res: Ack };
+  'tasks.setSectionText': { req: SectionTextRequest; res: TaskDetail };
+  'tasks.addSection': { req: AddSectionRequest; res: TaskDetail };
+  'tasks.renameSection': { req: RenameSectionRequest; res: TaskDetail };
+  'tasks.moveSection': { req: MoveSectionRequest; res: TaskDetail };
+  'tasks.setSectionClass': { req: SectionClassRequest; res: TaskDetail };
+  'tasks.removeSection': { req: SectionRequest; res: TaskDetail };
   'plan.check': { req: CheckItemRequest; res: TaskDetail };
   'plan.add': { req: AddItemRequest; res: TaskDetail };
   'sessions.list': { req: Empty; res: SessionSummary[] };

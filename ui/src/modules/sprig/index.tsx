@@ -43,7 +43,7 @@ function SprigFolderStatus({ taskId, path }: FolderStatusProps) {
 }
 
 /** The apps of the sprig workspaces the task's folders are in, with start, stop and logs. */
-function SprigApps({ task, ctx }: TaskSectionProps) {
+function SprigApps({ task, ctx, heading }: TaskSectionProps) {
   const status = useSprigStatus(task.id);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ key: string; result: SprigActResult } | null>(null);
@@ -72,7 +72,7 @@ function SprigApps({ task, ctx }: TaskSectionProps) {
 
   return (
     <section>
-      <h3>Apps</h3>
+      {heading ?? <h3>Apps</h3>}
       {status.feed !== 'live' && (
         <p className="muted">
           {status.feed === 'notInstalled' ? "Sprig isn't installed." : status.feed === 'reconnecting' ? 'Lost touch with sprig; reconnecting. What shows may be out of date.' : 'Connecting to sprig...'}
@@ -171,4 +171,5 @@ export const sprigUi: ModuleUi = {
   id: 'sprig',
   FolderStatus: SprigFolderStatus,
   TaskSection: SprigApps,
+  taskSectionId: 'apps',
 };

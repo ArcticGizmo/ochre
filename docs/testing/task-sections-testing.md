@@ -11,12 +11,62 @@ Use the dev build (`.\run.cmd`, or `.\run.cmd -Headless` to drive it with `cli d
 | Try | Before | After |
 |---|---|---|
 | Create a task, open its `.md` | `## Plan`, `## Notes`, `## Log` | `## Plan {#plan}`, `## Notes`, `## Log {#log}` |
-| Edit the notes to `## Something`, Save | Saved as `\## Something`; the editor showed `\##` and the page a literal "##" | Refused: "A line starting with # or ## would start a new section. Inside a section, headings start at ###." Nothing is saved |
+| Edit the notes to `## Something`, Save | Saved as `\## Something`; the editor showed `\##` and the page a literal "##" | Refused: "A line starting with # or ## would start a new section. Inside a section, headings start at ###." Nothing is saved (slice 2 shows this under the editor) |
 | Notes with `### Something` | Escaped like any `#` line | Saved as typed; shows as a heading |
 | A description starting with `# ` in New task | Saved escaped | The dialog shows the same refusal; no task is made |
 | In the file, rename `## Plan` to `## Steps {#plan}`, then tick a step on the page | The plan disappeared (found by name only) | The steps still show and tick |
 | Add `## Risks` with a line of text to the file by hand, then ask an agent to run `ochre task show` | Risks wasn't shown to agents | "Risks:" and its text, after the plan, with every other free section by name |
 | Ask an agent: `ochre task note "## Done"` | Appended as `\## Done` | Refused with the same reason; the agent says so |
 | An old task file (plain `## Plan`, `## Log`) | | Opens, ticks and logs as before; no markers are added to it |
+
+## Slice 2: the page from the sections
+
+Write this into a task file by hand (or paste it under an existing task's frontmatter), then open the task:
+
+```markdown
+Picked up from the standup thread.
+
+## Context
+After signing in from a deep link, users land on home.
+
+### Repro
+- Open `/reports/42` signed out
+
+## Steps {#plan}
+- [x] Reproduce {#p1}
+- [ ] Keep the return URL {#p2}
+
+## Acceptance criteria {.checklist}
+- [x] Deep links survive sign-in
+- [ ] An external returnUrl goes to home
+
+## Agents {#agents}
+
+## Research {.collapsed}
+The redirect is decided in two places.
+
+## Old plan {#plan}
+- [ ] Try a cookie
+
+## Log {#log}
+```
+
+| Try | Before | After |
+|---|---|---|
+| Open the task | Plan, Notes, Repos, Agents, Terminals, Links and Log in a fixed order; the other sections invisible | Every section in file order: the untitled line at the top, Context, Steps, Acceptance criteria, Agents, Research, Old plan; then Repos and Terminals (no marker, so their default place) and Log |
+| Look at Context's "Repro" | Styled like a section title (small capitals) | A normal heading inside Context |
+| Look at Acceptance criteria | | A "checklist" chip; ☑ for the ticked line, ☐ for the open one |
+| Steps and Agents | | "plan" and "agents" chips; the steps tick as before; Start agent works |
+| Research | | Folded, with ▸ and a "folded" chip; the arrow opens it |
+| Old plan | | A yellow line: a second `{#plan}` marker shows as text |
+| Edit on Context, type a line `## Risks`, Save | | Stays open with your text and the reason under it |
+| Change it to `### Risks`, Save (or Ctrl+S) | | Saved; in the file, only Context's lines, `updated` and one log line changed |
+| Edit the untitled line at the top | | Edit sits under it; saving changes only that line |
+| Settings: Sprig on, a task in a sprig slot, add `## Running {#apps}` under the plan | Apps always below Terminals | Apps shows as "Running" under the plan |
+| A task with no plan section | Plan always shown | An empty Plan at the top; adding a step writes `## Plan {#plan}` there |
+
+Checked by Claude 2026-11-27 in a headless host on a throwaway profile (`OCHRE_PROFILE=sectest`) with the file above: the layout, the chips, the fold, the duplicate warning, a `##` refused with the draft kept, and a `###` save that changed only Context's lines (diffed). Not checked: sprig placement (no slot in the throwaway profile) and every row on a real screen.
+
+## Checks from slice 1
 
 Checked by Claude 2026-11-27: the 45 cases in `TaskSectionTests` (round trips in LF and CRLF, one section changing at a time, refusals changing nothing, moves and removes) and the full suite (731 passing). In a headless dev host, New task with the description `# A heading that would start a section` showed the refusal in the dialog and wrote no task file. The other rows are for a person: the page doesn't show sections yet, so most of what slice 1 adds is only visible in the file.

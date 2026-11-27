@@ -587,9 +587,15 @@ Planned 2026-11-27 with the user, after the M6 hand run showed a `##` typed in t
 
 ### Slice 2: the page from the sections
 
-- `TaskDetail` carries the sections in file order (ADR 0009: regenerate the bridge types). Bridge section operations (`tasks.sections.*`): set text, add, rename, move, set a hint, remove, each validated on the host as in slice 1; `notes` on `tasks.update` goes.
+- `TaskDetail` carries the sections in file order (ADR 0009: regenerate the bridge types). Bridge section operations: set text, add, rename, move, set a hint, remove, each validated on the host as in slice 1; `notes` on `tasks.update` goes.
 - The task page draws the sections in file order: free sections as markdown with Edit (the current textarea until slice 3), the plan with its steps, placed blocks where their marker is, unplaced ones in today's order before the log. A module's task section declares its marker id (`terminals`, `apps`).
 - Marker chips beside marked headings; `{.collapsed}` sections folded.
+- Done 2026-11-27; see `docs/testing/task-sections-testing.md`. UI and bridge only; the rules stay in `TaskDocument` (slice 1's tests). Decisions made while building:
+  - **Six flat messages**, `tasks.setSectionText`, `tasks.addSection`, `tasks.renameSection`, `tasks.moveSection`, `tasks.setSectionClass` and `tasks.removeSection`, naming the section by its heading (an empty name is the untitled text). `TaskDetail.notes` went with `tasks.update`'s; a new task's description still goes to Notes through `tasks.create`.
+  - **A module places its block with `taskSectionId`** on its `ModuleUi` (sprig's is `apps`; the module's id otherwise), and gets the placed heading as `TaskSectionProps.heading`, drawn in place of its own. Kernel blocks (repos, agents, links) fold with `{.collapsed}`; a module's block doesn't yet, since it draws its own section.
+  - **A task with no plan** shows an empty Plan at the top, where its first step will create `## Plan {#plan}`. A marker for a block that isn't here (its module off) shows nothing, or its text read-only.
+  - **Markdown fixes the sections made obvious**: a `###` inside a section was styled as a section title (`.task h3`), and a task-list box was stripped by the sanitiser, so a ticked item read like an open one. Content headings now look like content, and boxes render as ☐ and ☑ glyphs (`markdown.ts`), in threads too.
+  - **A refused save keeps the draft** and shows why under the editor, rather than in the page's error banner.
 
 ### Slice 3: editing in place
 

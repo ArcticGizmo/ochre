@@ -126,20 +126,4 @@ export function lettersOf(folders: EditorFolderChangesDto[] | null): Map<string,
   return map;
 }
 
-const letterNames: Record<string, string> = {
-  M: 'Modified',
-  A: 'Added',
-  D: 'Deleted',
-  R: 'Renamed',
-  C: 'Copied',
-  T: 'Type changed',
-  U: 'Conflict',
-  '?': 'Untracked',
-};
-
-export const letterName = (letter: string) => letterNames[letter] ?? letter;
-
-/** The colour class for a change letter. */
-export const letterClass = (letter: string) => (letter === '?' ? 'letter-new' : letter === 'U' ? 'letter-conflict' : `letter-${letter.toLowerCase()}`);
-
-export const changeCount =(folders: EditorFolderChangesDto[] | null) => folders?.reduce((n, f) => n + f.changes.length, 0) ?? 0;
+export const changeCount = (folders: EditorFolderChangesDto[] | null) => folders?.reduce((n, f) => n + f.changes.length, 0) ?? 0;

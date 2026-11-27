@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { editor } from 'monaco-editor/editor/editor.api';
 import { useMonaco } from './loadMonaco';
 
@@ -84,6 +84,19 @@ export function CodeView({ model, readOnly, viewState, onViewState, reveal, onSa
 
 /** Below this width a side-by-side diff shows inline instead; a header over the two sides should hide too. */
 export const DIFF_INLINE_BELOW = 700;
+
+/** Whether an element is wide enough for a side-by-side diff, so a header over its two sides can hide with it. */
+export function useWidthAtLeast(el: { current: HTMLElement | null }, min = DIFF_INLINE_BELOW) {
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const node = el.current;
+    if (!node) return;
+    const ro = new ResizeObserver(() => setWide(node.clientWidth >= min));
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [el, min]);
+  return wide;
+}
 
 /** Moves between a diff's changes. */
 export interface DiffNav {

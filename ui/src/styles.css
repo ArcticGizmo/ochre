@@ -1554,6 +1554,7 @@ button.link.git-graph-link {
 .graph-view {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
@@ -1942,36 +1943,84 @@ button.graph-copy {
   color: #d6d1cb;
 }
 
-.graph-files li {
+.graph-commit-files {
+  margin: 14px 0;
   display: flex;
-  gap: 10px;
-  padding: 3px 0;
-  white-space: nowrap;
+  flex-direction: column;
+  gap: 1px;
 }
 
-.graph-files .mono {
+.graph-files-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.graph-files-head .changes-counts {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.changes-item.graph-file {
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+div.changes-item.graph-file {
+  cursor: default;
+}
+
+div.changes-item.graph-file:hover {
+  background: none;
+}
+
+/* With a diff open, the graph keeps a few rows and the diff takes the rest. */
+.graph-main.with-diff .graph-list {
+  flex: 0 0 auto;
+  height: 196px;
+}
+
+.graph-diff {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.graph-diff-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  border-bottom: 1px solid #33312f;
+  font-size: 13px;
+}
+
+/* Sized from zero, so a long path takes what's left rather than widening the view. */
+.graph-diff-where {
+  flex: 1 1 0;
+  width: 0;
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.graph-change {
-  width: 14px;
-  flex: none;
-  text-align: center;
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--warn);
+.graph-diff-bar .seg button {
+  white-space: nowrap;
 }
 
-.graph-change.change-A,
-.graph-change.change-new {
-  color: var(--ok);
-}
-
-.graph-change.change-D,
-.graph-change.change-U {
-  color: var(--danger);
+.graph-diff-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 
 .graph-legend {

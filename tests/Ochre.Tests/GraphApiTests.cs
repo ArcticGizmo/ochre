@@ -2,6 +2,7 @@ using System.Text.Json;
 using Ochre.Core;
 using Ochre.Core.Bridge;
 using Ochre.Core.Claude;
+using Ochre.Core.Git;
 using Ochre.Core.Tasks;
 using Ochre.Modules.Git;
 using Xunit;
@@ -123,6 +124,88 @@ public sealed class GraphApiTests : IDisposable
         Assert.False((await Call("graph.changes", new { token, path = _dir })).Ok);
 
         Assert.False((await Call("graph.commit", new { token = "not-a-token", hash })).Ok);
+    }
+
+    [Fact]
+    public async Task A_commit_diff_reads_only_paths_git_listed_for_that_commit()
+    {
+        if (_git is null) return;
+        var repo = Repo("diffs");
+        Git(repo, "config", "core.autocrlf", "false");
+        File.WriteAllText(Path.Combine(repo, "a.txt"), "hello\nworld\n");
+        File.WriteAllText(Path.Combine(repo, "b.txt"), "new\n");
+        Git(repo, "add", "-A");
+        Git(repo, "commit", "-q", "-m", "Second");
+        var task = await Task(repo);
+        var page = (await Call("graph.load", new { taskId = task, folder = repo, scope = "all", @base = (string?)null })).Result;
+        var token = page.GetProperty("token").GetString()!;
+        var commits = page.GetProperty("rows").EnumerateArray().Where(r => r.GetProperty("kind").GetString() == "commit").Select(r => r.GetProperty("hash").GetString()!).ToList();
+        var (second, first) = (commits[0], commits[1]);
+
+        Assert.False((await Call("graph.diff", new { token, hash = second, path = "a.txt" })).Ok);
+
+        var files = await Call("graph.files", new { token, hash = second });
+        Assert.True(files.Ok);
+        Assert.Equal(first, files.Result.GetProperty("parent").GetString());
+        var listed = files.Result.GetProperty("files").EnumerateArray().ToDictionary(f => f.GetProperty("path").GetString()!, f => f.GetProperty("status").GetString());
+        Assert.Equal("M", listed["a.txt"]);
+        Assert.Equal("A", listed["b.txt"]);
+
+        var a = await Call("graph.diff", new { token, hash = second, path = "a.txt" });
+        Assert.Equal("hello\n", a.Result.GetProperty("before").GetString());
+        Assert.Equal("hello\nworld\n", a.Result.GetProperty("after").GetString());
+        Assert.Equal("", (await Call("graph.diff", new { token, hash = second, path = "b.txt" })).Result.GetProperty("before").GetString());
+
+        foreach (var bad in new[] { "../a.txt", "A.TXT", "nope.txt", ".git/config", "a.txt:" })
+            Assert.False((await Call("graph.diff", new { token, hash = second, path = bad })).Ok);
+        Assert.False((await Call("graph.files", new { token, hash = "HEAD" })).Ok);
+
+        var root = await Call("graph.files", new { token, hash = first });
+        Assert.Equal(JsonValueKind.Null, root.Result.GetProperty("parent").ValueKind);
+        var rootDiff = await Call("graph.diff", new { token, hash = first, path = "a.txt" });
+        Assert.Equal("", rootDiff.Result.GetProperty("before").GetString());
+        Assert.Equal("hello\n", rootDiff.Result.GetProperty("after").GetString());
+    }
+
+    [Fact]
+    public async Task A_worktree_diff_reads_only_files_its_status_lists()
+    {
+        if (_git is null) return;
+        var repo = Repo("wt");
+        Git(repo, "config", "core.autocrlf", "false");
+        File.WriteAllText(Path.Combine(repo, "a.txt"), "changed\n");
+        File.WriteAllText(Path.Combine(repo, "new.txt"), "untracked\n");
+        File.WriteAllText(Path.Combine(_dir, "secret.txt"), "outside\n");
+        var task = await Task(repo);
+        var page = (await Call("graph.load", new { taskId = task, folder = repo, scope = "all", @base = (string?)null })).Result;
+        var token = page.GetProperty("token").GetString()!;
+        var worktree = page.GetProperty("worktrees")[0].GetProperty("path").GetString()!;
+
+        var a = await Call("graph.changeDiff", new { token, worktree, path = "a.txt" });
+        Assert.True(a.Ok);
+        Assert.Equal("hello\n", a.Result.GetProperty("before").GetString());
+        Assert.Equal("changed\n", a.Result.GetProperty("after").GetString());
+        var added = await Call("graph.changeDiff", new { token, worktree, path = "new.txt" });
+        Assert.Equal("", added.Result.GetProperty("before").GetString());
+        Assert.Equal("untracked\n", added.Result.GetProperty("after").GetString());
+
+        foreach (var bad in new[] { "../secret.txt", "b.txt", ".git/config", "A.TXT" })
+            Assert.False((await Call("graph.changeDiff", new { token, worktree, path = bad })).Ok);
+        Assert.False((await Call("graph.changeDiff", new { token, worktree = _dir, path = "a.txt" })).Ok);
+    }
+
+    [Fact]
+    public void A_commits_file_list_reads_renames_and_binary_counts()
+    {
+        var names = GitCommitFiles.ParseNameStatusZ("\nM\0src/a.cs\0R086\0old/b.cs\0new/b.cs\0A\0img.png\0D\0gone.txt\0");
+        Assert.Equal(["src/a.cs", "new/b.cs", "img.png", "gone.txt"], names.Select(n => n.Path));
+        Assert.Equal("old/b.cs", names[1].OrigPath);
+        Assert.Equal(["M", "R", "A", "D"], names.Select(n => n.Letter));
+
+        var counts = GitCommitFiles.ParseNumstatZ("\n3\t1\tsrc/a.cs\0" + "2\t2\t\0old/b.cs\0new/b.cs\0" + "-\t-\timg.png\0");
+        Assert.Equal((3, 1, false), counts["src/a.cs"]);
+        Assert.Equal((2, 2, false), counts["new/b.cs"]);
+        Assert.True(counts["img.png"].Binary);
     }
 
     [Fact]

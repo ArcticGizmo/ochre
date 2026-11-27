@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { EditorFileListDto } from '../../bridge';
-import { letterClass, letterName } from './changes';
+import { letterClass, letterName } from '../../editor/changeMarks';
 import { folderList, isExpanded, leaf, toggleDir } from './store';
 
 interface Dir {

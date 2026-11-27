@@ -539,6 +539,12 @@ Slice 1 is host-only and needs nothing else. Slices 2 to 5 are UI and share one 
 - Lives in the git module, using `ui/src/editor/` (works with the editor module off).
 - `graph.files {token, hash}`: a commit's changed files (`git show --name-status -z --format= <hash>`; a merge against its first parent), for a hash the graph showed. `graph.diff {token, hash, path}`: the text before (first parent) and after, for a path that call listed, capped as `editor.read` is. The commit details pane lists the files; one opens as a read-only diff beside it.
 - A worktree row's changed files (`graph.changes`, already listed) open their diff against HEAD too, through the same check.
+- Done 2026-11-27; see `docs/testing/m6-graph-diffs-testing.md`. 3 new cases in `GraphApiTests`. Decisions made while building:
+  - **`git show --name-status` and `--numstat`** (with `-M` and `--diff-merges=first-parent`), in Core as `GitCommitFiles`: `show` already runs with external diff and textconv off (`GitRunner`), and renames keep their old path for the left side. The parent comes from `rev-list --parents -n 1`. Capped at 2,000 files.
+  - **A diff needs its list first**: each graph load remembers the file lists it handed out (the last 64 commits), and `graph.diff` answers only for a path in one. After a refresh the page asks for the list again and retries.
+  - **Worktree diffs are their own message**, `graph.changeDiff {token, worktree, path}`: the path must be in that worktree's `git status` (a collapsed untracked folder is refused) and resolve inside it by `TaskPaths`. HEAD's side is read with `cat-file`, the working side with `TextFiles.Read`.
+  - **The letter colours and +/- counts moved to `ui/src/editor/changeMarks.tsx`**, shared with the editor's Changes list, since one module's UI doesn't import another's. The width check behind the two-side header moved there too (`useWidthAtLeast`).
+  - **"Open in Files" from a worktree diff waits for slice 5**, which adds `ctx.openFile`; until then the git module has no way to reach the editor without knowing its parameter format.
 
 ### Slice 5: paths in threads and Ctrl+P
 

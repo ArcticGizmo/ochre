@@ -27,6 +27,9 @@ internal sealed class GitModule : IModule
         new("graph.more", typeof(GraphTokenRequest), typeof(GraphMoreDto)),
         new("graph.commit", typeof(GraphCommitRequest), typeof(GraphCommitDto)),
         new("graph.changes", typeof(GraphChangesRequest), typeof(IReadOnlyList<GraphChangeDto>)),
+        new("graph.files", typeof(GraphFilesRequest), typeof(GraphFilesDto)),
+        new("graph.diff", typeof(GraphDiffRequest), typeof(GraphDiffDto)),
+        new("graph.changeDiff", typeof(GraphChangeDiffRequest), typeof(GraphDiffDto)),
     ];
 
     public IReadOnlyList<EventContract> Events { get; } =

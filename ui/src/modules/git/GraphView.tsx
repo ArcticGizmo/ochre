@@ -4,6 +4,8 @@ import {
   request,
   type GraphChangeDto,
   type GraphCommitDto,
+  type GraphDiffDto,
+  type GraphFilesDto,
   type GraphPageDto,
   type GraphRefDto,
   type GraphRowDto,
@@ -11,6 +13,9 @@ import {
   type GraphWorktreeDto,
   type TaskListItem,
 } from '../../bridge';
+import { ChangeCounts, ChangeLetter } from '../../editor/changeMarks';
+import { DiffView, useWidthAtLeast } from '../../editor/CodeView';
+import { useMonaco } from '../../editor/loadMonaco';
 import { Menu } from '../../Menu';
 import { when } from '../../tasks/present';
 import type { AppContext } from '../types';
@@ -58,6 +63,14 @@ interface Folder {
   worktree: boolean;
 }
 
+/** One file's diff, opened from the selected row's details. `row` is that row's hash; choosing another row closes it. */
+type DiffTarget =
+  | { kind: 'commit'; row: string; parent: string | null; path: string; origPath: string | null }
+  | { kind: 'wip'; row: string; worktree: string; name: string; path: string };
+
+const dirOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
+const fileOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
 function taskFolders(tasks: TaskListItem[]): Folder[] {
   const open = [...tasks.filter((t) => t.state !== 'done'), ...tasks.filter((t) => t.state === 'done')];
   return open.flatMap((t) => [...t.repos.map((path) => ({ task: t, path, worktree: false })), ...t.worktrees.map((w) => ({ task: t, path: w.path, worktree: true }))]);
@@ -81,8 +94,12 @@ export function GraphView({ param, setParam, ctx }: { param: string | null; setP
   const [selected, setSelected] = useState<string | null>(null);
   const [find, setFind] = useState('');
   const [reloads, setReloads] = useState(0);
+  const [diff, setDiff] = useState<DiffTarget | null>(null);
+  const [inline, setInline] = useState(false);
   const lastLoad = useRef(0);
   const { onError } = ctx;
+
+  if (diff && diff.row !== selected) setDiff(null);
 
   const go = useCallback((t: GraphTarget) => setParam(graphParam(t)), [setParam]);
   const reload = useCallback(() => setReloads((n) => n + 1), []);
@@ -335,7 +352,7 @@ export function GraphView({ param, setParam, ctx }: { param: string | null; setP
       ) : (
         <div className="graph-body">
           <Rail page={page} rowOf={rowOf} onSelect={select} />
-          <main className="graph-main">
+          <main className={diff ? 'graph-main with-diff' : 'graph-main'}>
             <div className="graph-row graph-head" aria-hidden="true">
               <span />
               <span>Message</span>
@@ -379,10 +396,24 @@ export function GraphView({ param, setParam, ctx }: { param: string | null; setP
                 </div>
               )}
             </div>
+            {page && diff && <GraphDiff key={`${diff.row} ${diff.path}`} page={page} target={diff} inline={inline} onInline={setInline} onClose={() => setDiff(null)} onExpired={reload} />}
           </main>
           <aside className="graph-detail" aria-label="Details">
             {page && selectedRow ? (
-              <Detail key={`${page.token} ${selectedRow.hash}`} page={page} row={selectedRow} rows={rows} rowOf={rowOf} refs={refsAt.get(selectedRow.hash) ?? []} worktrees={worktreesAt.get(selectedRow.hash) ?? []} onSelect={select} onError={onError} onExpired={reload} />
+              <Detail
+                key={`${page.token} ${selectedRow.hash}`}
+                page={page}
+                row={selectedRow}
+                rows={rows}
+                rowOf={rowOf}
+                refs={refsAt.get(selectedRow.hash) ?? []}
+                worktrees={worktreesAt.get(selectedRow.hash) ?? []}
+                diff={diff}
+                onDiff={setDiff}
+                onSelect={select}
+                onError={onError}
+                onExpired={reload}
+              />
             ) : (
               <p className="empty">Select a commit to see its details.</p>
             )}
@@ -601,6 +632,8 @@ interface DetailProps {
   rowOf: Map<string, number>;
   refs: GraphRefDto[];
   worktrees: GraphWorktreeDto[];
+  diff: DiffTarget | null;
+  onDiff: (target: DiffTarget) => void;
   onSelect: (hash: string) => void;
   onError: (message: string) => void;
   onExpired: () => void;
@@ -638,15 +671,62 @@ function CommitLink({ hash, rows, rowOf, onSelect, inline }: { hash: string; row
   );
 }
 
-function CommitDetail({ page, row, rows, rowOf, refs, worktrees, onSelect, onError, onExpired }: DetailProps) {
+function CommitDetail({ page, row, rows, rowOf, refs, worktrees, diff, onDiff, onSelect, onError, onExpired }: DetailProps) {
   const [commit, setCommit] = useState<GraphCommitDto | null>(null);
+  const [files, setFiles] = useState<GraphFilesDto | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     request('graph.commit', { token: page.token, hash: row.hash })
       .then(setCommit)
       .catch((e: Error) => (e.message.includes('expired') ? onExpired() : onError(e.message)));
+    request('graph.files', { token: page.token, hash: row.hash })
+      .then(setFiles)
+      .catch((e: Error) => !e.message.includes('expired') && onError(e.message));
   }, [page.token, row.hash, onError, onExpired]);
+
+  const added = files?.files.reduce((n, f) => n + (f.added ?? 0), 0) ?? 0;
+  const removed = files?.files.reduce((n, f) => n + (f.removed ?? 0), 0) ?? 0;
+  const fileList = (
+    <section className="graph-commit-files" aria-label="Files">
+      <h3 className="graph-files-head">
+        <span>Files{files ? ` (${files.files.length}${files.truncated ? '+' : ''})` : ''}</span>
+        {files && files.files.length > 0 && (
+          <span className="changes-counts">
+            <ChangeCounts added={added} removed={removed} binary={false} />
+          </span>
+        )}
+      </h3>
+      {files === null ? (
+        <p className="muted">Reading files...</p>
+      ) : files.files.length === 0 ? (
+        <p className="muted">No file changes{files.parent ? '' : ' in this first commit'}.</p>
+      ) : (
+        files.files.map((f) => {
+          const on = diff?.kind === 'commit' && diff.path === f.path;
+          return (
+            <button
+              key={f.path}
+              type="button"
+              className={on ? 'changes-item graph-file on' : 'changes-item graph-file'}
+              title={f.origPath ? `${f.path}, renamed from ${f.origPath}` : f.path}
+              onClick={() => onDiff({ kind: 'commit', row: row.hash, parent: files.parent, path: f.path, origPath: f.origPath })}
+            >
+              <ChangeLetter letter={f.status} />
+              <span className="changes-name">
+                {fileOf(f.path)}
+                {dirOf(f.path) && <span className="changes-dir">{dirOf(f.path)}</span>}
+              </span>
+              <span className="changes-counts">
+                <ChangeCounts added={f.added} removed={f.removed} binary={f.binary} />
+              </span>
+            </button>
+          );
+        })
+      )}
+      {files?.truncated && <p className="muted">Showing the first {files.files.length.toLocaleString()} files.</p>}
+    </section>
+  );
 
   const body = commit ? reflow(commit.body.split('\n').slice(1).join('\n').trim()) : '';
   return (
@@ -697,12 +777,13 @@ function CommitDetail({ page, row, rows, rowOf, refs, worktrees, onSelect, onErr
           </>
         )}
       </dl>
+      {fileList}
       {body && <div className="graph-body-text">{body}</div>}
     </>
   );
 }
 
-function WipDetail({ page, row, rowOf, rows, onSelect, onError, onExpired }: DetailProps) {
+function WipDetail({ page, row, rowOf, rows, diff, onDiff, onSelect, onError, onExpired }: DetailProps) {
   const path = row.hash.slice(4);
   const wt = page.worktrees.find((w) => samePath(w.path, path));
   const [changes, setChanges] = useState<GraphChangeDto[] | null>(null);
@@ -728,16 +809,40 @@ function WipDetail({ page, row, rowOf, rows, onSelect, onError, onExpired }: Det
       {changes === null ? (
         <p className="empty">Reading changes...</p>
       ) : (
-        <ul className="plain graph-files">
-          {changes.map((c) => (
-            <li key={c.path}>
-              <span className={`graph-change change-${c.kind === '?' ? 'new' : c.kind}`}>{c.kind}</span>
-              <span className="mono">{c.path}</span>
-            </li>
-          ))}
-        </ul>
+        <section className="graph-commit-files" aria-label="Changed files">
+          {changes.map((c) => {
+            // An untracked folder comes as one entry; there's no single file to compare.
+            const folder = c.path.endsWith('/');
+            const on = diff?.kind === 'wip' && diff.path === c.path;
+            const label = (
+              <>
+                <ChangeLetter letter={c.kind} />
+                <span className="changes-name">
+                  {folder ? c.path : fileOf(c.path)}
+                  {!folder && dirOf(c.path) && <span className="changes-dir">{dirOf(c.path)}</span>}
+                </span>
+                <span />
+              </>
+            );
+            return folder || !wt ? (
+              <div key={c.path} className="changes-item graph-file" title={`${c.path}: a new folder; its files aren't listed one by one`}>
+                {label}
+              </div>
+            ) : (
+              <button
+                key={c.path}
+                type="button"
+                className={on ? 'changes-item graph-file on' : 'changes-item graph-file'}
+                title={c.path}
+                onClick={() => onDiff({ kind: 'wip', row: row.hash, worktree: wt.path, name: wt.name, path: c.path })}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </section>
       )}
-      {changes && changes.length > 0 && <p className="muted graph-legend">M changed · A added · D deleted · R renamed · U conflicted · ? not tracked yet</p>}
+      {changes && changes.length > 0 && <p className="muted graph-legend">Each opens as a diff against HEAD.</p>}
     </>
   );
 }
@@ -762,6 +867,111 @@ function StashDetail({ page, row, rows, rowOf, onSelect }: DetailProps) {
         <dd>{st.message}</dd>
       </dl>
     </>
+  );
+}
+
+interface GraphDiffProps {
+  page: GraphPageDto;
+  target: DiffTarget;
+  inline: boolean;
+  onInline: (inline: boolean) => void;
+  onClose: () => void;
+  onExpired: () => void;
+}
+
+/** One file's diff under the graph, read-only: a commit against its first parent, or a worktree's file against HEAD. */
+function GraphDiff({ page, target, inline, onInline, onClose, onExpired }: GraphDiffProps) {
+  const m = useMonaco();
+  const [diff, setDiff] = useState<GraphDiffDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const wide = useWidthAtLeast(area);
+
+  useEffect(() => {
+    let live = true;
+    const ask = () =>
+      target.kind === 'commit'
+        ? request('graph.diff', { token: page.token, hash: target.row, path: target.path })
+        : request('graph.changeDiff', { token: page.token, worktree: target.worktree, path: target.path });
+    ask()
+      .catch((e: Error) => {
+        // A refreshed graph hasn't listed this commit's files yet.
+        if (target.kind === 'commit' && e.message.includes('list that commit')) return request('graph.files', { token: page.token, hash: target.row }).then(ask);
+        throw e;
+      })
+      .then((d) => {
+        if (!live) return;
+        setDiff(d);
+        setError(null);
+      })
+      .catch((e: Error) => {
+        if (!live) return;
+        if (e.message.includes('expired')) onExpired();
+        else setError(e.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [page.token, target, onExpired]);
+
+  useEffect(() => {
+    const key = (e: globalThis.KeyboardEvent) => {
+      const el = e.target as Element | null;
+      if (e.key !== 'Escape' || el?.closest('.monaco-editor, input, textarea, [role="dialog"]')) return;
+      onClose();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [onClose]);
+
+  const dir = dirOf(target.path);
+  const where =
+    target.kind === 'commit'
+      ? `in ${short(target.row)}, against ${target.parent ? `its parent ${short(target.parent)}` : 'nothing (the first commit)'}`
+      : `uncommitted in ${target.name}, against HEAD`;
+  const before =
+    target.kind === 'commit' ? (target.parent ? `${short(target.parent)}${target.origPath ? ` · as ${target.origPath}` : ''} · before` : 'Nothing before the first commit') : 'HEAD · before';
+  const after = target.kind === 'commit' ? `${short(target.row)} · after · read-only` : 'Working tree · read-only here';
+
+  let body: ReactNode;
+  if (error) body = <p className="empty">{error}</p>;
+  else if (!diff) body = <p className="empty">Reading the diff...</p>;
+  else if (diff.problem === 'binary') body = <p className="empty">A binary file. Ochre compares text only.</p>;
+  else if (diff.problem === 'tooLarge') body = <p className="empty">Too large to compare here (the limit is 5 MB).</p>;
+  else body = <DiffView original={diff.before} modified={diff.after} language={m?.languageFor(target.path) ?? 'plaintext'} readOnly sideBySide={!inline} />;
+
+  return (
+    <section className="graph-diff" aria-label={`Diff of ${fileOf(target.path)}`}>
+      <div className="graph-diff-bar">
+        <strong className="graph-diff-name">{fileOf(target.path)}</strong>
+        <span className="muted graph-diff-where" title={`${dir && `${dir} · `}${where}`}>
+          {dir && `${dir} · `}
+          {where}
+        </span>
+        <div className="seg" role="group" aria-label="Diff layout">
+          <button type="button" aria-pressed={!inline} onClick={() => onInline(false)}>
+            Side by side
+          </button>
+          <button type="button" aria-pressed={inline} onClick={() => onInline(true)}>
+            Inline
+          </button>
+        </div>
+        <button type="button" className="files-nav-btn" aria-label="Close the diff" title="Close the diff (Esc)" onClick={onClose}>
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+        </button>
+      </div>
+      {diff?.problem === 'none' && !inline && wide && (
+        <div className="files-compare-head">
+          <div>{before}</div>
+          <div>{after}</div>
+        </div>
+      )}
+      <div className="graph-diff-body" ref={area}>
+        {body}
+      </div>
+    </section>
   );
 }
 

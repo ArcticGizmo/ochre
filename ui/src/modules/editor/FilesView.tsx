@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { request, type EditorChangeDto, type TaskListItem } from '../../bridge';
 import { ConfirmDialog, Dialog } from '../../Dialog';
-import { CodeView, DIFF_INLINE_BELOW, DiffView, type DiffNav } from '../../editor/CodeView';
+import { CodeView, DiffView, useWidthAtLeast, type DiffNav } from '../../editor/CodeView';
 import { useMonaco } from '../../editor/loadMonaco';
 import { renderMarkdown } from '../../markdown';
 import { Menu } from '../../Menu';
 import { useSessions } from '../../sessions/useSessions';
 import { sessionName, StatePill } from '../../tasks/present';
 import type { AppContext } from '../types';
-import { changeCount, changeOf, folderChanges, letterClass, letterName, lettersOf, sameFolder, useChanges, type ChangesState } from './changes';
+import { ChangeCounts, ChangeLetter } from '../../editor/changeMarks';
+import { changeCount, changeOf, folderChanges, lettersOf, sameFolder, useChanges, type ChangesState } from './changes';
 import { FileTree, type TreeFolder } from './FileTree';
 import {
   activate,
@@ -331,7 +332,7 @@ function TabPane({
   const head = tab.compare ? null : tab.head;
   const sideBySide = !diffInline();
   const content = useRef<HTMLDivElement>(null);
-  const wide = useWidthAtLeast(content, DIFF_INLINE_BELOW);
+  const wide = useWidthAtLeast(content);
   const deleted = head !== null && file?.problem === 'missing';
 
   let body;
@@ -548,18 +549,6 @@ function TabPane({
   );
 }
 
-function useWidthAtLeast(el: { current: HTMLElement | null }, min: number) {
-  const [wide, setWide] = useState(true);
-  useEffect(() => {
-    const node = el.current;
-    if (!node) return;
-    const ro = new ResizeObserver(() => setWide(node.clientWidth >= min));
-    ro.observe(node);
-    return () => ro.disconnect();
-  }, [el, min]);
-  return wide;
-}
-
 function Problem({ text, action = 'Close it', onClose }: { text: string; action?: string; onClose: () => void }) {
   return (
     <div className="files-empty">
@@ -570,19 +559,6 @@ function Problem({ text, action = 'Close it', onClose }: { text: string; action?
     </div>
   );
 }
-
-const counts = (c: EditorChangeDto) => {
-  if (c.binary) return <span className="muted">binary</span>;
-  const add = c.added ?? 0;
-  const del = c.removed ?? 0;
-  return (
-    <>
-      {add > 0 && <span className="changes-plus">+{add}</span>}
-      {add > 0 && del > 0 && ' '}
-      {del > 0 && <span className="changes-minus">−{del}</span>}
-    </>
-  );
-};
 
 /** The sidebar's Changes tab: each folder's changed files since its last commit, each opening as a diff. */
 function ChangesList({
@@ -635,14 +611,14 @@ function ChangesList({
                 title={c.origPath ? `${c.path}, renamed from ${c.origPath}` : c.path}
                 onClick={() => onOpen(path, c.path)}
               >
-                <span className={`changes-letter ${letterClass(c.status)}`} aria-label={letterName(c.status)}>
-                  {c.status}
-                </span>
+                <ChangeLetter letter={c.status} />
                 <span className="changes-name">
                   {name}
                   {dir && <span className="changes-dir">{dir}</span>}
                 </span>
-                <span className="changes-counts">{counts(c)}</span>
+                <span className="changes-counts">
+                  <ChangeCounts added={c.added} removed={c.removed} binary={c.binary} />
+                </span>
               </button>
             );
           })}

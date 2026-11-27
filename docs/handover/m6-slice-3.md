@@ -1,6 +1,6 @@
 # Handover: M6 slice 3 (Changes and diffs)
 
-**Update 2026-11-27: slice 3 is done** (`docs/testing/m6-changes-testing.md`, and its Done note in the plan). Next is slice 4; the rest of this note (how the editor UI is put together, testing headless, working in this repo) still holds.
+**Update 2026-11-27: slices 3 and 4 are done** (`docs/testing/m6-changes-testing.md`, `docs/testing/m6-graph-diffs-testing.md`, and their Done notes in the plan). Next is slice 5, which also gives a worktree diff in the Git view its "Open in Files"; the rest of this note (how the editor UI is put together, testing headless, working in this repo) still holds.
 
 Written 2026-11-26 at the end of a session, for the next one to pick up cold. Branch `rename-to-ochre`, last code commit `f363565`, working tree clean. Nothing is pushed; the user wants one commit per finished slice and never a push unless asked.
 

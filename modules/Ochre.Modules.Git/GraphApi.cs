@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Ochre.Core.Bridge;
+using Ochre.Core.Files;
 using Ochre.Core.Git;
 using Ochre.Core.Git.Graph;
 using Ochre.Core.Tasks;
@@ -52,6 +53,61 @@ internal static partial class GraphApi
                 ?? throw new BridgeRejectException("not a worktree in this graph");
             return (IReadOnlyList<GraphChangeDto>)await Task.Run(() => Changes(worktree.Path)).ConfigureAwait(false);
         });
+
+        bridge.Handle("graph.files", j.GraphFilesRequest, j.GraphFilesDto, async r =>
+        {
+            var load = loads.Get(r.Token);
+            var snapshot = load.Snapshot;
+            if (!FullHash().IsMatch(r.Hash) || snapshot.RowOf(r.Hash) < 0) throw new BridgeRejectException("not a commit in this graph");
+            var list = await Task.Run(() => GitCommitFiles.Read(snapshot.Root, r.Hash)).ConfigureAwait(false)
+                ?? throw new BridgeRejectException("git couldn't read that commit");
+            load.Remember(r.Hash, list);
+            return new GraphFilesDto(list.Parent, list.Files.Select(f => new GraphFileDto(f.Path, f.OrigPath, f.Letter, f.Added, f.Removed, f.Binary)).ToList(), list.Truncated);
+        });
+
+        bridge.Handle("graph.diff", j.GraphDiffRequest, j.GraphDiffDto, async r =>
+        {
+            var load = loads.Get(r.Token);
+            // Only a path graph.files listed for a commit the graph showed: git reads a blob named by its own output.
+            var list = load.FilesOf(r.Hash) ?? throw new BridgeRejectException("list that commit's files first");
+            var file = list.Files.FirstOrDefault(f => string.Equals(f.Path, r.Path, StringComparison.Ordinal))
+                ?? throw new BridgeRejectException("that file isn't in this commit");
+            var root = load.Snapshot.Root;
+            return await Task.Run(() =>
+            {
+                var before = file.Letter == "A" || list.Parent is null ? NoText : GitFolderChanges.ReadAt(root, list.Parent, file.OrigPath ?? file.Path);
+                var after = file.Letter == "D" ? NoText : GitFolderChanges.ReadAt(root, r.Hash, file.Path);
+                return Diff(before, after);
+            }).ConfigureAwait(false);
+        });
+
+        bridge.Handle("graph.changeDiff", j.GraphChangeDiffRequest, j.GraphDiffDto, async r =>
+        {
+            var snapshot = loads.Get(r.Token).Snapshot;
+            var worktree = snapshot.Worktrees.FirstOrDefault(w => string.Equals(w.Path, r.Worktree, StringComparison.Ordinal))
+                ?? throw new BridgeRejectException("not a worktree in this graph");
+            return await Task.Run(() =>
+            {
+                // Status lists the file, and its working copy resolves inside the worktree, before anything is read.
+                var listed = GitStatusReader.Read(worktree.Path)?.Changes.Where(c => string.Equals(c.Path, r.Path, StringComparison.Ordinal)).ToList();
+                // An untracked folder is one collapsed entry ending in "/": not a file to diff.
+                if (listed is not [var c] || c.Path.EndsWith('/')) throw new BridgeRejectException("that file has no changes in this worktree");
+                if (!TaskPaths.TryResolve(worktree.Path, c.Path, out var full, out var error)) throw new BridgeRejectException(error);
+                var letter = GitStatusReader.Letter(c);
+                var before = c.Untracked || letter == "A" ? NoText : GitFolderChanges.ReadAt(worktree.Path, "HEAD", c.OrigPath ?? c.Path);
+                var after = TextFiles.Read(full);
+                return Diff(before, after.Problem == TextFileProblem.Missing ? NoText : after);
+            }).ConfigureAwait(false);
+        });
+    }
+
+    private static readonly TextFileRead NoText = new("", "", 0, false, TextFileProblem.None, true);
+
+    private static GraphDiffDto Diff(TextFileRead before, TextFileRead after)
+    {
+        if (before.Problem == TextFileProblem.Binary || after.Problem == TextFileProblem.Binary) return new GraphDiffDto("", "", GraphDiffProblemDto.Binary);
+        if (before.Problem == TextFileProblem.TooLarge || after.Problem == TextFileProblem.TooLarge) return new GraphDiffDto("", "", GraphDiffProblemDto.TooLarge);
+        return new GraphDiffDto(before.Text ?? "", after.Text ?? "", GraphDiffProblemDto.None);
     }
 
     private static GraphPageDto Load(GraphLoads loads, string folder, GraphScopeDto scopeDto, string? baseRef)
@@ -189,8 +245,26 @@ internal sealed class GraphLoads
 
 internal sealed class GraphLoad(GraphSnapshot snapshot)
 {
+    private const int MaxRemembered = 64;
     private readonly Lock _gate = new();
     private GraphSnapshot _snapshot = snapshot;
+    private readonly Dictionary<string, GitCommitFileList> _files = new(StringComparer.Ordinal);
+
+    /// <summary>Keeps a commit's file list, so a diff can be asked for only on a path git listed.</summary>
+    public void Remember(string hash, GitCommitFileList files)
+    {
+        // Not _gate: paging holds that while git runs.
+        lock (_files)
+        {
+            if (_files.Count >= MaxRemembered) _files.Clear();
+            _files[hash] = files;
+        }
+    }
+
+    public GitCommitFileList? FilesOf(string hash)
+    {
+        lock (_files) return _files.GetValueOrDefault(hash);
+    }
 
     public GraphSnapshot Snapshot
     {

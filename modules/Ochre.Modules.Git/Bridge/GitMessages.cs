@@ -18,6 +18,11 @@ namespace Ochre.Modules.Git.Bridge;
 [JsonSerializable(typeof(GraphCommitDto))]
 [JsonSerializable(typeof(GraphChangesRequest))]
 [JsonSerializable(typeof(IReadOnlyList<GraphChangeDto>))]
+[JsonSerializable(typeof(GraphFilesRequest))]
+[JsonSerializable(typeof(GraphFilesDto))]
+[JsonSerializable(typeof(GraphDiffRequest))]
+[JsonSerializable(typeof(GraphChangeDiffRequest))]
+[JsonSerializable(typeof(GraphDiffDto))]
 internal sealed partial class GitJson : JsonSerializerContext;
 
 // Bridge shapes for the git module: the state of each folder a task works in (its repos and its worktrees).

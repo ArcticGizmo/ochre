@@ -5,6 +5,8 @@ export type AttentionKindDto = 'permission' | 'question' | 'plan' | 'elsewhere' 
 
 export type EditorFileProblemDto = 'none' | 'missing' | 'tooLarge' | 'binary' | 'notUtf8';
 
+export type GraphDiffProblemDto = 'none' | 'binary' | 'tooLarge';
+
 export type GraphRefKindDto = 'local' | 'remote' | 'tag' | 'stash';
 
 export type GraphRowKindDto = 'commit' | 'wip' | 'stash';
@@ -223,6 +225,12 @@ export interface GitStatusRequest {
   taskId: string;
 }
 
+export interface GraphChangeDiffRequest {
+  token: string;
+  worktree: string;
+  path: string;
+}
+
 export interface GraphChangeDto {
   path: string;
   kind: string;
@@ -243,6 +251,38 @@ export interface GraphCommitDto {
 }
 
 export interface GraphCommitRequest {
+  token: string;
+  hash: string;
+}
+
+export interface GraphDiffDto {
+  before: string;
+  after: string;
+  problem: GraphDiffProblemDto;
+}
+
+export interface GraphDiffRequest {
+  token: string;
+  hash: string;
+  path: string;
+}
+
+export interface GraphFileDto {
+  path: string;
+  origPath: string | null;
+  status: string;
+  added: number | null;
+  removed: number | null;
+  binary: boolean;
+}
+
+export interface GraphFilesDto {
+  parent: string | null;
+  files: GraphFileDto[];
+  truncated: boolean;
+}
+
+export interface GraphFilesRequest {
   token: string;
   hash: string;
 }
@@ -908,6 +948,9 @@ export interface Requests {
   'graph.more': { req: GraphTokenRequest; res: GraphMoreDto };
   'graph.commit': { req: GraphCommitRequest; res: GraphCommitDto };
   'graph.changes': { req: GraphChangesRequest; res: GraphChangeDto[] };
+  'graph.files': { req: GraphFilesRequest; res: GraphFilesDto };
+  'graph.diff': { req: GraphDiffRequest; res: GraphDiffDto };
+  'graph.changeDiff': { req: GraphChangeDiffRequest; res: GraphDiffDto };
   'sprig.status': { req: SprigTaskRequest; res: SprigTaskStatus };
   'sprig.act': { req: SprigActRequest; res: SprigActResult };
   'sprig.log': { req: SprigLogRequest; res: SprigLogDto };

@@ -20,6 +20,37 @@ internal static partial class AppIcon
         return new Icon(stream, size, size);
     }
 
+    /// <summary>
+    /// The tray icon for a headless dev run: greyed, with a blue badge, so it isn't mistaken for a normal Ochre whose
+    /// window won't open (its windows are off-screen on purpose).
+    /// </summary>
+    public static Icon TrayHeadless()
+    {
+        using var normal = Tray();
+        using var bmp = normal.ToBitmap();
+        for (var y = 0; y < bmp.Height; y++)
+        {
+            for (var x = 0; x < bmp.Width; x++)
+            {
+                var c = bmp.GetPixel(x, y);
+                var grey = (int)(c.R * 0.3 + c.G * 0.59 + c.B * 0.11);
+                bmp.SetPixel(x, y, Color.FromArgb(c.A * 3 / 4, grey, grey, grey));
+            }
+        }
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var d = bmp.Width * 0.55f;
+            var badge = new RectangleF(bmp.Width - d, bmp.Height - d, d - 1, d - 1);
+            using var fill = new SolidBrush(Color.FromArgb(0x52, 0xB2, 0xDF));
+            using var edge = new Pen(Color.FromArgb(0x1B, 0x1A, 0x19), Math.Max(1f, bmp.Width / 16f));
+            g.FillEllipse(fill, badge);
+            g.DrawEllipse(edge, badge);
+        }
+        // The handle lives as long as the process, like the other icons.
+        return Icon.FromHandle(bmp.GetHicon());
+    }
+
     /// <summary>Every frame, so each window takes the sizes it needs for its own monitor's DPI.</summary>
     public static Icon Window()
     {

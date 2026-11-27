@@ -130,7 +130,7 @@ public sealed class WindowsShell : IShell, IShellDevTools
         private readonly IUrlOpener _urls;
         private readonly NotifyIcon _tray;
         private readonly Control _invoker = new();
-        private readonly Icon _trayIcon = AppIcon.Tray();
+        private readonly Icon _trayIcon;
         private readonly Icon _windowIcon = AppIcon.Window();
         private readonly WindowLayoutStore? _layout;
         private readonly System.Windows.Forms.Timer _saveTimer = new() { Interval = 1000 };
@@ -164,20 +164,36 @@ public sealed class WindowsShell : IShell, IShellDevTools
             };
 
             var menu = new ContextMenuStrip();
+            if (options.Headless)
+            {
+                // A headless run's windows are off-screen on purpose; say so before anyone takes it for broken.
+                menu.Items.Add(new ToolStripMenuItem(HeadlessNote) { Enabled = false });
+                menu.Items.Add(new ToolStripSeparator());
+            }
             menu.Items.Add("Open Ochre", null, (_, _) => OpenWindow());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quit", null, (_, _) => QuitAsking());
-            _tray = new NotifyIcon { Icon = _trayIcon, Text = options.Title, ContextMenuStrip = menu, Visible = true };
+            _trayIcon = options.Headless ? AppIcon.TrayHeadless() : AppIcon.Tray();
+            _tray = new NotifyIcon { Icon = _trayIcon, Text = TrayTitle, ContextMenuStrip = menu, Visible = true };
             _tray.MouseClick += (_, e) =>
             {
-                if (e.Button == MouseButtons.Left) OpenWindow();
+                if (e.Button != MouseButtons.Left) return;
+                if (_options.Headless) _tray.ShowBalloonTip(6000, TrayTitle, HeadlessExplained, ToolTipIcon.Info);
+                else OpenWindow();
             };
             Application.Idle += OnFirstIdle;
         }
 
+        private const string HeadlessNote = "Headless test run: windows are off-screen";
+
+        private const string HeadlessExplained =
+            "Claude is testing this dev build with its windows off-screen, so nothing opens here. That's expected, not broken. Quit from the right-click menu if you need it gone.";
+
+        private string TrayTitle => _options.Headless ? $"{_options.Title} · headless test run" : _options.Title;
+
         public void SetTrayStatus(string? status)
         {
-            var text = status is null ? _options.Title : $"{_options.Title}: {status}";
+            var text = status is null ? TrayTitle : $"{TrayTitle}: {status}";
             // Windows refuses a tray tooltip longer than 127 characters.
             _tray.Text = text.Length <= 127 ? text : text[..127];
         }

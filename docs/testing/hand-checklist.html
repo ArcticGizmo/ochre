@@ -1,0 +1,523 @@
+<title>Ochre hand checks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one reading column; a sticky summary bar; phases in the order you'd meet them, each a list of check rows. */
+:root {
+  --bg: #f6f3ef;
+  --panel: #fffdfa;
+  --raised: #efe9e2;
+  --line: #ddd5cb;
+  --text: #24211e;
+  --muted: #6b635b;
+  --accent: #b5601a;
+  --accent-soft: rgba(181, 96, 26, .12);
+  --ok: #3f7a33;
+  --ok-soft: rgba(63, 122, 51, .12);
+  --bad: #b3453a;
+  --bad-soft: rgba(179, 69, 58, .12);
+  --skip: #8a8178;
+  --hand: #7a5c12;
+  --hand-soft: rgba(196, 150, 40, .16);
+  --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1a19; --panel: #222120; --raised: #2e2c2a; --line: #3a3836; --text: #e8e4df; --muted: #a39d96;
+    --accent: #e8974a; --accent-soft: rgba(232, 151, 74, .14); --ok: #86b572; --ok-soft: rgba(134, 181, 114, .14);
+    --bad: #e8877d; --bad-soft: rgba(232, 135, 125, .14); --skip: #8f8983; --hand: #e3c467; --hand-soft: rgba(217, 180, 74, .14);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1a19; --panel: #222120; --raised: #2e2c2a; --line: #3a3836; --text: #e8e4df; --muted: #a39d96;
+  --accent: #e8974a; --accent-soft: rgba(232, 151, 74, .14); --ok: #86b572; --ok-soft: rgba(134, 181, 114, .14);
+  --bad: #e8877d; --bad-soft: rgba(232, 135, 125, .14); --skip: #8f8983; --hand: #e3c467; --hand-soft: rgba(217, 180, 74, .14);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); margin: 0; }
+.wrap { max-width: 940px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
+h1 .mark { color: var(--accent); }
+h2 { font-size: 17px; font-weight: 650; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 68ch; }
+code { font-family: var(--mono); font-size: 12.5px; background: var(--raised); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.summary { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding-block: 10px; display: flex; flex-direction: column; gap: 8px; }
+.meter { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--raised); }
+.meter span { display: block; height: 100%; }
+.meter .m-pass { background: var(--ok); }
+.meter .m-fail { background: var(--bad); }
+.meter .m-skip { background: var(--skip); }
+.counts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.counts b { color: var(--text); font-weight: 600; }
+.counts .c-fail b { color: var(--bad); }
+.counts .c-pass b { color: var(--ok); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 3px 12px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.spacer { flex: 1; }
+.ghost { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 3px 10px; font-size: 13px; }
+.save-note { font-size: 12px; color: var(--muted); }
+
+.setup { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.setup ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--muted); }
+
+.phase { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+.phase > summary { list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 18px; cursor: pointer; }
+.phase > summary::-webkit-details-marker { display: none; }
+.phase > summary::before { content: "▸"; color: var(--muted); width: 12px; flex: none; }
+.phase[open] > summary::before { content: "▾"; }
+.phase .step { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.phase .prog { margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.phase .prog.done { color: var(--ok); }
+.phase .intro { padding: 0 18px 12px 42px; color: var(--muted); font-size: 13px; max-width: 80ch; }
+.items { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.item:first-child { border-top: 0; }
+.item.s-pass { background: linear-gradient(90deg, var(--ok-soft), transparent 60%); }
+.item.s-fail { background: linear-gradient(90deg, var(--bad-soft), transparent 60%); }
+.item.s-skip .body { opacity: .6; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; align-self: start; }
+.seg button { border: 0; background: transparent; padding: 3px 9px; font-size: 12.5px; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[data-s="pass"][aria-pressed="true"] { background: var(--ok); color: var(--bg); }
+.seg button[data-s="fail"][aria-pressed="true"] { background: var(--bad); color: var(--bg); }
+.seg button[data-s="skip"][aria-pressed="true"] { background: var(--skip); color: var(--bg); }
+.body { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.do { font-weight: 550; }
+.expect { color: var(--muted); }
+.expect::before { content: "Expect: "; color: var(--text); opacity: .75; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-top: 2px; }
+.tag { font-size: 11px; letter-spacing: .02em; border-radius: 4px; padding: 0 6px; border: 1px solid var(--line); color: var(--muted); }
+.tag.core { border-color: var(--accent); color: var(--accent); }
+.tag.hand { border-color: transparent; background: var(--hand-soft); color: var(--hand); }
+.tag.claude { border-style: dashed; }
+.src { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.notebtn { border: 0; background: none; padding: 0; font-size: 12px; color: var(--accent); }
+textarea { width: 100%; min-height: 56px; resize: vertical; font: 13px/1.45 var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 4px; }
+.empty { padding: 18px; color: var(--muted); }
+.foot { color: var(--muted); font-size: 13px; }
+@media (max-width: 560px) {
+  .item { grid-template-columns: minmax(0, 1fr); }
+  .phase .intro { padding-left: 18px; }
+}
+@media (prefers-reduced-motion: no-preference) { .item { transition: background-color .2s; } }
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <h1><span class="mark">Ochre</span> hand checks</h1>
+    <p class="lede">Everything built so far, M0 to M6 plus the installer, in the order you'd meet it. Mark each check Pass, Fail or Skip. A failed check takes a note: what you saw instead. Your marks are saved here as you go, and Claude can read the failures and notes back to fix them.</p>
+  </header>
+
+  <div class="summary" aria-label="Progress">
+    <div class="meter" id="meter" aria-hidden="true"></div>
+    <div class="counts" id="counts"></div>
+    <div class="bar">
+      <button class="chip" data-f="all" aria-pressed="true">All</button>
+      <button class="chip" data-f="core" aria-pressed="false">Quick pass</button>
+      <button class="chip" data-f="hand" aria-pressed="false">Only you can check</button>
+      <button class="chip" data-f="todo" aria-pressed="false">Not done</button>
+      <button class="chip" data-f="fail" aria-pressed="false">Failed</button>
+      <span class="spacer"></span>
+      <span class="save-note" id="savenote">Connecting…</span>
+      <button class="ghost" id="copy">Copy failures</button>
+    </div>
+  </div>
+
+  <section class="setup" aria-label="Before you start">
+    <h2>Before you start</h2>
+    <ol>
+      <li>Quit any installed Ochre. Start the dev build on screen with <code>.\run.cmd</code> from the repo, without the headless variables. It keeps its own tasks in <code>%APPDATA%\Ochre-dev</code>, so nothing here touches a normal install.</li>
+      <li>Use the throwaway repo <code>C:\Users\JonHowell\Documents\git\personal\ochre-test</code> for anything agents or worktrees change. Task T-0014 is already set up on it with two dormant agents.</li>
+      <li>Have Claude Code signed in, a second virtual desktop for the window checks, and a terminal open for <code>.\cli.cmd</code>.</li>
+      <li>Short on time? Do <b>Quick pass</b> first: one or two checks per area, mostly each milestone's exit test. Then come back for the rest.</li>
+    </ol>
+    <div class="legend">
+      <span><span class="tag core">Quick pass</span> a milestone's main path</span>
+      <span><span class="tag hand">Only you</span> needs a person: real desktops, notifications, focus, a mouse</span>
+      <span><span class="tag claude">Claude checked</span> already passed in a headless run; still worth a look on screen</span>
+    </div>
+  </section>
+
+  <div id="phases"></div>
+
+  <p class="foot">Each check names the testing doc it comes from, in <code>docs/testing/</code>, where the full steps and edge cases are. When you're done, tell Claude to read your checklist results.</p>
+</div>
+
+<script>
+// Each phase: [id, title, intro, items]. Each item: [id, do, expect, flags, source]. Flags: c = quick pass, h = only you, k = Claude checked.
+const PHASES = [
+  ['run', 'First run', 'The tray app, its window, and the dev scripts.', [
+    ['run-start', 'Run `.\\run.cmd`', 'It builds, then a tray icon and a window titled "Ochre (dev)" with a DEV badge and the version.', 'c', 'run-scripts'],
+    ['run-single', 'While it runs, start it again with `.\\run.cmd -NoBuild`', 'No second tray icon; the existing window comes forward.', '', 'm1-skeleton'],
+    ['run-close', 'Close the window with its X, then left-click the tray icon', 'Ochre stays in the tray; the window comes back.', 'c', 'm1-skeleton'],
+    ['run-cli', 'In a terminal: `.\\cli.cmd status`, `.\\cli.cmd close`, `.\\cli.cmd open`', '"running 0.1.0 profile=dev …"; the window closes (tray stays) and reopens.', '', 'run-scripts'],
+    ['run-quit', 'Tray icon, right-click, Quit', 'The icon and the process go away. `.\\cli.cmd status` says not running.', '', 'm1-skeleton'],
+    ['run-icon', 'Look at the tray icon on a light and a dark taskbar, then the title bar, taskbar button and Alt+Tab', 'A crisp Ochre ring everywhere, with no grey or dark fringe.', 'h', 'app-icon'],
+    ['run-dpi', 'Change display scale to 125% or 150%, restart Ochre', 'The tray ring stays crisp.', 'h', 'app-icon'],
+    ['run-headless', 'Next time Claude tests headless, look at the tray and left-click it', 'A greyed icon with a blue badge, "headless test run" in its tooltip, and a notification explaining instead of a window.', 'h', 'dev-headless-tray'],
+  ]],
+  ['tasks', 'Tasks', 'Creating and editing tasks. Task files live in `%APPDATA%\\Ochre-dev\\tasks`.', [
+    ['t-create', 'Tasks, + (New task): a title, a markdown description and the ochre-test path as its repo, Create', 'The task opens with its notes and repo. Pressing Esc in the dialog instead creates nothing.', 'c', 'm1-tasks-ui'],
+    ['t-steps', 'Add plan steps with Enter, hover one and press + for a sub-step, tick one', 'The sub-step is indented, the ticked one struck through; the list shows 1/N and "Next:".', 'c', 'm1-tasks-ui'],
+    ['t-disk', 'Open the task\'s .md in an editor, add `- a bullet` under ## Plan, save', 'The window updates within a second and the bullet becomes a step.', '', 'm1-tasks-ui'],
+    ['t-notes', 'Edit notes to `**bold**, [a link](https://example.com), <script>alert(1)</script>`, save, click the link, middle-click it', 'Bold and the link render, no script runs; the link opens in your browser, middle-click in a new browser window.', '', 'm1-tasks-ui'],
+    ['t-badpath', 'Add a relative repo path like `repo`', 'An error: not an absolute path. A long path shows its file name with the folders elided and the full path in a tooltip.', '', 'm1-tasks-ui'],
+    ['t-state', 'Rename the title inline; use the status pill for Active, Parked… and Done…', 'Changes show at once; Parked opens the Park dialog; Done asks to confirm.', '', 'm2-today'],
+    ['t-filters', 'Use the filter chips and the search box (by title or id), then Esc', 'Each chip shows a count; search narrows the list and the counts; Esc clears.', '', 'm2-today'],
+    ['t-board', 'Board in the title bar', 'Backlog, Active, Parked and Done columns with counts; clicking a card selects that task.', '', 'm2-today'],
+    ['t-delete', 'On a scratch task: ⋯, Delete task…, Cancel, then confirm', 'The dialog names the task and the .trash folder; the file moves to `tasks\\.trash`; the next new task doesn\'t reuse its id.', '', 'm1-tasks-ui'],
+    ['t-broken', 'Break a task file\'s front matter (delete its closing `---`), then tick a step', 'An error banner and the file is left untouched; fixing the file brings the task back.', '', 'm1-tasks-ui'],
+  ]],
+  ['agents', 'Agents', 'Claude agents started from a task. Use a task on ochre-test.', [
+    ['a-start', 'On the task, Start agent', 'A dialog with Folder, Role, Permissions and a pre-filled first message.', 'c', 'm1-sessions'],
+    ['a-tick', 'Start one with role alpha and the message: "Run task show, then tick only the first step with task check, then reply done. Change no files."', 'No Allow prompt for the task commands; the step ticks; an AGENT tag and a yellow "Agents changed … since you last looked" bar with Mark reviewed.', 'c', 'm1-testing'],
+    ['a-two', 'Start a second agent (beta) to tick the second step, while alpha works', 'Both listed under Agents and working at once; both steps ticked.', 'c', 'm1-testing'],
+    ['a-review', 'Mark reviewed', 'The bar and AGENT tags go.', '', 'm1-testing'],
+    ['a-perm', 'With "Ask before edits and commands", ask an agent for `git status` (Allow), then `git log -1` (Deny)', 'A yellow Allow card and status "needs you"; Allow leaves an "allowed" receipt; Deny tells the agent, which says so.', 'c', 'm1-sessions'],
+    ['a-stream', 'Send a question; send another while it answers; Interrupt a long answer', 'The reply streams, then renders as markdown; "1 queued" by Send; Interrupt stops the turn.', '', 'm1-sessions'],
+    ['a-model', 'Change the model and the effort from the thread header', 'A "model → …" note and the next reply uses it; effort holds after a restart.', '', 'm2-today'],
+    ['a-plan', 'Start an agent with "Plan first" and give it a small job', 'A "Plan ready" card with Keep planning, Approve, and Approve with accept edits.', '', 'm1-sessions'],
+    ['a-question', 'Ask an agent to use AskUserQuestion with three options', 'A question card; Answer turns on once you pick; the agent names your choice.', '', 'm1-sessions'],
+    ['a-trust', 'Start an agent in a folder Claude has never been trusted in', '"Trust this folder?" once; it doesn\'t ask again.', '', 'm1-sessions'],
+    ['a-stop', 'Stop an agent and confirm', 'It goes dormant; sending a message resumes it.', '', 'm2-dormant'],
+    ['a-windows', 'Close the window while an agent works, reopen from the tray; open a second window on the same agent', 'It kept working and the whole thread shows; both windows update together.', '', 'm1-sessions'],
+    ['a-restart', 'Quit Ochre with agents on the task, then start it again', 'The task is intact; agents show dormant; no leftover `claude` processes in Task Manager.', 'c', 'm1-testing'],
+    ['a-resume', 'Open a dormant agent and send "Which steps did you tick earlier?"', 'Its earlier conversation shows; "Resume and send"; it remembers.', 'c', 'm2-dormant'],
+    ['a-busyelse', 'Open the same session with `claude --resume <id>` in a terminal, then send from Ochre', 'An error: it\'s open in another Claude Code, close it there first.', '', 'm2-dormant'],
+    ['a-clioutside', 'In a plain terminal run `ochre-cli task show`', '"not running in an Ochre agent session".', '', 'm1-sessions'],
+    ['a-rows', 'Expand a task row (its chevron) while an agent works; ask an agent to use a subagent', 'One line per agent with what it\'s doing; the subagent shows while it runs.', '', 'm2-today'],
+  ]],
+  ['park', 'Park, resume and Today', 'Stopping for the night and picking up again.', [
+    ['p-park', 'Park an active task with a running agent, typing a note of your own', 'Parked at once; "Waiting for park notes…", then the agent\'s own line appears and it goes dormant.', 'c', 'm2-park'],
+    ['p-night', 'Two tasks, each agent told to remember a code word; park both; quit and start Ochre', 'Today shows both Parked with "Where you left off": your note and each agent\'s line.', 'c', 'm2-testing'],
+    ['p-chip', 'On Today, click an agent\'s chip and ask for its code word', 'Its thread with its park note above the composer, which has focus; it answers with the word.', 'c', 'm2-testing'],
+    ['p-resume', 'Resume task on a card', 'Active again; the note stays above the plan.', '', 'm2-today'],
+    ['p-today', 'Look at Today', 'The date, Active and Parked counts, one card per task with Next step progress and agent chips.', '', 'm2-today'],
+    ['p-outside', 'Run `claude` in a terminal inside ochre-test, then look at Today', '"Other Claude sessions" lists it, with a "Link to T-…" suggestion.', 'c', 'm2-observed'],
+    ['p-link', 'Link it; open its thread; type in the terminal; then Unlink', 'A read-only thread marked "outside Ochre" with no composer; new messages show within seconds; Unlink removes it.', '', 'm2-observed'],
+    ['p-outsidepark', 'Park a task with a linked outside session', 'The outside session isn\'t asked for a note or stopped.', '', 'm2-observed'],
+    ['p-autopark', 'Settings: tick "Park tasks when Windows shuts down", restart; with an agent running, `.\\cli.cmd dev session-ending`', 'The task parks with "Ochre was shut down while … was running."; after 90 s it\'s Active again. Untick the setting afterwards.', '', 'm2-shutdown'],
+    ['p-shutdown', 'Optional: a real Windows shutdown with that setting on and an agent running', 'After starting again: the task parked with the automatic note, the agent dormant.', 'h', 'm2-shutdown'],
+  ]],
+  ['term', 'Terminals', 'Terminal tabs that outlive their windows.', [
+    ['tm-new', 'Terminals, New terminal (PowerShell)', 'A tab in your home folder; typing works; the title bar count says 1.', 'c', 'm3-terminal-tabs'],
+    ['tm-task', 'On a task, Open terminal in ochre-test with the startup command `node api/server.js`', 'A tab named after the command with the task\'s chip, streaming "api listening…"; the task lists it under Terminals.', 'c', 'm3-terminal-tabs'],
+    ['tm-links', 'Hover the printed URL; Ctrl+click it; middle-click it; plain click', 'The URL in the status bar; Ctrl+click opens the browser, middle-click a new browser window; a plain click only selects.', '', 'm3-terminal-tabs'],
+    ['tm-clip', 'Select text and Ctrl+C; Ctrl+C with nothing selected; Ctrl+V', 'Copies; interrupts the program; pastes.', '', 'm3-terminal-tabs'],
+    ['tm-survive', 'Close every window (tray stays), wait 15 seconds, reopen Terminals', 'Still running, with what it printed meanwhile.', 'c', 'm3-testing'],
+    ['tm-restore', 'Quit from the tray, then start Ochre and open Terminals', 'The server process ended. The tab is back with its old output, a blue "restored" line, a new prompt, and a banner saying the command wasn\'t rerun; Run it again runs it.', 'c', 'm3-testing'],
+    ['tm-noscroll', 'A new terminal with "Keep scrollback when Ochre quits" unticked; quit and start', 'It comes back with only the restored line and a prompt.', '', 'm3-restore'],
+    ['tm-exit', 'Type `exit 3`, then Restart shell', '"[shell exited with code 3]"; then a fresh prompt below the old output.', '', 'm3-terminal-tabs'],
+    ['tm-attach', '⋯, Attach to another task…, then Detach', 'The chip and the tasks\' Terminals sections follow.', '', 'm3-terminal-tabs'],
+    ['tm-close', 'Close a running tab with its x', 'A confirm that the shell stops; then the process ends.', '', 'm3-terminal-tabs'],
+    ['tm-shells', 'Look at the shells New terminal offers', 'PowerShell, Windows PowerShell, Command Prompt, and Git Bash if installed.', '', 'm3-terminals-host'],
+    ['tm-keys', 'In a focused terminal press Ctrl+K and Ctrl+P', 'The shell gets both; no Ochre picker opens.', 'h', 'm4-jump'],
+  ]],
+  ['win', 'Windows, desktops and jumping', 'Several windows, each on its own task and desktop. These need real virtual desktops.', [
+    ['w-taskwin', 'Right-click a task, Open in new window; do it again', 'A second window titled with the task; the second time it comes forward instead.', 'c', 'm4-windows'],
+    ['w-cliopen', '`.\\cli.cmd open T-0014` twice; `.\\cli.cmd open T-9999`', '"opened", then "focused"; "error: no task T-9999".', '', 'm4-windows'],
+    ['w-desktop', 'Switch to desktop 2 and click the tray icon; click it again', 'A new window opens on desktop 2; the second click brings that same window forward.', 'ch', 'window-per-desktop'],
+    ['w-other', 'With a task\'s window on desktop 2, go to desktop 1 and Open in new window for that task', 'A dialog: Bring that window here, or Open another window here. You are never switched desktops.', 'h', 'm4-windows'],
+    ['w-layout', 'Task A\'s window on desktop 1, task B\'s on desktop 2 (one maximised); quit from the tray; start', 'Each comes back on its own desktop with its size and place.', 'ch', 'm4-windows'],
+    ['w-monitor', 'Optional: unplug a second monitor (or remove a desktop) while Ochre is closed, then start', 'Windows open on the current desktop and primary monitor.', 'h', 'm4-windows'],
+    ['w-ctrlk', 'Ctrl+K in a window, type part of a task name, Enter; Ctrl+Enter on another', 'Jump to task; Enter shows it here; Ctrl+Enter opens it in its own window.', 'c', 'm4-jump'],
+    ['w-hotkey', 'In another app press Ctrl+Alt+Space; then on a desktop with no Ochre window', 'An Ochre window comes forward with the picker focused; on the empty desktop a new one opens there.', 'ch', 'm4-jump'],
+    ['w-shortcut', 'Settings: change the shortcut to Ctrl+Alt+J; try `Shift+J`; clear it', 'The new one works, the old one doesn\'t; Shift+J is refused; cleared means off, and Ctrl+K still works.', 'h', 'm4-jump'],
+  ]],
+  ['mods', 'Modules and settings', 'Every feature beyond tasks and agents is a module you can turn off.', [
+    ['m-list', 'Open Settings', 'A Modules list with descriptions: Git, Sprig, Terminals, Park on shutdown, Notifications, Agent grid, Editor.', '', 'm4-modules'],
+    ['m-restart', 'Untick one, Save, then Restart Ochre now', 'Ochre closes and comes back by itself without that module.', '', 'm4-modules'],
+    ['m-alloff', 'Untick every module and restart; then tick them all again and restart', 'Only Today, Tasks, Board and Inbox; tasks, steps and agents still work. Turned back on, everything returns, terminals with their scrollback.', 'c', 'm4-testing'],
+  ]],
+  ['git', 'Git', 'Branch status, worktrees and the commit graph. Use ochre-test.', [
+    ['g-status', 'Look at a task\'s repo, then at its Today card', 'The branch, ↑/↓ against upstream, and "N changed" in amber or "clean" in green, on both.', 'c', 'm4-git'],
+    ['g-refresh', 'Commit something in ochre-test from a terminal, then click back into Ochre', 'The counts update when the window takes focus, and when an agent\'s turn ends.', '', 'm4-git'],
+    ['g-worktree', 'Start agent with Folder "A new worktree for this task…", Kind Git worktree', 'The branch is filled in; the worktree is made; Repos lists it as a worktree with its own status.', 'c', 'm4-git'],
+    ['g-badbranch', 'Try the branch names `bad name` and `main`', 'A red explanation for each, and nothing is made.', '', 'm4-git'],
+    ['g-remove', 'Remove… on a worktree with uncommitted changes; then on a clean one', 'Discard must be ticked first, with a warning about unique commits; for a clean merged one "Also delete the branch" is ticked.', '', 'm4-git'],
+    ['g-graph', 'The Graph link beside a repo', 'The Git view on All, the branch in the first lane, an "uncommitted changes" row on top if there are any.', 'c', 'm4-graph'],
+    ['g-commit', 'Click a commit, then Copy', 'Subject, refs, full hash, author, date and parents; "Copied" and the hash on the clipboard.', '', 'm4-graph'],
+    ['g-stash', 'In ochre-test: `git stash push -m try`, then refresh', 'A square "try" row with a stash@{0} pill, listed under Stashes.', '', 'm4-graph'],
+    ['g-find', 'Find: a word, an author, a branch, 4+ hex characters; Enter, Shift+Enter, Esc', '"1 of N", next and previous, matches tinted, Esc clears.', '', 'm4-graph'],
+    ['g-branch', 'Graph on a worktree; pick another base, then "Nothing"', 'This branch "against main" with ahead and behind; the history narrows, then shows everything.', '', 'm4-graph'],
+  ]],
+  ['sprig', 'Sprig slots', 'A task\'s worktree as a sprig slot, with its apps on their own ports. ochre-test has a `sprig.yaml` with two apps.', [
+    ['s-on', 'Settings: make sure Sprig is ticked', '"A new worktree…" in Start agent shows a Kind choice with Sprig slot.', '', 'm4-sprig'],
+    ['s-slot', 'Start agent on T-0014 (or a new task) in a new worktree, Kind Sprig slot', 'An `ochre-test--N` folder listed as a worktree with its sprig state.', 'ck', 'm6-testing'],
+    ['s-apps', 'The task\'s Apps section: Start apps, then click the web app\'s port', 'Blue, then green with 2/2; the web page on its port shows "Hello, Ochre!" from the same slot\'s api.', 'c', 'm4-sprig'],
+    ['s-log', 'Log on an app; Restart; Stop', 'Its recent output with Refresh; it goes blue then green; Stop turns it grey.', '', 'm4-sprig'],
+    ['s-give', 'Remove… on the slot', '"Give slot back?" with an option to delete the branch; afterwards the task no longer lists it and sprig shows the slot free.', '', 'm4-sprig'],
+  ]],
+  ['inbox', 'Inbox', 'Everything waiting on you, grouped by task.', [
+    ['i-empty', 'Inbox with nothing waiting', 'No badge in the title bar; "Nothing needs you" with All 0, Needs you 0, Finished 0.', '', 'm5-inbox'],
+    ['i-finished', 'Let an agent finish a reply, then reply from the inbox item', 'A green item with its last line and a reply box; Sent, and a new finished item follows.', 'k', 'm5-inbox'],
+    ['i-perm', 'Ask an agent to write a file, then look at the title bar, the tray tooltip and the inbox', 'Badge 1; tray tooltip "Ochre: 1 needs you"; an amber item with Allow, Deny and "Allow, switch to acceptEdits". Deny writes nothing.', 'ch', 'm5-inbox'],
+    ['i-question', 'Ask an agent for an AskUserQuestion with three options', 'The choices in the item; Answer turns on once you pick; the agent names it.', 'k', 'm5-inbox'],
+    ['i-plan', 'A plan-mode agent\'s plan: Reject with some feedback text', 'The agent gets your text and carries on planning.', 'h', 'm5-inbox'],
+    ['i-elsewhere', 'Two windows on the Inbox; answer an item in one', 'It leaves the other at once.', 'h', 'm5-inbox'],
+    ['i-open', 'Open a finished thread from the inbox in a focused window', 'It leaves every window\'s inbox.', 'h', 'm5-testing'],
+    ['i-ctrldot', 'Ctrl+. with items waiting; then with none', 'Opens the first waiting thread, then the next, wrapping; with none, shows the Inbox.', 'h', 'm5-inbox'],
+    ['i-killed', 'Kill an agent\'s `claude` process in Task Manager', 'A red "stopped with an error" item with the exit code.', '', 'm5-inbox'],
+    ['i-outside', 'An outside `claude` linked to the task, waiting on a permission prompt', 'It shows read-only in the inbox and in the grid, with no composer.', 'ch', 'm5-testing'],
+  ]],
+  ['notify', 'Notifications', 'Windows notifications for agents that need you or finish. All of these need a real screen.', [
+    ['n-perm', 'Switch to another app; have an agent ask to Write; press Allow on the notification', 'A notification under the task\'s name with Allow, Deny and Open; Allow lets the agent carry on and the inbox item goes.', 'ch', 'm5-notifications'],
+    ['n-quiet', 'The same with Ochre focused on the inbox or that thread', 'No notification.', 'h', 'm5-notifications'],
+    ['n-finished', 'An agent finishes while you\'re elsewhere; reply in the notification', '"… finished" with its last line and a reply box; your reply becomes its next prompt.', 'h', 'm5-notifications'],
+    ['n-question', 'A question with up to 5 options; a plan to approve', 'Choices and Answer in the notification; Approve, a text box and Reject for the plan.', 'h', 'm5-notifications'],
+    ['n-click', 'Click a notification\'s body', 'A window on this desktop shows the task.', 'h', 'm5-notifications'],
+    ['n-centre', 'Do the same from the notification centre instead of the pop-up', 'The same result.', 'h', 'm5-notifications'],
+    ['n-stale', 'Answer in Ochre, then press Allow on the old notification', 'It goes, or says the prompt is no longer waiting; nothing runs.', 'h', 'm5-notifications'],
+    ['n-quit', 'Quit Ochre with notifications showing', 'They\'re cleared from the notification centre.', 'h', 'm5-notifications'],
+    ['n-icon', 'Look at a notification\'s app icon', 'The Ochre ring.', 'h', 'app-icon'],
+  ]],
+  ['grid', 'Agent grid', 'A task\'s agents side by side.', [
+    ['gr-open', 'A task with two or three agents: the Grid button beside Agents; give two of them long jobs', 'Panes stream side by side, each with its status, model and a one-line composer.', 'ck', 'm5-grid'],
+    ['gr-perm', 'Answer a permission prompt inside a pane', 'An amber border and "needs you"; Allow or Deny in place, without stealing focus from a composer.', 'k', 'm5-grid'],
+    ['gr-layout', 'The Layout menu; an empty region', 'Nine layouts, the current one marked; an empty region offers a picker of agents.', 'k', 'm5-grid'],
+    ['gr-drag', 'Drag a pane\'s header onto another pane and onto an empty region, with a real mouse', 'A dashed target; the panes swap or move.', 'h', 'm5-grid'],
+    ['gr-keys', 'Alt+1 to Alt+8; zoom (Ctrl+Shift+Z or its button); Esc', 'Focus moves to that pane; zoomed with "Zoomed: 2 of 4"; Esc restores, drafts kept.', 'k', 'm5-grid'],
+    ['gr-two', 'Two windows on the same grid; change the layout in one', 'The other follows.', 'h', 'm5-grid'],
+    ['gr-seen', 'A turn finishes in a visible pane of the focused window', 'No notification, and it doesn\'t pile up as unseen in the inbox.', 'h', 'm5-grid'],
+    ['gr-eight', 'Optional: eight agents in a 3×2+2 layout, several streaming', 'Typing and scrolling stay smooth.', 'h', 'm5-grid'],
+    ['gr-restart', 'Restart Ochre', 'The grid layout is as you left it.', '', 'm5-roost-model'],
+  ]],
+  ['editor', 'Editor', 'Files, diffs and saves inside a task\'s folders. T-0014 on ochre-test is ready for this.', [
+    ['e-tree', 'Files (or Files beside a task folder): open a file from the tree, edit, Ctrl+S', 'A dot on the tab while unsaved, then "Saved"; the change is on disk.', 'ck', 'm6-testing'],
+    ['e-bom', 'Edit and save a file that has a BOM or CRLF line endings', 'Both are kept on disk.', 'k', 'm6-files'],
+    ['e-reload', 'With the tab clean, ask an agent to change that file', 'The tab reloads by itself, keeping the cursor.', 'ck', 'm6-testing'],
+    ['e-bar', 'Make an unsaved edit, then have the agent change the file again; try Compare, Reload, and Keep mine…', 'A bar: changed on disk, probably by <agent>. Compare shows disk against yours; Reload takes theirs; Keep mine asks, then saves yours.', 'ck', 'm6-testing'],
+    ['e-md', 'Open README.md; click a relative link in the preview; click a web link', 'Source and preview side by side; the relative link opens in a new tab; the web link opens your browser.', 'k', 'm6-files'],
+    ['e-closetab', 'Close a tab with unsaved edits', 'Cancel, Discard, or Save and close.', '', 'm6-files'],
+    ['e-closewin', 'Close the window with its X while a file is unsaved', 'It asks first: Cancel, Discard and close, Save all and close. Cancel keeps the window.', 'ch', 'm6-files'],
+    ['e-trayquit', 'Tray Quit with an unsaved file in a window', 'That window comes forward and asks; Cancel keeps Ochre running.', 'ch', 'm6-files'],
+    ['e-changes', 'The Changes (N) tab; also the Changes (N) link beside a task folder', 'Changed files grouped by folder with branch, letter and +/- counts; the link opens the tab at that folder.', 'ck', 'm6-changes'],
+    ['e-diff', 'Click a changed file; edit the right side; Ctrl+S', 'A diff against HEAD with the HEAD hash; the save lands on disk and the counts follow.', 'ck', 'm6-changes'],
+    ['e-wide', 'A wide window: Side by side, then Inline, then narrow the window', 'Side by side with a header over each side; Inline is one column; narrow goes inline by itself.', 'h', 'm6-changes'],
+    ['e-deleted', 'Delete a tracked file in ochre-test, click back into Ochre, open it from Changes. Restore it after with `git checkout -- <file>`', 'Letter D; its HEAD text, read-only, with no Open file.', 'h', 'm6-changes'],
+    ['e-letters', 'The Files tab after opening something from Changes', 'Changed files carry their letter; the one you opened is revealed and highlighted.', 'k', 'm6-changes'],
+    ['e-graphfiles', 'Git view: select a commit, click a file under Files (N); press Esc', 'Its diff under the graph, which shrinks to a few rows; Esc gives the graph back.', 'ck', 'm6-graph-diffs'],
+    ['e-graphcases', 'In the Git view: the first commit, a renamed file, a merge, a binary file', 'Against nothing; the old path on the left; against the first parent; "A binary file".', 'h', 'm6-graph-diffs'],
+    ['e-wip', 'Git view: the uncommitted row, a file, then Open in Files', 'A diff against HEAD; Open in Files opens it as an editable diff.', 'k', 'm6-paths-and-picker'],
+    ['e-links', 'In an agent\'s thread: a file in an Edit card, a Read card with a line, the Diff link', 'Files opens at the edited line; a Read opens at its line; Diff opens the file against HEAD.', 'c', 'm6-paths-and-picker'],
+    ['e-ctrlp', 'Ctrl+P on a task page; type part of a name; Enter', 'Changed files first before you type; name matches first, highlighted, with the folder when there are several; Enter opens it.', 'ck', 'm6-paths-and-picker'],
+    ['e-off', 'Settings: Editor off, restart; then back on', 'No Files view or links, thread paths plain, Ctrl+P does nothing; the Git view\'s diffs still work.', 'k', 'm6-testing'],
+  ]],
+  ['install', 'Install and update', 'The real installed app. These change your machine, so they\'re yours to run when you want to.', [
+    ['r-publish', 'From the repo: `.\\publish.ps1`', '`releases\\` holds OchreApp-win-Setup.exe, a portable zip, the update feed and SHA256SUMS.txt.', 'c', 'release-testing'],
+    ['r-install', 'Run `releases\\OchreApp-win-Setup.exe`', 'Installs without asking for admin, adds Ochre to the Start menu, and starts it with the ring icon.', 'c', 'release-testing'],
+    ['r-path', 'A new terminal: `ochre status`', '"running 0.1.0 profile=default …".', '', 'release-testing'],
+    ['r-both', 'Start the dev build (`.\\run.cmd`) at the same time', 'Both run, with separate tasks, windows and tray icons; the dev one says DEV.', '', 'release-testing'],
+    ['r-agentcli', 'An agent started from the installed Ochre runs `ochre task show`', 'It works without a prompt.', '', 'release-testing'],
+    ['r-signin', 'Settings: tick "Start Ochre when you sign in"; sign out and back in', 'Ochre is in the tray with no window.', '', 'release-testing'],
+    ['r-update', '`.\\publish.ps1 -Version 0.1.1`, set the user variable `OCHRE_UPDATE_FEED` to the releases folder, restart Ochre, Check for updates, then Update to v0.1.1', '"Version 0.1.1 is ready"; the update restarts Ochre on 0.1.1 with its windows, agents dormant and terminals restored.', '', 'release-testing'],
+    ['r-github', 'With no feed set, leave Ochre running a minute', 'Settings shows "Up to date, checked …" or a newer version.', '', 'release-testing'],
+    ['r-uninstall', 'Uninstall from Windows Settings, Apps', 'The app folder, PATH entry and sign-in start go; your tasks in `%APPDATA%\\Ochre` stay.', '', 'release-testing'],
+    ['r-release', 'Only when you decide to publish: push a `v0.1.1` tag; then try the `install.ps1` one-liner', 'The Release workflow publishes a GitHub release; the one-liner downloads, verifies and installs it. A tag publishes to everyone.', '', 'release-testing'],
+  ]],
+];
+
+const ALL = PHASES.flatMap(([pid, title, , items]) => items.map((it) => ({ id: it[0], phase: pid, phaseTitle: title, do: it[1], expect: it[2], flags: it[3], src: it[4] })));
+const byId = new Map(ALL.map((i) => [i.id, i]));
+const results = new Map();
+let filter = 'all';
+let store = null;
+const LOCAL = 'ochre-hand-checks';
+
+// Backticks in the copy mark code; built as nodes so nothing is parsed as markup.
+function rich(el, text) {
+  text.split('`').forEach((part, i) => {
+    if (!part) return;
+    if (i % 2) { const c = document.createElement('code'); c.textContent = part; el.appendChild(c); }
+    else el.appendChild(document.createTextNode(part));
+  });
+  return el;
+}
+const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+function statusOf(id) { return results.get(id)?.status ?? null; }
+function shown(item) {
+  const s = statusOf(item.id);
+  if (filter === 'core') return item.flags.includes('c');
+  if (filter === 'hand') return item.flags.includes('h');
+  if (filter === 'todo') return !s;
+  if (filter === 'fail') return s === 'fail';
+  return true;
+}
+
+const openNotes = new Set();
+const openPhases = new Set(['run']);
+
+function renderItem(item) {
+  const r = results.get(item.id) || {};
+  const li = make('li', 'item' + (r.status ? ' s-' + r.status : ''));
+  li.id = 'c-' + item.id;
+  const seg = make('div', 'seg');
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', 'Result');
+  [['pass', 'Pass'], ['fail', 'Fail'], ['skip', 'Skip']].forEach(([s, label]) => {
+    const b = make('button', null, label);
+    b.type = 'button';
+    b.dataset.s = s;
+    b.setAttribute('aria-pressed', String(r.status === s));
+    b.addEventListener('click', () => mark(item.id, r.status === s ? null : s));
+    seg.appendChild(b);
+  });
+  li.appendChild(seg);
+
+  const body = make('div', 'body');
+  body.appendChild(rich(make('div', 'do'), item.do));
+  body.appendChild(rich(make('div', 'expect'), item.expect));
+  const tags = make('div', 'tags');
+  if (item.flags.includes('c')) tags.appendChild(make('span', 'tag core', 'Quick pass'));
+  if (item.flags.includes('h')) tags.appendChild(make('span', 'tag hand', 'Only you'));
+  if (item.flags.includes('k')) tags.appendChild(make('span', 'tag claude', 'Claude checked'));
+  tags.appendChild(make('span', 'src', /-testing$/.test(item.src) ? item.src + '.md' : item.src + '-testing.md'));
+  const wantNote = r.status === 'fail' || r.note || openNotes.has(item.id);
+  if (!wantNote) {
+    const nb = make('button', 'notebtn', 'Add a note');
+    nb.type = 'button';
+    nb.addEventListener('click', () => { openNotes.add(item.id); render(); document.getElementById('n-' + item.id)?.focus(); });
+    tags.appendChild(nb);
+  }
+  body.appendChild(tags);
+  if (wantNote) {
+    const ta = make('textarea');
+    ta.id = 'n-' + item.id;
+    ta.placeholder = r.status === 'fail' ? 'What did you see instead?' : 'A note for Claude';
+    ta.value = r.note || '';
+    ta.setAttribute('aria-label', 'Note for ' + item.id);
+    let timer = 0;
+    ta.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => saveNote(item.id, ta.value), 700); });
+    ta.addEventListener('blur', () => { clearTimeout(timer); saveNote(item.id, ta.value); });
+    body.appendChild(ta);
+  }
+  li.appendChild(body);
+  return li;
+}
+
+function render() {
+  const active = document.activeElement?.id;
+  const host = document.getElementById('phases');
+  host.textContent = '';
+  let any = false;
+  PHASES.forEach(([pid, title, intro], n) => {
+    const items = ALL.filter((i) => i.phase === pid);
+    const visible = items.filter(shown);
+    if (!visible.length) return;
+    any = true;
+    const done = items.filter((i) => statusOf(i.id)).length;
+    const d = make('details', 'phase');
+    d.open = filter !== 'all' || openPhases.has(pid);
+    d.addEventListener('toggle', () => { if (d.open) openPhases.add(pid); else openPhases.delete(pid); });
+    const s = make('summary');
+    s.appendChild(make('span', 'step', String(n + 1).padStart(2, '0')));
+    s.appendChild(make('h2', null, title));
+    s.appendChild(make('span', 'prog' + (done === items.length ? ' done' : ''), done + ' of ' + items.length + ' done'));
+    d.appendChild(s);
+    d.appendChild(rich(make('p', 'intro'), intro));
+    const ul = make('ul', 'items');
+    visible.forEach((i) => ul.appendChild(renderItem(i)));
+    d.appendChild(ul);
+    host.appendChild(d);
+  });
+  if (!any) host.appendChild(make('p', 'empty', filter === 'fail' ? 'Nothing has failed.' : 'Nothing left here.'));
+  renderSummary();
+  if (active) { const el = document.getElementById(active); if (el) { el.focus(); if (el.tagName === 'TEXTAREA') el.selectionStart = el.selectionEnd = el.value.length; } }
+}
+
+function renderSummary() {
+  const total = ALL.length;
+  const c = { pass: 0, fail: 0, skip: 0 };
+  ALL.forEach((i) => { const s = statusOf(i.id); if (s) c[s]++; });
+  const meter = document.getElementById('meter');
+  meter.textContent = '';
+  ['pass', 'fail', 'skip'].forEach((k) => { const sp = make('span', 'm-' + k); sp.style.width = (c[k] / total * 100) + '%'; meter.appendChild(sp); });
+  const counts = document.getElementById('counts');
+  counts.textContent = '';
+  const add = (cls, n, label) => { const s = make('span', cls); s.appendChild(make('b', null, String(n))); s.appendChild(document.createTextNode(' ' + label)); counts.appendChild(s); };
+  add('', c.pass + c.fail + c.skip, 'of ' + total + ' done');
+  add('c-pass', c.pass, 'passed');
+  add('c-fail', c.fail, 'failed');
+  add('', c.skip, 'skipped');
+  const core = ALL.filter((i) => i.flags.includes('c'));
+  add('', core.filter((i) => statusOf(i.id)).length, 'of ' + core.length + ' quick-pass done');
+  document.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
+}
+
+function setLocal() { try { localStorage.setItem(LOCAL, JSON.stringify(Object.fromEntries(results))); } catch {} }
+
+async function write(id) {
+  const r = results.get(id);
+  if (!store) { setLocal(); return; }
+  try {
+    const ref = store.collection('results').doc(id);
+    if (!r || (!r.status && !r.note)) await ref.delete();
+    else await ref.set({ status: r.status ?? null, note: r.note ?? '', phase: byId.get(id).phase, at: new Date().toISOString() });
+  } catch (e) {
+    document.getElementById('savenote').textContent = 'Couldn\'t save that just now; try again.';
+  }
+}
+
+function mark(id, status) {
+  const r = { ...(results.get(id) || {}), status };
+  results.set(id, r);
+  if (status === 'fail') openNotes.add(id);
+  render();
+  write(id);
+}
+
+function saveNote(id, note) {
+  const r = results.get(id) || {};
+  if ((r.note || '') === note) return;
+  results.set(id, { ...r, note });
+  write(id);
+}
+
+document.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; render(); }));
+
+document.getElementById('copy').addEventListener('click', async () => {
+  const failed = ALL.filter((i) => statusOf(i.id) === 'fail');
+  const text = failed.length
+    ? 'Ochre hand checks that failed:\n' + failed.map((i) => '- [' + i.phaseTitle + '] ' + i.do + '\n  Expected: ' + i.expect + '\n  Saw: ' + (results.get(i.id).note || '(no note)')).join('\n')
+    : 'No Ochre hand checks have failed.';
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    btn.textContent = 'Press Ctrl+C';
+  }
+  setTimeout(() => { btn.textContent = 'Copy failures'; }, 2000);
+});
+
+// Shown at once from this browser's copy; the shared store takes over when it answers.
+try { const saved = JSON.parse(localStorage.getItem(LOCAL) || '{}'); Object.entries(saved).forEach(([k, v]) => byId.has(k) && results.set(k, v)); } catch {}
+render();
+
+(async () => {
+  const note = document.getElementById('savenote');
+  store = window.claude ? await window.claude.use('db') : null;
+  if (!store) { note.textContent = 'Saved in this browser only'; return; }
+  note.textContent = 'Saved as you go';
+  store.collection('results').onSnapshot((snap) => {
+    const editing = document.activeElement?.tagName === 'TEXTAREA' ? document.activeElement.id.slice(2) : null;
+    results.clear();
+    snap.docs.forEach((d) => { if (byId.has(d.id)) results.set(d.id, d.data()); });
+    if (editing && document.getElementById('n-' + editing)) {
+      const r = results.get(editing) || {};
+      results.set(editing, { ...r, note: document.getElementById('n-' + editing).value });
+    }
+    setLocal();
+    render();
+  }, () => { note.textContent = 'Saved in this browser only'; store = null; });
+})();
+</script>

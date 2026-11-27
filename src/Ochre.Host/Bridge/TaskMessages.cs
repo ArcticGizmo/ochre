@@ -117,6 +117,9 @@ public sealed record SectionClassRequest(string Id, string Name, string Class, b
 
 public sealed record SectionRequest(string Id, string Name);
 
+/// <param name="Index">The item's place among the section's task-list items, as the page numbers its boxes.</param>
+public sealed record ChecklistItemRequest(string Id, string Name, int Index, bool Done);
+
 public sealed record SetStateRequest(string Id, TaskStateDto State);
 
 public sealed record CheckItemRequest(string Id, string ItemId, bool Done);

@@ -172,6 +172,49 @@ public sealed partial class TaskDocument
         if (endedFile && (_body.Count == 0 || _body[^1].Length > 0)) _body.Add("");
     }
 
+    // A task-list item as the page's markdown renderer finds one: in a bullet or numbered list, possibly nested or in
+    // a quote, with a space after the box. The page names an item by its place in this count.
+    [GeneratedRegex(@"^(?:[ \t]*>[ \t]?)*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[(?<mark>[ xX])\](?=[ \t])")]
+    private static partial Regex ChecklistLine();
+
+    [GeneratedRegex(@"^[ ]{0,3}(?:```|~~~)")]
+    private static partial Regex Fence();
+
+    /// <summary>
+    /// Ticks or clears the <paramref name="index"/>th task-list item of a free section, counted as the page shows
+    /// them (code blocks skipped). False when it was already that way.
+    /// </summary>
+    public bool SetChecklistItem(string name, int index, bool done)
+    {
+        var span = Find(name);
+        if (span.Kind != TaskSectionKind.Free) throw new TaskEditException("Only a text section's items are ticked here; the plan has its own steps.");
+        var fenced = false;
+        var n = 0;
+        for (var i = span.ContentStart; i < span.End; i++)
+        {
+            var line = _body[i];
+            if (Fence().IsMatch(line))
+            {
+                fenced = !fenced;
+                continue;
+            }
+            if (fenced || ChecklistLine().Match(line) is not { Success: true } m || n++ != index) continue;
+            var at = m.Groups["mark"].Index;
+            if (line[at] != ' ' == done) return false;
+            _body[i] = line[..at] + (done ? 'x' : ' ') + line[(at + 1)..];
+            return true;
+        }
+        throw new TaskEditException("That item isn't in the section any more; it may have just been edited.");
+    }
+
+    /// <summary>Takes the id off a section whose plan, log or block marker an earlier section already has.</summary>
+    public void RemoveDuplicateMarker(string name)
+    {
+        var span = Find(name);
+        if (!span.Duplicate || span.Heading?.Id is not { } id) throw new TaskEditException("Only a second plan, log or block marker can be removed this way.");
+        _body[span.Start] = (span.Heading with { Markers = span.Heading.Markers.Where(m => m != "#" + id).ToList() }).Line;
+    }
+
     // ---- helpers ------------------------------------------------------------------------------------------------
 
     private List<Span> Spans()

@@ -143,6 +143,18 @@ internal static class TaskApi
             return $"removed section {r.Name.Trim()}";
         }));
 
+        bridge.Handle("tasks.setChecklistItem", j.ChecklistItemRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
+        {
+            if (r.Index is < 0 or > 10_000) throw new BridgeRejectException("no such item");
+            return doc.SetChecklistItem(r.Name, r.Index, r.Done) ? $"{(r.Done ? "ticked" : "unticked")} item {r.Index + 1} in {Called(r.Name)}" : null;
+        }));
+
+        bridge.Handle("tasks.removeDuplicateMarker", j.SectionRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
+        {
+            doc.RemoveDuplicateMarker(r.Name);
+            return $"removed a second marker from {Called(r.Name)}";
+        }));
+
         bridge.Handle("tasks.setState", j.SetStateRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
         {
             var state = FromDto(r.State);

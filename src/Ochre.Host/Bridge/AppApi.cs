@@ -52,6 +52,7 @@ public sealed record OpenUrlRequest(string Url, bool NewWindow);
 [JsonSerializable(typeof(MoveSectionRequest))]
 [JsonSerializable(typeof(SectionClassRequest))]
 [JsonSerializable(typeof(SectionRequest))]
+[JsonSerializable(typeof(ChecklistItemRequest))]
 [JsonSerializable(typeof(IReadOnlyList<SessionSummary>))]
 [JsonSerializable(typeof(SessionSnapshot))]
 [JsonSerializable(typeof(SessionIdRequest))]

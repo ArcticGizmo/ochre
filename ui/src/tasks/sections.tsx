@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import type { TaskSectionDto } from '../bridge';
 import { renderMarkdown } from '../markdown';
+import { Menu, type MenuItem } from '../Menu';
 
 /**
  * The words shown beside a section's heading for its markers (ADR 0016): what Ochre reads it as, and the display
@@ -15,16 +16,85 @@ export function chipsFor(section: TaskSectionDto, placed: boolean): string[] {
   return chips;
 }
 
-export function SectionHeading({ title, chips = [], children }: { title: ReactNode; chips?: string[]; children?: ReactNode }) {
+/** A one-line, reversible edit, so it happens in place (docs/ux-conventions.md): Enter saves, Esc cancels. */
+function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone: (name: string) => Promise<void>; onCancel: () => void }) {
+  const [value, setValue] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function commit() {
+    const name = value.trim();
+    if (!name || name === initial) return onCancel();
+    setBusy(true);
+    try {
+      await onDone(name);
+    } catch (e) {
+      // A refused name (taken, reserved) stays in the box to fix.
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="rename">
+      <input
+        autoFocus
+        value={value}
+        maxLength={100}
+        aria-label="Section name"
+        disabled={busy}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void commit();
+          if (e.key === 'Escape') onCancel();
+        }}
+      />
+      {error ? <span className="error small">{error}</span> : <span className="muted small">Enter saves · Esc cancels</span>}
+    </span>
+  );
+}
+
+interface HeadingProps {
+  title: string;
+  chips?: string[];
+  /** The fold toggle of a {.collapsed} section. */
+  fold?: { open: boolean; toggle: () => void };
+  actions?: ReactNode;
+  /** The ⋯ menu; Rename… is added at the top when `onRename` is given. */
+  menu?: MenuItem[];
+  onRename?: (name: string) => Promise<void>;
+}
+
+/** A section's heading row: its name, marker chips, actions and ⋯ menu. Also what a placed module block draws. */
+export function SectionHeading({ title, chips = [], fold, actions, menu = [], onRename }: HeadingProps) {
+  const [renaming, setRenaming] = useState(false);
+  const items: MenuItem[] = [...(onRename ? [{ key: 'rename', label: 'Rename…', onSelect: () => setRenaming(true) }] : []), ...menu];
   return (
     <div className="section-head">
-      <h3>{title}</h3>
+      {fold && (
+        <button className="link fold" aria-expanded={fold.open} aria-label={`${fold.open ? 'Fold' : 'Unfold'} ${title}`} onClick={fold.toggle}>
+          {fold.open ? '▾' : '▸'}
+        </button>
+      )}
+      {renaming && onRename ? (
+        <RenameInput
+          initial={title}
+          onDone={async (name) => {
+            await onRename(name);
+            setRenaming(false);
+          }}
+          onCancel={() => setRenaming(false)}
+        />
+      ) : (
+        <h3>{title}</h3>
+      )}
       {chips.map((c) => (
         <span key={c} className="section-chip">
           {c}
         </span>
       ))}
-      {children}
+      {actions}
+      {items.length > 0 && <Menu ariaLabel={`Section options for ${title}`} buttonClass="link more section-more" label={<span aria-hidden="true">⋯</span>} items={items} />}
     </div>
   );
 }
@@ -36,42 +106,36 @@ interface ShellProps {
   /** Starts folded with a toggle beside the heading ({.collapsed}). */
   collapsed?: boolean;
   actions?: ReactNode;
+  menu?: MenuItem[];
+  onRename?: (name: string) => Promise<void>;
   className?: string;
   children: ReactNode;
 }
 
 /** A section of the task page with its heading row; a folded one shows only the heading until opened. */
-export function SectionShell({ title, chips, collapsed = false, actions, className, children }: ShellProps) {
+export function SectionShell({ title, chips, collapsed = false, actions, menu, onRename, className, children }: ShellProps) {
   const [open, setOpen] = useState(!collapsed);
   useEffect(() => setOpen(!collapsed), [collapsed]);
   return (
     <section className={className}>
       {title !== null && (
-        <div className="section-head">
-          {collapsed && (
-            <button className="link fold" aria-expanded={open} aria-label={`${open ? 'Fold' : 'Unfold'} ${title}`} onClick={() => setOpen(!open)}>
-              {open ? '▾' : '▸'}
-            </button>
-          )}
-          <h3>{title}</h3>
-          {(chips ?? []).map((c) => (
-            <span key={c} className="section-chip">
-              {c}
-            </span>
-          ))}
-          {actions}
-        </div>
+        <SectionHeading title={title} chips={chips} fold={collapsed ? { open, toggle: () => setOpen(!open) } : undefined} actions={actions} menu={menu} onRename={onRename} />
       )}
       {open && children}
     </section>
   );
 }
 
-/** Why a section that carries a marker shows as plain text. */
-export function DuplicateNote({ section }: { section: TaskSectionDto }) {
+/** Why a section that carries a marker shows as plain text, with the fix: take the marker off. */
+export function DuplicateNote({ section, onRemove }: { section: TaskSectionDto; onRemove?: () => void }) {
   return (
     <p className="warn-line">
-      A second <code>{`{#${section.id}}`}</code> marker: only the first one counts, so this shows as text.
+      A second <code>{`{#${section.id}}`}</code> marker: only the first one counts, so this shows as text.{' '}
+      {onRemove && (
+        <button className="link" onClick={onRemove}>
+          Remove this marker
+        </button>
+      )}
     </p>
   );
 }
@@ -94,6 +158,15 @@ interface FreeProps {
   onSave?: (text: string, expected: string | null) => Promise<void>;
   /** Keeps `before` here and adds each part as a section after this one. */
   onSplit?: (before: string, parts: SplitPart[], expected: string) => Promise<void>;
+  /** The ⋯ menu's items after Edit and Rename…. */
+  menu?: MenuItem[];
+  /** Renames it; for the untitled text, gives it a heading. */
+  onRename?: (name: string) => Promise<void>;
+  /** Ticks a box in a {.checklist} section, named by its place among the section's boxes. */
+  onTick?: (index: number, done: boolean) => Promise<void>;
+  onRemoveMarker?: () => void;
+  /** Opens the editor at once, for a section just added. */
+  startEditing?: boolean;
 }
 
 const LiveEditor = lazy(() => import('./LiveEditor'));
@@ -114,14 +187,29 @@ function splitDraft(draft: string): { before: string; parts: SplitPart[] } {
 }
 
 /** A section of the user's own markdown, edited in place. */
-export function FreeSection({ section, chips, agentChanged, onSave, onSplit }: FreeProps) {
+export function FreeSection({ section, chips, agentChanged, onSave, onSplit, menu, onRename, onTick, onRemoveMarker, startEditing }: FreeProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(section.body);
   const [startedFrom, setStartedFrom] = useState(section.body);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [naming, setNaming] = useState(false);
   const view = useRef<EditorView | null>(null);
+  const tickable = !!onTick && section.classes.includes('checklist');
+
+  function beginEdit() {
+    setDraft(section.body);
+    setStartedFrom(section.body);
+    setError(null);
+    setConflict(false);
+    setEditing(true);
+  }
+
+  useEffect(() => {
+    if (startEditing && onSave) beginEdit();
+    // Only when asked: the section's text changing must not reopen or reset an editor.
+  }, [startEditing]);
   const title = section.name === '' ? null : section.name;
   const headings = draft.split('\n').filter((l) => sectionHeading.test(l));
 
@@ -142,14 +230,18 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit }: F
     }
   }
 
+  // The editor's own text, not the last rendered draft, so a save straight after typing sends what was typed.
+  const current = () => view.current?.state.doc.toString() ?? draft;
+
   const save = (overwrite = false) => {
-    if (!onSave || headings.length > 0) return;
-    void act(() => onSave(draft, overwrite ? null : startedFrom));
+    const text = current();
+    if (!onSave || text.split('\n').some((l) => sectionHeading.test(l))) return;
+    void act(() => onSave(text, overwrite ? null : startedFrom));
   };
 
   const split = () => {
     if (!onSplit) return;
-    const { before, parts } = splitDraft(draft);
+    const { before, parts } = splitDraft(current());
     void act(() => onSplit(before, parts, startedFrom));
   };
 
@@ -168,19 +260,21 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit }: F
   };
 
   const edit = onSave && !editing && (
-    <button
-      className="link"
-      onClick={() => {
-        setDraft(section.body);
-        setStartedFrom(section.body);
-        setError(null);
-        setConflict(false);
-        setEditing(true);
-      }}
-    >
+    <button className="link" onClick={beginEdit}>
       Edit
     </button>
   );
+
+  async function tick(e: MouseEvent) {
+    const box = (e.target as HTMLElement).closest('.md-check');
+    if (!box || !onTick) return;
+    setError(null);
+    try {
+      await onTick(Number(box.getAttribute('data-index')), !box.classList.contains('done'));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   return (
     <SectionShell
@@ -188,6 +282,8 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit }: F
       chips={chips}
       collapsed={section.classes.includes('collapsed')}
       className={agentChanged ? 'agent-changed-notes' : undefined}
+      menu={[...(onSave && !editing ? [{ key: 'edit', label: 'Edit', onSelect: beginEdit }] : []), ...(menu ?? [])]}
+      onRename={onRename}
       actions={
         <>
           {agentChanged && <span className="agent-tag">agent</span>}
@@ -195,7 +291,7 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit }: F
         </>
       }
     >
-      {section.duplicate && <DuplicateNote section={section} />}
+      {section.duplicate && <DuplicateNote section={section} onRemove={onRemoveMarker} />}
       {editing ? (
         <div className="notes-edit">
           <Suspense fallback={<p className="muted">Loading the editor…</p>}>
@@ -249,12 +345,41 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit }: F
           </div>
         </div>
       ) : section.body ? (
-        <div className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(section.body) }} />
+        <>
+          <div
+            className={tickable ? 'markdown checklist-body' : 'markdown'}
+            onClick={tickable ? (e) => void tick(e) : undefined}
+            dangerouslySetInnerHTML={{ __html: renderMarkdown(section.body) }}
+          />
+          {!editing && error && <p className="error">{error}</p>}
+        </>
       ) : (
         <p className="empty">Nothing here yet.</p>
       )}
-      {/* The untitled text has no heading row to carry Edit, so it sits under the text. */}
-      {title === null && edit}
+      {/* The untitled text has no heading row to carry Edit or a name, so they sit under the text. */}
+      {title === null && !editing && (
+        <div className="lead-actions">
+          {naming && onRename ? (
+            <RenameInput
+              initial=""
+              onDone={async (name) => {
+                await onRename(name);
+                setNaming(false);
+              }}
+              onCancel={() => setNaming(false)}
+            />
+          ) : (
+            <>
+              {edit}
+              {onRename && (
+                <button className="link" onClick={() => setNaming(true)}>
+                  Give it a name…
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </SectionShell>
   );
 }

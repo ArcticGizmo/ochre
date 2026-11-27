@@ -73,6 +73,8 @@ export interface ModuleUi {
   TaskSection?: ComponentType<TaskSectionProps>;
   /** The marker that places `TaskSection` (`{#terminals}`); the module's id when absent. */
   taskSectionId?: string;
+  /** Its name in Add a section, and the heading a new placement gets. */
+  taskSectionTitle?: string;
   /** Drawn beside the Agents heading on a task (e.g. a button that shows them in a grid). */
   AgentsAction?: ComponentType<TaskSectionProps>;
   /** Drawn after each of a task's folders, on the task and on Today (e.g. its branch and changes). */

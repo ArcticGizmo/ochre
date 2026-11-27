@@ -2,7 +2,8 @@ import { Fragment, useCallback, useEffect, useState, type ComponentType, type Re
 import { on, request, type PlanItemDto, type TaskDetail, type TaskSectionDto, type TaskStateDto } from '../bridge';
 import { ConfirmDialog } from '../Dialog';
 import { renderMarkdown } from '../markdown';
-import { Menu } from '../Menu';
+import { Menu, type MenuItem } from '../Menu';
+import { AddSectionDialog, type BlockChoice } from './AddSectionDialog';
 import { PathText } from '../PathText';
 import { SessionView } from '../sessions/SessionView';
 import { StartAgentDialog } from '../sessions/StartAgentDialog';
@@ -23,7 +24,7 @@ interface Props {
    * Blocks the running modules add to the task (ADR 0012), each placed by a `{#blockId}` heading in the task file
    * (ADR 0016), else in its default place after Agents.
    */
-  sections: { id: string; blockId: string; Section: ComponentType<TaskSectionProps> }[];
+  sections: { id: string; blockId: string; title: string; Section: ComponentType<TaskSectionProps> }[];
   /** What the running modules add beside the Agents heading. */
   agentsActions: { id: string; Section: ComponentType<TaskSectionProps> }[];
   /** What the running modules show beside each repo and worktree. */
@@ -41,7 +42,17 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   const [startingAgent, setStartingAgent] = useState(false);
   const [parking, setParking] = useState(false);
   const [confirmDone, setConfirmDone] = useState(false);
+  const [addingSection, setAddingSection] = useState(false);
+  const [removingSection, setRemovingSection] = useState<TaskSectionDto | null>(null);
+  // A text section just added opens for editing once; cleared after that render so it never reopens by itself.
+  const [editNext, setEditNext] = useState<string | null>(null);
   const live = useSessions();
+
+  useEffect(() => {
+    if (!editNext) return;
+    const t = setTimeout(() => setEditNext(null), 0);
+    return () => clearTimeout(t);
+  }, [editNext]);
 
   const load = useCallback(() => {
     request('tasks.get', { id })
@@ -105,6 +116,48 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     await setText(name, before, expected);
   };
 
+  // Renames throw, so the name box can stay open with the reason; the rest report through the page's banner.
+  const renameSection = async (name: string, newName: string) => setTask(await request('tasks.renameSection', { id, name, newName }));
+  const moveSection = (name: string, direction: number) => run(request('tasks.moveSection', { id, name, direction }));
+  const setSectionClass = (name: string, cls: string, on: boolean) => run(request('tasks.setSectionClass', { id, name, class: cls, on }));
+  const removeSection = (name: string) => run(request('tasks.removeSection', { id, name }));
+  const removeMarker = (name: string) => run(request('tasks.removeDuplicateMarker', { id, name }));
+  const tick = async (name: string, index: number, done: boolean) => setTask(await request('tasks.setChecklistItem', { id, name, index, done }));
+
+  /** The ⋯ menu of a section in the file (docs/design/task-sections/Manage). Rename… is added by the heading. */
+  function menuFor(s: TaskSectionDto): MenuItem[] {
+    if (!task) return [];
+    const headed = task.sections.filter((x) => x.name !== '');
+    const at = headed.indexOf(s);
+    const folded = s.classes.includes('collapsed');
+    const items: MenuItem[] = [
+      { key: 'up', label: 'Move up', disabled: at <= 0, onSelect: () => moveSection(s.name, -1) },
+      { key: 'down', label: 'Move down', disabled: at < 0 || at >= headed.length - 1, onSelect: () => moveSection(s.name, 1) },
+      { key: 'fold', label: 'Start folded', current: folded, separatorBefore: true, onSelect: () => setSectionClass(s.name, 'collapsed', !folded) },
+    ];
+    if (s.kind === 'free') {
+      const checklist = s.classes.includes('checklist');
+      items.push({ key: 'checklist', label: 'Checklist', current: checklist, onSelect: () => setSectionClass(s.name, 'checklist', !checklist) });
+    }
+    if (s.duplicate) items.push({ key: 'marker', label: 'Remove the second marker', onSelect: () => removeMarker(s.name) });
+    if (s.kind === 'free') items.push({ key: 'remove', label: 'Remove…', danger: true, separatorBefore: true, onSelect: () => setRemovingSection(s) });
+    else if (s.kind === 'block')
+      items.push({ key: 'remove', label: 'Return to default place', separatorBefore: true, title: 'Takes its heading out of the file; the block shows in its usual place', onSelect: () => removeSection(s.name) });
+    else
+      items.push({
+        key: 'remove',
+        label: s.kind === 'plan' ? 'Remove (the plan stays)' : 'Remove (the log stays)',
+        disabled: true,
+        separatorBefore: true,
+        title: s.kind === 'plan' ? 'The plan holds the steps agents check; it can be renamed or moved, not removed' : 'Only Ochre writes the log; it can be renamed or moved, not removed',
+        onSelect: () => undefined,
+      });
+    return items;
+  }
+
+  /** The heading row's controls for a section in the file: its menu and rename. */
+  const headFor = (s: TaskSectionDto) => ({ menu: menuFor(s), onRename: (newName: string) => renameSection(s.name, newName) });
+
   function chooseState(s: TaskStateDto) {
     if (!task || s === task.state) return;
     // Parking and finishing go through their dialogs, so agents are still asked for notes and Done is confirmed.
@@ -115,23 +168,31 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
 
   // Live blocks, in their default order. A `{#id}` heading in the file places one there and names it; the rest show
   // just before the log, as the page always laid them out.
-  type Block = { id: string; render: (title: string | null, chips: string[], collapsed: boolean) => ReactNode };
+  // `placed` is the section whose marker puts the block there, or null in its default place (no menu: nothing in
+  // the file to rename or move).
+  type Block = { id: string; label: string; render: (placed: TaskSectionDto | null) => ReactNode };
+  const shell = (placed: TaskSectionDto | null, label: string) => ({
+    title: placed?.name ?? label,
+    chips: placed ? chipsFor(placed, true) : [],
+    collapsed: placed?.classes.includes('collapsed') ?? false,
+    ...(placed ? headFor(placed) : {}),
+  });
   const blocks: Block[] = [
     {
       id: 'repos',
-      render: (title, chips, collapsed) => (
-        <SectionShell title={title ?? 'Repos'} chips={chips} collapsed={collapsed}>
+      label: 'Repos',
+      render: (placed) => (
+        <SectionShell {...shell(placed, 'Repos')}>
           <TaskFolders taskId={task.id} repos={task.repos} worktrees={task.worktrees} statuses={folderStatuses} ctx={ctx} onSaveRepos={(repos) => update({ repos })} />
         </SectionShell>
       ),
     },
     {
       id: 'agents',
-      render: (title, chips, collapsed) => (
+      label: 'Agents',
+      render: (placed) => (
         <SectionShell
-          title={title ?? 'Agents'}
-          chips={chips}
-          collapsed={collapsed}
+          {...shell(placed, 'Agents')}
           actions={agentsActions.map(({ id: moduleId, Section }) => (
             <Section key={moduleId} task={task} ctx={ctx} />
           ))}
@@ -173,15 +234,19 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         </SectionShell>
       ),
     },
-    ...sections.map(({ id: moduleId, blockId, Section }) => ({
+    ...sections.map(({ id: moduleId, blockId, title, Section }) => ({
       id: blockId,
-      render: (title: string | null, chips: string[]) => <Section key={moduleId} task={task} ctx={ctx} heading={title === null ? undefined : <SectionHeading title={title} chips={chips} />} />,
+      label: title,
+      render: (placed: TaskSectionDto | null) => (
+        <Section key={moduleId} task={task} ctx={ctx} heading={placed ? <SectionHeading title={placed.name} chips={chipsFor(placed, true)} {...headFor(placed)} /> : undefined} />
+      ),
     })),
     {
       id: 'links',
-      render: (title, chips, collapsed) =>
-        (title !== null || task.links.length > 0) && (
-          <SectionShell title={title ?? 'Links'} chips={chips} collapsed={collapsed}>
+      label: 'Links',
+      render: (placed) =>
+        (placed !== null || task.links.length > 0) && (
+          <SectionShell {...shell(placed, 'Links')}>
             {task.links.length === 0 ? (
               <p className="empty">No links.</p>
             ) : (
@@ -200,7 +265,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   ];
 
   const plan = (s: TaskSectionDto | null) => (
-    <SectionShell title={s?.name || 'Plan'} chips={s ? chipsFor(s, true) : []} collapsed={s?.classes.includes('collapsed') ?? false}>
+    <SectionShell {...shell(s, 'Plan')}>
       {task.planText && <div className="markdown plan-text" dangerouslySetInnerHTML={{ __html: renderMarkdown(task.planText) }} />}
       <Plan
         items={task.plan}
@@ -211,21 +276,32 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     </SectionShell>
   );
 
+  // Always folded: it's a record to look up, not something to read through.
   const log = (s: TaskSectionDto) => (
-    <section>
-      <details>
-        <summary>
-          {s.name || 'Log'} ({task.log.length})
-          {s.id === 'log' && <span className="section-chip">log</span>}
-        </summary>
-        <ul className="log">
-          {[...task.log].reverse().map((line, i) => (
-            <li key={i}>{line}</li>
-          ))}
-        </ul>
-      </details>
-    </section>
+    <SectionShell {...shell(s, 'Log')} collapsed actions={<span className="muted small">{task.log.length}</span>}>
+      <ul className="log">
+        {[...task.log].reverse().map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ul>
+    </SectionShell>
   );
+
+  /** What Add a section can place: the plan, the log and every block, with the ones already placed turned off. */
+  function blockChoices(): BlockChoice[] {
+    if (!task) return [];
+    const marked = (kind: string) => task.sections.find((s) => s.kind === kind);
+    const placed = new Set(task.sections.flatMap((s) => (s.kind === 'block' && s.id ? [s.id] : [])));
+    const own = (kind: 'plan' | 'log', label: string): BlockChoice => {
+      const s = marked(kind);
+      return { id: kind, label, taken: s ? `already on the page as “${s.name}”` : undefined };
+    };
+    return [
+      own('plan', 'Plan'),
+      ...blocks.map((b) => (placed.has(b.id) ? { id: b.id, label: b.label, taken: 'already placed' } : { id: b.id, label: b.label, note: 'now in its default place' })),
+      own('log', 'Log'),
+    ];
+  }
 
   /** The task's sections in file order (ADR 0016), with the plan and the unplaced blocks where they belong. */
   function body() {
@@ -241,7 +317,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     };
     const showUnplaced = () => {
       unplacedShown = true;
-      for (const b of blocks) if (!placed.has(b.id)) out.push(<Fragment key={`block:${b.id}`}>{b.render(null, [], false)}</Fragment>);
+      for (const b of blocks) if (!placed.has(b.id)) out.push(<Fragment key={`block:${b.id}`}>{b.render(null)}</Fragment>);
     };
 
     task.sections.forEach((s, i) => {
@@ -253,17 +329,23 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         return out.push(<Fragment key={key}>{log(s)}</Fragment>);
       }
       const block = s.kind === 'block' ? blocks.find((b) => b.id === s.id) : undefined;
-      if (block) return out.push(<Fragment key={key}>{block.render(s.name, chipsFor(s, true), s.classes.includes('collapsed'))}</Fragment>);
+      if (block) return out.push(<Fragment key={key}>{block.render(s)}</Fragment>);
       // A marker for a block that isn't here (its module is off) places nothing; text under it still shows.
       if (s.kind === 'block' && !s.body) return;
+      const free = s.kind === 'free';
       out.push(
         <FreeSection
           key={key}
           section={s}
           chips={chipsFor(s, false)}
           agentChanged={task.agentChangedNotes && s.name.trim().toLowerCase() === 'notes'}
-          onSave={s.kind === 'free' ? (text, expected) => setText(s.name, text, expected) : undefined}
-          onSplit={s.kind === 'free' ? (before, parts, expected) => split(s.name, before, parts, expected) : undefined}
+          onSave={free ? (text, expected) => setText(s.name, text, expected) : undefined}
+          onSplit={free ? (before, parts, expected) => split(s.name, before, parts, expected) : undefined}
+          menu={s.name !== '' ? menuFor(s) : undefined}
+          onRename={(newName) => renameSection(s.name, newName)}
+          onTick={free ? (index, done) => tick(s.name, index, done) : undefined}
+          onRemoveMarker={s.duplicate ? () => removeMarker(s.name) : undefined}
+          startEditing={free && editNext !== null && editNext.toLowerCase() === s.name.trim().toLowerCase()}
         />,
       );
     });
@@ -402,6 +484,38 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
 
       {body()}
 
+      <button className="add-section" onClick={() => setAddingSection(true)}>
+        + Add section
+      </button>
+      <AddSectionDialog
+        open={addingSection}
+        sections={task.sections}
+        blocks={blockChoices()}
+        onClose={() => setAddingSection(false)}
+        onAdd={async (n) => {
+          setTask(await request('tasks.addSection', { id, name: n.name, sectionId: n.sectionId, classes: n.classes, after: n.after, text: null }));
+          setAddingSection(false);
+          if (!n.sectionId) setEditNext(n.name);
+        }}
+      />
+      <ConfirmDialog
+        open={removingSection !== null}
+        title={`Remove “${removingSection?.name ?? ''}”?`}
+        confirmLabel="Remove section"
+        danger
+        onConfirm={() => {
+          if (removingSection) void removeSection(removingSection.name);
+          setRemovingSection(null);
+        }}
+        onClose={() => setRemovingSection(null)}
+      >
+        <p>
+          The section and its text
+          {removingSection?.body ? ` (${lineCount(removingSection.body)})` : ''} are deleted from the task file. The log records the removal, not the text.
+        </p>
+        <p className="muted">To keep the text, move it into another section first.</p>
+      </ConfirmDialog>
+
       {/* Outside the Agents block, which can sit anywhere on the page or nowhere. */}
       <StartAgentDialog
         open={startingAgent}
@@ -417,6 +531,11 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
       />
     </article>
   );
+}
+
+function lineCount(text: string) {
+  const n = text.split('\n').filter((l) => l.trim()).length;
+  return n === 1 ? '1 line' : `${n} lines`;
 }
 
 function TitleEditor({ title, onSave }: { title: string; onSave: (title: string) => void }) {

@@ -172,4 +172,5 @@ export const sprigUi: ModuleUi = {
   FolderStatus: SprigFolderStatus,
   TaskSection: SprigApps,
   taskSectionId: 'apps',
+  taskSectionTitle: 'Apps',
 };

@@ -7,6 +7,9 @@ export interface MenuItem {
   current?: boolean;
   danger?: boolean;
   separatorBefore?: boolean;
+  /** Shown but not pickable; `title` says why. */
+  disabled?: boolean;
+  title?: string;
 }
 
 interface Props {
@@ -62,6 +65,8 @@ function MenuItems({ items, onPicked }: { items: MenuItem[]; onPicked: () => voi
             type="button"
             role="menuitem"
             autoFocus={i === focusIndex}
+            disabled={item.disabled}
+            title={item.title}
             className={['menu-item', item.current ? 'current' : '', item.danger ? 'danger' : ''].join(' ')}
             onClick={() => {
               onPicked();

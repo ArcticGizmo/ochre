@@ -64,4 +64,5 @@ export const terminalsUi: ModuleUi = {
     render: ({ param, setParam, ctx }) => <TerminalsView selected={param} onSelect={setParam} ctx={ctx} />,
   },
   TaskSection: TaskTerminals,
+  taskSectionTitle: 'Terminals',
 };

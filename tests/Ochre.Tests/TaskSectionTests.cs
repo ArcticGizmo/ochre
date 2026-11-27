@@ -406,6 +406,71 @@ public class TaskSectionTests
         Assert.Equal("---\nid: T-1\n---\n\n## Plan {#plan}\n\n## Notes\nHi\n\n## Log {#log}\n- x\n", doc.Serialize());
     }
 
+    private const string Checklist = """
+        ---
+        id: T-1
+        ---
+
+        ## Criteria {.checklist}
+        - [ ] First
+        ```
+        - [ ] Not an item: inside code
+        ```
+          - [x] Nested and done
+        1. [ ] Numbered
+        > - [ ] Quoted
+        - [ ]no space, so not an item
+        - Plain bullet
+
+        ## Log {#log}
+
+        """;
+
+    [Theory]
+    [InlineData(0, "- [x] First")]
+    [InlineData(2, "1. [x] Numbered")]
+    [InlineData(3, "> - [x] Quoted")]
+    public void A_checklist_item_is_ticked_by_its_place_as_the_page_counts_them(int index, string expected)
+    {
+        var before = Lf(Checklist);
+        var doc = TaskDocument.Parse(before);
+
+        Assert.True(doc.SetChecklistItem("Criteria", index, true));
+        var after = doc.Serialize();
+
+        var diff = before.Split('\n').Zip(after.Split('\n')).Where(p => p.First != p.Second).ToList();
+        Assert.Equal(expected, Assert.Single(diff).Second);
+    }
+
+    [Fact]
+    public void Ticking_skips_code_and_refuses_what_isnt_there()
+    {
+        var before = Lf(Checklist);
+        var doc = TaskDocument.Parse(before);
+
+        Assert.True(doc.SetChecklistItem("Criteria", 1, false));
+        Assert.Contains("  - [ ] Nested and done\n", doc.Serialize(), StringComparison.Ordinal);
+        Assert.False(doc.SetChecklistItem("Criteria", 1, false));
+        Assert.Contains("- [ ] Not an item: inside code\n", doc.Serialize(), StringComparison.Ordinal);
+
+        Assert.Throws<TaskEditException>(() => doc.SetChecklistItem("Criteria", 4, true));
+        Assert.Throws<TaskEditException>(() => doc.SetChecklistItem("Log", 0, true));
+        Assert.Throws<TaskEditException>(() => Doc(Marked).SetChecklistItem("Steps", 0, true));
+    }
+
+    [Fact]
+    public void A_duplicate_marker_is_removed_from_its_heading_only()
+    {
+        var before = Lf(Marked);
+        var doc = TaskDocument.Parse(before);
+
+        doc.RemoveDuplicateMarker("Old plan");
+
+        Assert.Equal(before.Replace("## Old plan {#plan}\n", "## Old plan\n", StringComparison.Ordinal), doc.Serialize());
+        Assert.Throws<TaskEditException>(() => doc.RemoveDuplicateMarker("Steps"));
+        Assert.Throws<TaskEditException>(() => doc.RemoveDuplicateMarker("Context"));
+    }
+
     /// <summary>Every line before <paramref name="from"/> and from <paramref name="until"/> on is unchanged.</summary>
     private static void AssertSameOutside(string before, string after, string from, string until)
     {

@@ -611,6 +611,13 @@ Planned 2026-11-27 with the user, after the M6 hand run showed a `##` typed in t
 
 - Add a section (dialog: Text, Checklist or an Ochre block; name, position, start folded). The ⋯ menu: Edit, Rename (inline), Move up and down, Start folded, Checklist, Remove (confirmed) or, on a placed block, Return to default place; the plan and log can't be removed.
 - `{.checklist}` items tick in place. The hand-edited cases from the design: a second plan marker's warning with "Remove this marker", a marker for a module that's off, naming the untitled text, Add a plan.
+- Done 2026-11-27; see `docs/testing/task-sections-testing.md`. 5 more cases in `TaskSectionTests` (50). Decisions made while building:
+  - **Two more Core edits and messages**: `SetChecklistItem` (`tasks.setChecklistItem`) names an item by its place among the section's task-list items, counted as the page's markdown renderer counts them (bullets, numbers, nesting and quotes; fenced code skipped), and each box the page draws carries that number; `RemoveDuplicateMarker` (`tasks.removeDuplicateMarker`) takes a second plan, log or block id off its heading.
+  - **The ⋯ menu lives in the heading row** (`SectionHeading`), so a placed module block gets it too; Rename… is inline there. Blocks in their default place have no menu: nothing in the file to move or rename. "Return to default place" removes a placed block's empty heading; the plan and log show Remove turned off, with the reason.
+  - **The log is a folded section** with the same heading row as the rest (rename, move), rather than a `<details>`.
+  - **A text section just added opens in the editor**; a block placement doesn't. Add a section lists the plan and log too, so a task without them can get one.
+  - **Not built**: a note that a placed block's module is off (the block just doesn't show, and its text shows read-only); drag handles; a trash for removed sections. A Save straight after typing reads the editor's own text, not the last rendered draft.
+  - `Menu` items can be disabled, with a reason in their tooltip.
 
 ### Slice 5: exit run
 

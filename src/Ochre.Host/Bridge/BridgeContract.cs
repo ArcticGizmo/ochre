@@ -34,6 +34,8 @@ public static class BridgeContract
         new("tasks.moveSection", typeof(MoveSectionRequest), typeof(TaskDetail)),
         new("tasks.setSectionClass", typeof(SectionClassRequest), typeof(TaskDetail)),
         new("tasks.removeSection", typeof(SectionRequest), typeof(TaskDetail)),
+        new("tasks.setChecklistItem", typeof(ChecklistItemRequest), typeof(TaskDetail)),
+        new("tasks.removeDuplicateMarker", typeof(SectionRequest), typeof(TaskDetail)),
         new("plan.check", typeof(CheckItemRequest), typeof(TaskDetail)),
         new("plan.add", typeof(AddItemRequest), typeof(TaskDetail)),
         new("sessions.list", typeof(Empty), typeof(IReadOnlyList<SessionSummary>)),

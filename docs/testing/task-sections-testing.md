@@ -84,6 +84,27 @@ Checked by Claude 2026-11-27 in a headless host on a throwaway profile (`OCHRE_P
 
 Checked by Claude 2026-11-27 in a headless host on the throwaway profile: the rendered lines and the raw cursor line (captured), the split bar, a split that added Risks after Open questions with only those lines changed (diffed), a conflict refused with the file untouched, and Save mine over it. Not checked: the toolbar buttons and keys by hand, the light theme, and anything on a real screen.
 
+## Slice 4: managing sections
+
+| Try | Before | After |
+|---|---|---|
+| + Add section (under the last section) | | A dialog: Kind (Text, Checklist, Ochre block), Name, Place it (At the top, After each section, Just before the log), Start folded |
+| Text, name "Decisions", after Context, Add | | Decisions appears after Context and opens in the editor |
+| Ochre block | | Plan, Repos, Agents, Terminals, Links (and Apps with sprig on), Log; the ones already on the page are off, with where they are; the name fills in |
+| Repos after the plan, Add | Repos always below Notes | Repos moves there with a "repos" chip; the file gains `## Repos {#repos}` |
+| ⋯ on a text section | | Rename…, Edit, Move up, Move down, Start folded, Checklist, Remove… |
+| Move up, Move down | | The section swaps with its neighbour; only those lines move in the file |
+| Start folded; Checklist | | A ▸ toggle and "folded" chip; a "checklist" chip and clickable boxes |
+| Click a ☐ in a checklist section | | It becomes ☑; in the file, only that `[ ]` became `[x]` |
+| Rename… to a name another section has; then to a new one | | The box stays with "There's already a section called…"; then the heading changes, its markers kept |
+| ⋯ on the plan | | Remove is off, with why on hover; Rename keeps `{#plan}` |
+| ⋯ on a placed block, Return to default place | | Its heading leaves the file; the block shows in its usual place, with no chip or menu |
+| Remove… on a text section | | "Remove “Research”?" naming how many lines go; Remove section deletes only that section |
+| A second `{#plan}` | | Its warning has Remove this marker; afterwards it's an ordinary text section |
+| Text above the first heading | | Edit and Give it a name… under it; naming it writes a `##` heading above it |
+
+Checked by Claude 2026-11-27 in a headless host on the throwaway profile, each change diffed in the file (one section's lines and a log line each): adding a text section (it opened in the editor) and placing Repos after the plan; ticking a box; Move up; Start folded; a taken name refused with nothing written, then a rename; the plan's Remove turned off; Return to default place; Remove… through its confirmation; Remove this marker. The menu and dialog were captured. Not checked: Move down, the Checklist toggle, Give it a name…, Apps with sprig, and anything on a real screen.
+
 ## Checks from slice 1
 
 Checked by Claude 2026-11-27: the 45 cases in `TaskSectionTests` (round trips in LF and CRLF, one section changing at a time, refusals changing nothing, moves and removes) and the full suite (731 passing). In a headless dev host, New task with the description `# A heading that would start a section` showed the refusal in the dialog and wrote no task file. The other rows are for a person: the page doesn't show sections yet, so most of what slice 1 adds is only visible in the file.

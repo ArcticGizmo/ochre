@@ -546,6 +546,12 @@ button.update-badge {
   color: var(--danger);
 }
 
+.menu-item:disabled {
+  color: var(--muted);
+  cursor: default;
+  background: none;
+}
+
 .menu-item .check {
   width: 5px;
   height: 9px;
@@ -2947,6 +2953,147 @@ summary .section-chip {
   width: 22px;
   padding: 0;
   color: var(--muted);
+}
+
+/* The ⋯ menu sits at the end of the heading row, as in docs/design/task-sections/. */
+.section-head > .menu:last-child {
+  margin-left: auto;
+}
+
+.section-head .section-more {
+  padding: 0 6px;
+}
+
+.section-head .rename {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-head .rename input,
+.lead-actions .rename input {
+  font: inherit;
+  font-size: 13px;
+  padding: 2px 8px;
+  width: 260px;
+}
+
+.lead-actions {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.checklist-body .md-check {
+  cursor: pointer;
+}
+
+.checklist-body .md-check:hover {
+  color: var(--accent);
+}
+
+.add-section {
+  width: 100%;
+  margin: 8px 0 4px;
+  padding: 10px;
+  text-align: left;
+  color: var(--muted);
+  background: none;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.add-section:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* The Add a section dialog (ui/src/tasks/AddSectionDialog.tsx). */
+.dialog fieldset.field {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+}
+
+.dialog fieldset.field legend {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.dialog .kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dialog .section-kind {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.dialog .section-kind input {
+  margin: 0 0 4px;
+}
+
+.dialog .section-kind strong {
+  font-size: 14px;
+}
+
+.dialog .section-kind.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.dialog .blocks label span:first-of-type {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.dialog .blocks label.off span:first-of-type {
+  color: var(--muted);
+}
+
+.dialog .blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dialog .blocks label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.dialog .blocks label.on {
+  background: var(--raised);
+}
+
+.dialog .blocks label.off {
+  color: var(--muted);
+}
+
+.dialog .blocks label span.small {
+  margin-left: auto;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.field-row .field {
+  flex: 1 1 200px;
 }
 
 /* A free section being edited (ui/src/tasks/LiveEditor.tsx). */

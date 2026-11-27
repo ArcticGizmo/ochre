@@ -119,6 +119,13 @@ export interface CheckItemRequest {
   done: boolean;
 }
 
+export interface ChecklistItemRequest {
+  id: string;
+  name: string;
+  index: number;
+  done: boolean;
+}
+
 export interface CreateTaskRequest {
   title: string;
   notes: string | null;
@@ -972,6 +979,8 @@ export interface Requests {
   'tasks.moveSection': { req: MoveSectionRequest; res: TaskDetail };
   'tasks.setSectionClass': { req: SectionClassRequest; res: TaskDetail };
   'tasks.removeSection': { req: SectionRequest; res: TaskDetail };
+  'tasks.setChecklistItem': { req: ChecklistItemRequest; res: TaskDetail };
+  'tasks.removeDuplicateMarker': { req: SectionRequest; res: TaskDetail };
   'plan.check': { req: CheckItemRequest; res: TaskDetail };
   'plan.add': { req: AddItemRequest; res: TaskDetail };
   'sessions.list': { req: Empty; res: SessionSummary[] };

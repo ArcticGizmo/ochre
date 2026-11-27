@@ -108,14 +108,18 @@ interface ShellProps {
   actions?: ReactNode;
   menu?: MenuItem[];
   onRename?: (name: string) => Promise<void>;
+  /** Open whatever the fold says, e.g. while its text is being edited. */
+  forceOpen?: boolean;
   className?: string;
   children: ReactNode;
 }
 
 /** A section of the task page with its heading row; a folded one shows only the heading until opened. */
-export function SectionShell({ title, chips, collapsed = false, actions, menu, onRename, className, children }: ShellProps) {
-  const [open, setOpen] = useState(!collapsed);
-  useEffect(() => setOpen(!collapsed), [collapsed]);
+export function SectionShell({ title, chips, collapsed = false, actions, menu, onRename, forceOpen, className, children }: ShellProps) {
+  const [folded, setFolded] = useState(collapsed);
+  useEffect(() => setFolded(collapsed), [collapsed]);
+  const open = forceOpen || !folded;
+  const setOpen = (o: boolean) => setFolded(!o);
   return (
     <section className={className}>
       {title !== null && (
@@ -284,6 +288,7 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
       className={agentChanged ? 'agent-changed-notes' : undefined}
       menu={[...(onSave && !editing ? [{ key: 'edit', label: 'Edit', onSelect: beginEdit }] : []), ...(menu ?? [])]}
       onRename={onRename}
+      forceOpen={editing}
       actions={
         <>
           {agentChanged && <span className="agent-tag">agent</span>}

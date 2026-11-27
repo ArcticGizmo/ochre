@@ -177,6 +177,18 @@ const PHASES = [
     ['t-delete', 'On a scratch task: ⋯, Delete task…, Cancel, then confirm', 'The dialog names the task and the .trash folder; the file moves to `tasks\\.trash`; the next new task doesn\'t reuse its id.', '', 'm1-tasks-ui'],
     ['t-broken', 'Break a task file\'s front matter (delete its closing `---`), then tick a step', 'An error banner and the file is left untouched; fixing the file brings the task back.', '', 'm1-tasks-ui'],
   ]],
+  ['sections', 'Task sections', 'A task is your own document of `##` sections; markers like `{#plan}` give a section its meaning (ADR 0016). The sample file is in `docs/testing/task-sections-testing.md`, slice 2.', [
+    ['ts-file', 'Create a task and open its .md', '`## Plan {#plan}`, `## Notes` (the description) and `## Log {#log}`.', 'c', 'task-sections'],
+    ['ts-order', 'Paste the slice 2 sample under a task\'s frontmatter, then open the task', 'Sections in file order with chips (plan, checklist, folded, agents); Repos and Terminals just before the log; a yellow warning on the second `{#plan}`.', 'c', 'task-sections'],
+    ['ts-editor', 'Edit on a section; move the cursor between lines; try List, Checklist and Ctrl+B', 'Lines show rendered (•, ☑, bold, headings); the cursor\'s line shows its markdown; the buttons and keys format the text.', 'ch', 'task-sections'],
+    ['ts-split', 'While editing, type a line `## Risks` with text under it', 'A bar: Split into a new section, “Risks” or Make it a ### heading. Split moves the text into a new section after this one.', 'c', 'task-sections'],
+    ['ts-conflict', 'Edit a section, change the same section in a text editor and save it there, then Save in Ochre', 'It asks: Save mine over it, or Discard mine. Nothing is overwritten until you choose.', '', 'task-sections'],
+    ['ts-add', '+ Add section: a Text, a Checklist, and an Ochre block (Repos after the plan)', 'Text opens in the editor; the checklist\'s boxes tick when clicked; Repos moves under the plan with a chip.', 'c', 'task-sections'],
+    ['ts-menu', 'The ⋯ menu on a section: Rename, Move up and down, Start folded, Remove…; then ⋯ on the plan', 'Each changes only that section in the file; Remove asks first; the plan\'s Remove is off, with the reason on hover.', 'h', 'task-sections'],
+    ['ts-agent', 'Rename the plan to Steps, then ask an agent to run `ochre task show`, tick a step and add a note', '"Steps (the plan)" in what it sees; the step ticks in Steps; the note lands in Notes.', 'c', 'task-sections'],
+    ['ts-old', 'Open a task made before this change (your T-0001)', 'The same layout as before; the old `\\## Something` lines show as text; ticking steps works and adds no markers.', '', 'task-sections'],
+    ['ts-light', 'Switch to the light theme (☀) with a section open for editing', 'The editor, chips and menus follow the theme.', 'h', 'task-sections'],
+  ]],
   ['agents', 'Agents', 'Claude agents started from a task. Use a task on ochre-test.', [
     ['a-start', 'On the task, Start agent', 'A dialog with Folder, Role, Permissions and a pre-filled first message.', 'c', 'm1-sessions'],
     ['a-tick', 'Start one with role alpha and the message: "Run task show, then tick only the first step with task check, then reply done. Change no files."', 'No Allow prompt for the task commands; the step ticks; an AGENT tag and a yellow "Agents changed … since you last looked" bar with Mark reviewed.', 'c', 'm1-testing'],

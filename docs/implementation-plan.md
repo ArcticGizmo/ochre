@@ -622,6 +622,7 @@ Planned 2026-11-27 with the user, after the M6 hand run showed a `##` typed in t
 ### Slice 5: exit run
 
 - Walk the exit criterion with a real agent, write `docs/testing/task-sections-testing.md` up to date.
+- Walked 2026-11-27 headless on a throwaway profile with a real agent in `../ochre-test`: every step passed. Two fixes came out of it: Edit on a folded section opened the editor out of sight (editing now unfolds it), and `ochre task show` called a renamed plan "Plan" (it now says "Steps (the plan)"). What a person must check is listed in the testing doc.
 
 ## M7 onwards (outline)
 

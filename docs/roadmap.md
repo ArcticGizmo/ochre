@@ -82,9 +82,10 @@ Don't build anything that assumes a single window: per-window UI state (selected
 - Scope set 2026-11-26 with the user: files are edited and saved; the editor is reached from a file tree, a task-wide Changes list, the git graph's commits, file paths in agents' tool cards, and a Ctrl+P picker. Plan in [implementation-plan.md](implementation-plan.md), M6; placement and file-access rules in [ADR 0015](decisions/0015-editor-module-and-file-access.md).
 - Walked 2026-11-27 with two real agents (one in the repo, one in a sprig slot) against the throwaway repo `../ochre-test`: every step passed except closing a window with an unsaved file, which needs a person; see [testing/m6-testing.md](testing/m6-testing.md).
 
-## Task sections (2026-11-27)
+## Task sections (exit walked 2026-11-27; hand checks open)
 
 - A task becomes the user's own document: any sections, in any order, with reserved `{#…}` markers for the plan, the log and live blocks (agents, repos, a module's block), and `{.…}` display hints. Free sections edit in place with CodeMirror live preview. Added after M6 at the user's request, from the M6 hand run, where a heading in the notes broke them. See [ADR 0016](decisions/0016-task-sections-and-markers.md), the design in `docs/design/task-sections/`, and [implementation-plan.md](implementation-plan.md), "Task sections".
+- Walked 2026-11-27 headless with a real agent: every step passed; see [testing/task-sections-testing.md](testing/task-sections-testing.md). The on-screen checks wait for the user.
 
 ## M7: widgets and plugins
 

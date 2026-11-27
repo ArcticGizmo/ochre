@@ -105,6 +105,21 @@ Checked by Claude 2026-11-27 in a headless host on the throwaway profile: the re
 
 Checked by Claude 2026-11-27 in a headless host on the throwaway profile, each change diffed in the file (one section's lines and a log line each): adding a text section (it opened in the editor) and placing Repos after the plan; ticking a box; Move up; Start folded; a taken name refused with nothing written, then a rename; the plan's Remove turned off; Return to default place; Remove… through its confirmation; Remove this marker. The menu and dialog were captured. Not checked: Move down, the Checklist toggle, Give it a name…, Apps with sprig, and anything on a real screen.
 
+## Exit run (slice 5)
+
+Walked 2026-11-27 by Claude in a headless host on a throwaway profile (`OCHRE_PROFILE=sectest`), with a real agent in `../ochre-test`:
+
+| Step | Result |
+|---|---|
+| New task through the dialog, two steps added | `## Plan {#plan}`, `## Notes` (the description) and `## Log {#log}` |
+| Rename the plan to Steps; add Context (text) and Acceptance (checklist) with text; place Agents under the plan; fold Context; move Acceptance up, all from the UI | After each, the file differed only in that heading or that section's lines (plus `updated` and a log line) |
+| Type `## Risks` in Context (folded) and Split | Risks became its own section after Context. Found and fixed on the way: Edit on a folded section opened the editor out of sight; editing now unfolds it |
+| By hand: `## Scratch` and a second `## Old plan {#plan}` | Both show; the second plan carries the warning and Remove this marker |
+| A real agent: `task show`, tick the first step, add a note | It ticked p1 in Steps and its note landed in Notes, logged under its session. Found and fixed: `task show` called the plan "Plan" whatever its name; it now says "Steps (the plan)" |
+| A file from before markers (plain `## Plan`, `## Notes`, `## Log`) | Opens in the usual layout; ticking a step changed only that line; no markers added |
+
+Waiting for a person: everything on a real screen, the light theme, a real mouse on the menus and checkboxes, and the rows each slice above lists as not checked.
+
 ## Checks from slice 1
 
 Checked by Claude 2026-11-27: the 45 cases in `TaskSectionTests` (round trips in LF and CRLF, one section changing at a time, refusals changing nothing, moves and removes) and the full suite (731 passing). In a headless dev host, New task with the description `# A heading that would start a section` showed the refusal in the dialog and wrote no task file. The other rows are for a person: the page doesn't show sections yet, so most of what slice 1 adds is only visible in the file.

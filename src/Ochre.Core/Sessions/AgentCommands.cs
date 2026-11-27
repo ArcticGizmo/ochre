@@ -217,7 +217,9 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
         {
             sb.Append(id).Append("  ").Append(doc.Title).Append("  [").Append(doc.State.ToString().ToLowerInvariant()).Append("]\n");
             if (doc.Park is { } park) sb.Append("\nPark note:\n").Append(park.Note.Trim()).Append('\n');
-            sb.Append("\nPlan:\n");
+            // The user may have renamed the plan; agents still need to know which section it is.
+            var planName = doc.PlanName?.Trim();
+            sb.Append('\n').Append(planName is null || planName.Equals("Plan", StringComparison.OrdinalIgnoreCase) ? "Plan" : $"{planName} (the plan)").Append(":\n");
         }
         var items = doc.Plan;
         if (items.Count == 0 && doc.PlanText.Length == 0) sb.Append("  (no plan yet; add steps with task add-step)\n");

@@ -84,6 +84,12 @@ public interface IShellWindow
 
     /// <summary>The page has saved or discarded its unsaved files: close the window, or carry on quitting. Safe from any thread.</summary>
     void ConfirmClose(bool quit);
+
+    /// <summary>
+    /// Shows the OS folder picker over this window, opened at <paramref name="start"/> when given, and returns the
+    /// folder chosen, or null when it's cancelled or can't be shown (a headless test run). Safe from any thread.
+    /// </summary>
+    Task<string?> PickFolderAsync(string? start);
 }
 
 /// <summary>

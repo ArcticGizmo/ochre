@@ -663,6 +663,99 @@ button.link.more {
   margin: 0;
 }
 
+/* Adding a repo (ui/src/worktrees/RepoPicker.tsx): a path box with folder suggestions under it. */
+.repo-picker {
+  position: relative;
+  max-width: 640px;
+  margin-top: 8px;
+}
+
+.repo-picker-row {
+  display: flex;
+  gap: 8px;
+}
+
+.repo-picker-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.repo-options {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 340px;
+  overflow: auto;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
+.repo-group {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.repo-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.repo-option.active {
+  background: color-mix(in srgb, var(--accent) 18%, var(--raised));
+}
+
+.repo-name {
+  flex: none;
+  font-weight: 600;
+}
+
+.repo-git {
+  flex: none;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--accent-text);
+}
+
+.repo-option .path {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.repo-act {
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--accent-text);
+}
+
+.repo-keys {
+  margin-top: 4px;
+  padding: 6px 8px 2px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+}
+
 /* Text that opens its editor when clicked (the description): a hover outline says it can be. */
 .click-to-edit {
   cursor: text;

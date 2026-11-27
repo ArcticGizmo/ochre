@@ -315,6 +315,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         menu={description ? menuFor(description) : undefined}
         onTick={description ? (index, done) => tick(description.name, index, done) : undefined}
         editOnClick={{ emptyLabel: 'Click to add a description' }}
+        headingShift={2}
       />,
     ];
     // A task with no plan still offers one where adding a step will put it: at the top.

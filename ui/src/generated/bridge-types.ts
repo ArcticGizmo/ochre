@@ -224,6 +224,25 @@ export interface EditorWriteRequest {
 
 export type Empty = Record<string, never>;
 
+export interface FolderCompleteRequest {
+  text: string;
+}
+
+export interface FolderPickRequest {
+  start: string | null;
+}
+
+export interface FolderPickResult {
+  path: string | null;
+  isRepo: boolean;
+}
+
+export interface FolderSuggestionDto {
+  path: string;
+  name: string;
+  isRepo: boolean;
+}
+
 export interface GitChangedEvent {
   taskId: string;
 }
@@ -1008,6 +1027,8 @@ export interface Requests {
   'window.setUnsaved': { req: WindowUnsavedRequest; res: Ack };
   'window.close': { req: WindowCloseRequest; res: Ack };
   'windows.openTask': { req: OpenTaskRequest; res: OpenTaskResult };
+  'folders.complete': { req: FolderCompleteRequest; res: FolderSuggestionDto[] };
+  'folders.pick': { req: FolderPickRequest; res: FolderPickResult };
   'git.status': { req: GitStatusRequest; res: GitFolderStatus[] };
   'graph.load': { req: GraphLoadRequest; res: GraphPageDto };
   'graph.more': { req: GraphTokenRequest; res: GraphMoreDto };

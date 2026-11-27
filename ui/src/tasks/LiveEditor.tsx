@@ -7,9 +7,9 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { tags } from '@lezer/highlight';
 
 /**
- * A section's markdown, edited in place with its syntax hidden except on the lines being edited (ADR 0016). The text
- * is never rewritten: what's saved is exactly what was typed, so nothing an agent or a text editor wrote is lost.
- * Loaded on first use, like Monaco, so CodeMirror stays off the window-open path.
+ * A section's markdown, edited in place with its syntax hidden except on the lines being edited (ADR 0016). The editor
+ * never rewrites the text itself, so nothing an agent or a text editor wrote is lost; a caller that shifts heading
+ * levels does it on the way in and out. Loaded on first use, like Monaco, so CodeMirror stays off the window-open path.
  */
 
 class CheckWidget extends WidgetType {
@@ -137,14 +137,17 @@ const theme = EditorView.theme({
   '.cm-md-check.done': { color: 'var(--accent)' },
 });
 
-export type Format = 'h3' | 'h4' | 'bold' | 'italic' | 'code' | 'link' | 'list' | 'check';
+export type Format = 'heading' | 'subheading' | 'bold' | 'italic' | 'code' | 'link' | 'list' | 'check';
 
 const wraps: Partial<Record<Format, [string, string]>> = { bold: ['**', '**'], italic: ['*', '*'], code: ['`', '`'], link: ['[', '](https://)'] };
-const prefixes: Partial<Record<Format, string>> = { h3: '### ', h4: '#### ', list: '- ', check: '- [ ] ' };
+const prefixes: Partial<Record<Format, string>> = { list: '- ', check: '- [ ] ' };
+
+/** A section's headings start at ###; with its levels shifted down, the editor's start at # instead. */
+const headingLevel = (format: Format, shift: number) => (format === 'heading' ? 3 : 4) - shift;
 // Any heading or list prefix a line already has, so switching kinds replaces it rather than stacking.
 const anyPrefix = /^(#{1,6} |[-*+] \[[ xX]\] |[-*+] )/;
 
-export function applyFormat(view: EditorView, format: Format) {
+export function applyFormat(view: EditorView, format: Format, shift = 0) {
   const { state } = view;
   const wrap = wraps[format];
   if (wrap) {
@@ -159,7 +162,7 @@ export function applyFormat(view: EditorView, format: Format) {
       })),
     );
   } else {
-    const prefix = prefixes[format]!;
+    const prefix = prefixes[format] ?? '#'.repeat(headingLevel(format, shift)) + ' ';
     const changes = [];
     const seen = new Set<number>();
     for (const r of state.selection.ranges) {
@@ -185,11 +188,13 @@ interface Props {
   onCancel: () => void;
   /** The editor, for changes made from outside it (demoting a heading). */
   onView?: (view: EditorView | null) => void;
+  /** How many levels the caller shifted the text's headings down, so the heading buttons write the right number of #. */
+  headingShift?: number;
 }
 
 const buttons: { format: Format; label: string; title: string }[] = [
-  { format: 'h3', label: 'H3', title: 'Heading' },
-  { format: 'h4', label: 'H4', title: 'Smaller heading' },
+  { format: 'heading', label: 'H', title: 'Heading' },
+  { format: 'subheading', label: 'H', title: 'Smaller heading' },
   { format: 'bold', label: 'B', title: 'Bold (Ctrl+B)' },
   { format: 'italic', label: 'I', title: 'Italic (Ctrl+I)' },
   { format: 'code', label: '</>', title: 'Code' },
@@ -198,7 +203,7 @@ const buttons: { format: Format; label: string; title: string }[] = [
   { format: 'check', label: '☐ Checklist', title: 'Checklist' },
 ];
 
-export default function LiveEditor({ initial, label, onChange, onSave, onCancel, onView }: Props) {
+export default function LiveEditor({ initial, label, onChange, onSave, onCancel, onView, headingShift = 0 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   // Read through a ref, so the editor is made once and still calls the latest handlers.
@@ -246,8 +251,15 @@ export default function LiveEditor({ initial, label, onChange, onSave, onCancel,
     <div className="live-editor">
       <div className="live-toolbar" role="toolbar" aria-label="Formatting">
         {buttons.map((b) => (
-          <button key={b.format} type="button" title={b.title} aria-label={b.title} onMouseDown={(e) => e.preventDefault()} onClick={() => view.current && applyFormat(view.current, b.format)}>
-            {b.label}
+          <button
+            key={b.format}
+            type="button"
+            title={b.title}
+            aria-label={b.title}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => view.current && applyFormat(view.current, b.format, headingShift)}
+          >
+            {b.format === 'heading' || b.format === 'subheading' ? `H${headingLevel(b.format, headingShift)}` : b.label}
           </button>
         ))}
       </div>

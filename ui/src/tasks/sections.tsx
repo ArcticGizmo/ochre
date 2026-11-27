@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type M
 import type { EditorView } from '@codemirror/view';
 import type { TaskSectionDto } from '../bridge';
 import { renderMarkdown } from '../markdown';
+import { shiftHeadings } from './headings';
 import { Menu, type MenuItem } from '../Menu';
 
 /**
@@ -173,6 +174,11 @@ interface FreeProps {
   startEditing?: boolean;
   /** Clicking the text opens the editor, with no Edit button; says what to click when there's no text yet. */
   editOnClick?: { emptyLabel: string };
+  /**
+   * Shows the text's headings this many levels up while editing (2: `###` is typed as `#`) and puts them back on
+   * save, so a heading is quick to type and can never start a new section.
+   */
+  headingShift?: number;
 }
 
 const LiveEditor = lazy(() => import('./LiveEditor'));
@@ -193,7 +199,9 @@ function splitDraft(draft: string): { before: string; parts: SplitPart[] } {
 }
 
 /** A section of the user's own markdown, edited in place. */
-export function FreeSection({ section, chips, agentChanged, onSave, onSplit, menu, onRename, onTick, onRemoveMarker, startEditing, editOnClick }: FreeProps) {
+export function FreeSection({ section, chips, agentChanged, onSave, onSplit, menu, onRename, onTick, onRemoveMarker, startEditing, editOnClick, headingShift = 0 }: FreeProps) {
+  const toEditor = (text: string) => shiftHeadings(text, -headingShift);
+  const fromEditor = (text: string) => shiftHeadings(text, headingShift);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(section.body);
   const [startedFrom, setStartedFrom] = useState(section.body);
@@ -205,7 +213,7 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
   const tickable = !!onTick && section.classes.includes('checklist');
 
   function beginEdit() {
-    setDraft(section.body);
+    setDraft(toEditor(section.body));
     setStartedFrom(section.body);
     setError(null);
     setConflict(false);
@@ -217,7 +225,9 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
     // Only when asked: the section's text changing must not reopen or reset an editor.
   }, [startEditing]);
   const title = section.name === '' ? null : section.name;
-  const headings = draft.split('\n').filter((l) => sectionHeading.test(l));
+  const headings = fromEditor(draft)
+    .split('\n')
+    .filter((l) => sectionHeading.test(l));
 
   async function act(work: () => Promise<void>) {
     setSaving(true);
@@ -236,8 +246,9 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
     }
   }
 
-  // The editor's own text, not the last rendered draft, so a save straight after typing sends what was typed.
-  const current = () => view.current?.state.doc.toString() ?? draft;
+  // The editor's own text, not the last rendered draft, so a save straight after typing sends what was typed; with
+  // its headings put back to the levels the file keeps.
+  const current = () => fromEditor(view.current?.state.doc.toString() ?? draft);
 
   const save = (overwrite = false) => {
     const text = current();
@@ -324,7 +335,8 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
         <div className="notes-edit">
           <Suspense fallback={<p className="muted">Loading the editor…</p>}>
             <LiveEditor
-              initial={startedFrom}
+              initial={toEditor(startedFrom)}
+              headingShift={headingShift}
               label={title ? `${title} text` : 'Untitled text'}
               onChange={setDraft}
               onSave={() => (headings.length > 0 ? split() : save())}
@@ -341,7 +353,7 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
               <span className="actions">
                 {onSplit && (
                   <button className="primary" disabled={saving} onClick={split}>
-                    {headings.length === 1 ? `Split into a new section, “${splitDraft(draft).parts[0].name || '…'}”` : `Split into ${headings.length} new sections`}
+                    {headings.length === 1 ? `Split into a new section, “${splitDraft(fromEditor(draft)).parts[0].name || '…'}”` : `Split into ${headings.length} new sections`}
                   </button>
                 )}
                 <button onClick={demote}>Make {headings.length === 1 ? 'it a ### heading' : 'them ### headings'}</button>

@@ -86,6 +86,10 @@ public sealed record OpenUrlRequest(string Url, bool NewWindow);
 [JsonSerializable(typeof(AttentionItemRequest))]
 [JsonSerializable(typeof(AttentionViewingRequest))]
 [JsonSerializable(typeof(UpdateDto))]
+[JsonSerializable(typeof(FolderCompleteRequest))]
+[JsonSerializable(typeof(IReadOnlyList<FolderSuggestionDto>))]
+[JsonSerializable(typeof(FolderPickRequest))]
+[JsonSerializable(typeof(FolderPickResult))]
 internal sealed partial class AppJson : JsonSerializerContext;
 
 /// <summary>App-level bridge messages: identity, window lifecycle and settings.</summary>

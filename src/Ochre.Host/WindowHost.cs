@@ -42,6 +42,7 @@ internal sealed class WindowHost : IWindowHost
         SessionApi.Register(dispatcher, _host.Sessions);
         AttentionApi.Register(dispatcher, _host.Attention, _host.Sessions, _host.AttentionViews, window);
         WorktreeApi.Register(dispatcher, _host.Tasks, _host.Modules, _host.Sessions);
+        FolderApi.Register(dispatcher, window);
         _host.Modules.RegisterBridge(dispatcher);
         CheckAgainstContract(dispatcher);
         var session = new Session(this, dispatcher, post, window);

@@ -3,6 +3,7 @@ import type { WorktreeDto } from '../bridge';
 import type { AppContext, FolderStatuses } from '../modules';
 import { PathText } from '../PathText';
 import { RemoveWorktreeDialog } from './RemoveWorktreeDialog';
+import { RepoPicker } from './RepoPicker';
 import { useWorktreeProviders } from './useWorktreeProviders';
 
 interface FolderStatusProps {
@@ -35,7 +36,6 @@ interface Props {
 
 /** The task's repos (editable) and the worktrees made for it, each with what the modules know about it. */
 export function TaskFolders({ taskId, repos, worktrees, statuses, ctx, onSaveRepos }: Props) {
-  const [path, setPath] = useState('');
   const [removing, setRemoving] = useState<WorktreeDto | null>(null);
   const providers = useWorktreeProviders();
 
@@ -69,18 +69,12 @@ export function TaskFolders({ taskId, repos, worktrees, statuses, ctx, onSaveRep
           </li>
         ))}
       </ul>
-      <form
-        className="step-input"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const p = path.trim();
-          if (!p) return;
-          onSaveRepos([...repos, p]);
-          setPath('');
-        }}
-      >
-        <input value={path} onChange={(e) => setPath(e.target.value)} placeholder="C:\path\to\repo" />
-      </form>
+      <RepoPicker
+        repos={repos}
+        known={[...new Set(ctx.tasks.filter((t) => t.id !== taskId).flatMap((t) => t.repos))]}
+        onAdd={(p) => onSaveRepos([...repos, p])}
+        onError={ctx.onError}
+      />
       <RemoveWorktreeDialog taskId={taskId} worktree={removing} onClose={() => setRemoving(null)} />
     </div>
   );

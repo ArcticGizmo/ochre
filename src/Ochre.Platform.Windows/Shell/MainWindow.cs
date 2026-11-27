@@ -110,6 +110,42 @@ internal sealed class MainWindow : Form, IShellWindow
         else Close();
     });
 
+    public Task<string?> PickFolderAsync(string? start)
+    {
+        // An off-screen test window would put a modal picker on the user's screen, or nowhere they can reach.
+        if (_options.Headless)
+        {
+            _options.Log("folder picker not shown: headless run");
+            return Task.FromResult<string?>(null);
+        }
+        var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        BeginInvoke(() =>
+        {
+            if (IsDisposed)
+            {
+                done.SetResult(null);
+                return;
+            }
+            try
+            {
+                using var dialog = new FolderBrowserDialog
+                {
+                    Description = "Choose a repo folder",
+                    UseDescriptionForTitle = true,
+                    ShowNewFolderButton = false,
+                    InitialDirectory = start ?? "",
+                };
+                done.SetResult(dialog.ShowDialog(this) == DialogResult.OK && dialog.SelectedPath.Length > 0 ? dialog.SelectedPath : null);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ExternalException)
+            {
+                _options.Log($"folder picker failed: {ex.GetType().Name}: {ex.Message}");
+                done.TrySetResult(null);
+            }
+        });
+        return done.Task;
+    }
+
     /// <summary>Asks the page to save or discard its unsaved files; it answers with <see cref="ConfirmClose"/>. UI thread.</summary>
     public void AskToClose(bool quit) => _page?.NotifyCloseRequested(quit);
 

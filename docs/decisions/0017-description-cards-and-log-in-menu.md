@@ -39,3 +39,5 @@ New tasks are written as `## Description {#description}`, `## Plan {#plan}` and 
 ## Update, 2026-11-27
 
 After a second look, the description is edited by clicking its text (no Edit button), shows no marker chip, and can't be renamed: the host refuses it. A file that calls it Description by name keeps that name; one with `{#description}` on another heading keeps that heading's name too.
+
+While the description is being edited, its headings show two levels up: the file's `###` is typed and shown as `#`, `####` as `##`, and they go back down on save (code blocks are left alone). A heading is quick to type, and a `#` in the description can never start a new section. The toolbar's heading buttons say H1 and H2 there. Other sections are edited at the file's own levels.

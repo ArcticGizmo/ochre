@@ -63,6 +63,8 @@ public static class BridgeContract
         new("window.setUnsaved", typeof(WindowUnsavedRequest), typeof(Ack)),
         new("window.close", typeof(WindowCloseRequest), typeof(Ack)),
         new("windows.openTask", typeof(OpenTaskRequest), typeof(OpenTaskResult)),
+        new("folders.complete", typeof(FolderCompleteRequest), typeof(IReadOnlyList<FolderSuggestionDto>)),
+        new("folders.pick", typeof(FolderPickRequest), typeof(FolderPickResult)),
     ];
 
     public static IReadOnlyList<EventContract> Events { get; } =

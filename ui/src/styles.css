@@ -632,8 +632,31 @@ button.link.more {
   font-weight: 600;
 }
 
-.task section {
-  margin: 18px 0;
+/* Each section of the task is a card, so where one ends and the next begins reads at a glance. */
+.task > section:not(.outside) {
+  margin: 12px 0;
+  padding: 12px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.task > section .markdown > :first-child {
+  margin-top: 0;
+}
+
+.task > section .markdown > :last-child {
+  margin-bottom: 0;
+}
+
+/* Code in a card sits on the card's own colour otherwise. */
+.task > section .markdown pre,
+.task > section .markdown code {
+  background: var(--raised);
+}
+
+.task > section .empty {
+  margin: 0;
 }
 
 .task h3 {
@@ -809,6 +832,17 @@ button.link.more {
   font-family: 'Cascadia Mono', Consolas, monospace;
   font-size: 12px;
   color: var(--muted);
+}
+
+/* The log dialog: a long log scrolls inside it rather than pushing the Close button off screen. */
+.log-scroll {
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0;
+}
+
+.log-scroll li {
+  padding: 2px 0;
 }
 
 summary {

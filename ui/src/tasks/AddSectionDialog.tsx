@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { TaskSectionDto } from '../bridge';
 import { Dialog } from '../Dialog';
 
 /** A live block that a `{#id}` heading can place (ADR 0016). */
@@ -16,13 +15,10 @@ export interface NewSection {
   name: string;
   sectionId: string | null;
   classes: string[];
-  /** The section to add it after; '' for the top; null for just before the log. */
-  after: string | null;
 }
 
 interface Props {
   open: boolean;
-  sections: TaskSectionDto[];
   blocks: BlockChoice[];
   onClose: () => void;
   onAdd: (section: NewSection) => Promise<void>;
@@ -30,21 +26,19 @@ interface Props {
 
 type Kind = 'text' | 'checklist' | 'block';
 
-const BEFORE_LOG = '\u0000before-log';
-
-/** Adds a section: text, a checklist, or a place for one of Ochre's blocks. A create, so a dialog (docs/ux-conventions.md). */
-export function AddSectionDialog({ open, sections, blocks, onClose, onAdd }: Props) {
+/**
+ * Adds a section at the end of the page: text, a checklist, or a place for one of Ochre's blocks. A create, so a
+ * dialog (docs/ux-conventions.md). Where it goes isn't asked: Move up puts it anywhere else.
+ */
+export function AddSectionDialog({ open, blocks, onClose, onAdd }: Props) {
   const [kind, setKind] = useState<Kind>('text');
   const [block, setBlock] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [named, setNamed] = useState(false);
-  const [position, setPosition] = useState(BEFORE_LOG);
   const [folded, setFolded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const hasLog = sections.some((s) => s.kind === 'log');
-  const headed = sections.filter((s) => s.name !== '');
   const firstFree = blocks.find((b) => !b.taken)?.id ?? null;
 
   function reset() {
@@ -52,7 +46,6 @@ export function AddSectionDialog({ open, sections, blocks, onClose, onAdd }: Pro
     setBlock(null);
     setName('');
     setNamed(false);
-    setPosition(BEFORE_LOG);
     setFolded(false);
     setError(null);
   }
@@ -83,7 +76,6 @@ export function AddSectionDialog({ open, sections, blocks, onClose, onAdd }: Pro
         name: name.trim(),
         sectionId: kind === 'block' ? block : null,
         classes: [...(kind === 'checklist' ? ['checklist'] : []), ...(folded ? ['collapsed'] : [])],
-        after: position === BEFORE_LOG ? null : position,
       });
       reset();
     } catch (e) {
@@ -140,32 +132,19 @@ export function AddSectionDialog({ open, sections, blocks, onClose, onAdd }: Pro
         </fieldset>
       )}
 
-      <div className="field-row">
-        <label className="field">
-          <span>Name</span>
-          <input
-            autoFocus
-            value={name}
-            maxLength={100}
-            onChange={(e) => {
-              setName(e.target.value);
-              setNamed(true);
-            }}
-          />
-        </label>
-        <label className="field">
-          <span>Place it</span>
-          <select value={position} onChange={(e) => setPosition(e.target.value)}>
-            <option value="">At the top</option>
-            {headed.map((s, i) => (
-              <option key={`${i}:${s.name}`} value={s.name}>
-                After “{s.name}”
-              </option>
-            ))}
-            <option value={BEFORE_LOG}>{hasLog ? 'Just before the log' : 'At the end'}</option>
-          </select>
-        </label>
-      </div>
+      <label className="field">
+        <span>Name</span>
+        <input
+          autoFocus
+          value={name}
+          maxLength={100}
+          onChange={(e) => {
+            setName(e.target.value);
+            setNamed(true);
+          }}
+        />
+      </label>
+      <p className="muted small">It goes at the end of the page; Move up in its ⋯ menu puts it anywhere else.</p>
       <label className="check-field">
         <input type="checkbox" checked={folded} onChange={(e) => setFolded(e.target.checked)} />
         Start folded

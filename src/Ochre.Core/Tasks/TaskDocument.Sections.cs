@@ -68,7 +68,7 @@ public sealed partial class TaskDocument
 
     /// <summary>
     /// Adds a section after <paramref name="after"/> (empty: at the top), or before the log when that's null. An
-    /// <paramref name="id"/> makes it the plan, the log or a placed block, which start empty.
+    /// <paramref name="id"/> makes it the description, the plan, the log or a placed block; all but the description start empty.
     /// </summary>
     public void AddSection(string name, string? id = null, IEnumerable<string>? classes = null, string? after = null, string body = "")
     {
@@ -81,13 +81,17 @@ public sealed partial class TaskDocument
             if (!SectionId().IsMatch(id)) throw new TaskEditException($"\"{id}\" isn't a valid section id.");
             var taken = id switch
             {
+                "description" => spans.Any(s => s.Kind == TaskSectionKind.Description),
                 "plan" => spans.Any(s => s.Kind == TaskSectionKind.Plan),
                 "log" => spans.Any(s => s.Kind == TaskSectionKind.Log),
                 _ => spans.Any(s => s.Kind == TaskSectionKind.Block && s.Heading?.Id == id),
             };
-            if (taken) throw new TaskEditException(id is "plan" or "log" ? $"This task already has a {id}." : "That block is already placed on this task.");
-            if (!string.IsNullOrWhiteSpace(body)) throw new TaskEditException("A section with an id starts empty.");
-            if (cls.Contains("checklist")) throw new TaskEditException("Only a text section can be a checklist.");
+            if (taken) throw new TaskEditException(ReservedIds.Contains(id) ? $"This task already has a {id}." : "That block is already placed on this task.");
+            if (id != "description")
+            {
+                if (!string.IsNullOrWhiteSpace(body)) throw new TaskEditException("A section with an id starts empty.");
+                if (cls.Contains("checklist")) throw new TaskEditException("Only a text section can be a checklist.");
+            }
         }
         var lines = BodyLines(body);
         var markers = (id is null ? Enumerable.Empty<string>() : ["#" + id]).Concat(cls.Select(c => "." + c)).ToList();
@@ -100,7 +104,7 @@ public sealed partial class TaskDocument
     {
         var spans = Spans();
         var span = Find(name);
-        var n = ValidName(newName, spans, except: span, becomes: span.Kind switch { TaskSectionKind.Plan => "plan", TaskSectionKind.Log => "log", _ => span.Heading?.Id });
+        var n = ValidName(newName, spans, except: span, becomes: ReservedId(span.Kind) ?? span.Heading?.Id);
         if (span.Heading is null)
         {
             var (from, to) = Content(span);
@@ -109,9 +113,9 @@ public sealed partial class TaskDocument
             return;
         }
         var markers = span.Heading.Markers.ToList();
-        // A plan or log found by its name alone would stop being one under a new name, so it takes its marker.
-        if (span.Heading.Id is null && span.Kind is TaskSectionKind.Plan or TaskSectionKind.Log)
-            markers.Insert(0, span.Kind == TaskSectionKind.Plan ? "#plan" : "#log");
+        // A description, plan or log found by its name alone would stop being one under a new name, so it takes its marker.
+        if (span.Heading.Id is null && ReservedId(span.Kind) is { } reserved)
+            markers.Insert(0, "#" + reserved);
         _body[span.Start] = (span.Heading with { Name = n, Markers = markers }).Line;
     }
 
@@ -121,7 +125,7 @@ public sealed partial class TaskDocument
         if (!KnownClasses.Contains(cls)) throw new TaskEditException($"\"{cls}\" isn't a display option Ochre knows.");
         var span = Find(name);
         if (span.Heading is null) throw new TaskEditException("Give the untitled text a name first.");
-        if (cls == "checklist" && on && span.Kind != TaskSectionKind.Free) throw new TaskEditException("Only a text section can be a checklist.");
+        if (cls == "checklist" && on && !IsText(span.Kind)) throw new TaskEditException("Only a text section can be a checklist.");
         var markers = span.Heading.Markers.Where(m => m != "." + cls).ToList();
         if (on) markers.Add("." + cls);
         if (markers.SequenceEqual(span.Heading.Markers, StringComparer.Ordinal)) return false;
@@ -157,12 +161,13 @@ public sealed partial class TaskDocument
 
     /// <summary>
     /// Removes a section and its text. A placed block's heading can go (the block returns to its default place),
-    /// but the plan and the log stay.
+    /// but the description, the plan and the log stay.
     /// </summary>
     public void RemoveSection(string name)
     {
         var span = Find(name);
         if (span.Heading is null) throw new TaskEditException("Edit the untitled text to clear it.");
+        if (span.Kind == TaskSectionKind.Description) throw new TaskEditException("The description stays. Edit it to clear it.");
         if (span.Kind == TaskSectionKind.Plan) throw new TaskEditException("The plan stays: it holds the steps agents check. It can be renamed or moved.");
         if (span.Kind == TaskSectionKind.Log) throw new TaskEditException("The log stays. It can be renamed or moved.");
         if (span.Kind == TaskSectionKind.Block && BodyOf(span).Length > 0) throw new TaskEditException("There's text under this block's heading; move or delete it first.");
@@ -187,7 +192,7 @@ public sealed partial class TaskDocument
     public bool SetChecklistItem(string name, int index, bool done)
     {
         var span = Find(name);
-        if (span.Kind != TaskSectionKind.Free) throw new TaskEditException("Only a text section's items are ticked here; the plan has its own steps.");
+        if (!IsText(span.Kind)) throw new TaskEditException("Only a text section's items are ticked here; the plan has its own steps.");
         var fenced = false;
         var n = 0;
         for (var i = span.ContentStart; i < span.End; i++)
@@ -207,11 +212,11 @@ public sealed partial class TaskDocument
         throw new TaskEditException("That item isn't in the section any more; it may have just been edited.");
     }
 
-    /// <summary>Takes the id off a section whose plan, log or block marker an earlier section already has.</summary>
+    /// <summary>Takes the id off a section whose description, plan, log or block marker an earlier section already has.</summary>
     public void RemoveDuplicateMarker(string name)
     {
         var span = Find(name);
-        if (!span.Duplicate || span.Heading?.Id is not { } id) throw new TaskEditException("Only a second plan, log or block marker can be removed this way.");
+        if (!span.Duplicate || span.Heading?.Id is not { } id) throw new TaskEditException("Only a second description, plan, log or block marker can be removed this way.");
         _body[span.Start] = (span.Heading with { Markers = span.Heading.Markers.Where(m => m != "#" + id).ToList() }).Line;
     }
 
@@ -234,6 +239,7 @@ public sealed partial class TaskDocument
             var byId = raw.FindIndex(r => r.Heading?.Id == id);
             return byId >= 0 ? byId : raw.FindIndex(r => r.Heading is { Id: null } h && h.Name.Trim().Equals(id, StringComparison.OrdinalIgnoreCase));
         }
+        var description = Pick("description");
         var plan = Pick("plan");
         var log = Pick("log");
         var placed = new HashSet<string>(StringComparer.Ordinal);
@@ -244,9 +250,10 @@ public sealed partial class TaskDocument
             var (start, end, heading) = raw[k];
             var id = heading?.Id;
             var (kind, duplicate) =
-                k == plan ? (TaskSectionKind.Plan, false)
+                k == description ? (TaskSectionKind.Description, false)
+                : k == plan ? (TaskSectionKind.Plan, false)
                 : k == log ? (TaskSectionKind.Log, false)
-                : id is "plan" or "log" ? (TaskSectionKind.Free, true)
+                : id is not null && ReservedIds.Contains(id) ? (TaskSectionKind.Free, true)
                 : id is null ? (TaskSectionKind.Free, false)
                 : placed.Add(id) ? (TaskSectionKind.Block, false)
                 : (TaskSectionKind.Free, true);
@@ -340,13 +347,26 @@ public sealed partial class TaskDocument
         if (n.Length > MaxSectionName) throw new TaskEditException($"A section's name is at most {MaxSectionName} characters.");
         if (n.Contains('{', StringComparison.Ordinal) || n.Contains('}', StringComparison.Ordinal))
             throw new TaskEditException("A section's name can't contain { or }; they mark what a section is for.");
-        // Without its marker, a section named Plan or Log would read as the plan or the log.
-        if ((n.Equals("plan", StringComparison.OrdinalIgnoreCase) && becomes != "plan") || (n.Equals("log", StringComparison.OrdinalIgnoreCase) && becomes != "log"))
-            throw new TaskEditException($"\"{n}\" is the name of the task's own {n.ToLowerInvariant()}; pick another.");
+        // Without its marker, a section named Description, Plan or Log would read as the task's own.
+        if (ReservedIds.FirstOrDefault(r => n.Equals(r, StringComparison.OrdinalIgnoreCase)) is { } reserved && becomes != reserved)
+            throw new TaskEditException($"\"{n}\" is the name of the task's own {reserved}; pick another.");
         if (spans.Any(s => s.Heading is not null && s.Start != except?.Start && s.Name.Trim().Equals(n, StringComparison.OrdinalIgnoreCase)))
             throw new TaskEditException($"There's already a section called \"{n}\".");
         return n;
     }
+
+    /// <summary>The ids of the task's own sections, each also found by its name in a file without markers.</summary>
+    private static readonly string[] ReservedIds = ["description", "plan", "log"];
+
+    private static string? ReservedId(TaskSectionKind kind) => kind switch
+    {
+        TaskSectionKind.Description => "description",
+        TaskSectionKind.Plan => "plan",
+        TaskSectionKind.Log => "log",
+        _ => null,
+    };
+
+    private static bool IsText(TaskSectionKind kind) => kind is TaskSectionKind.Free or TaskSectionKind.Description;
 
     private static bool IsBlank(string line) => line.Trim().Length == 0;
 

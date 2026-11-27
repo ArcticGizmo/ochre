@@ -406,6 +406,47 @@ public class TaskSectionTests
         Assert.Equal("---\nid: T-1\n---\n\n## Plan {#plan}\n\n## Notes\nHi\n\n## Log {#log}\n- x\n", doc.Serialize());
     }
 
+    [Fact]
+    public void The_description_is_found_by_its_marker_or_its_name_and_a_second_marker_is_text()
+    {
+        var marked = TaskDocument.Parse("---\nid: T-1\n---\n\n## Plan {#plan}\n\n## About {#description}\nWhat.\n\n## Again {#description}\nMore.\n");
+        Assert.Equal("What.", marked.Description);
+        Assert.Equal(TaskSectionKind.Description, marked.Sections.Single(s => s.Name == "About").Kind);
+        Assert.True(marked.Sections.Single(s => s.Name == "Again").Duplicate);
+
+        var byName = TaskDocument.Parse("---\nid: T-1\n---\n\n## Description\nWhy.\n\n## Notes\nA.\n");
+        Assert.Equal("Why.", byName.Description);
+        Assert.Equal(TaskSectionKind.Free, byName.Sections.Single(s => s.Name == "Notes").Kind);
+    }
+
+    [Fact]
+    public void A_description_set_on_a_task_without_one_goes_at_the_top_and_touches_nothing_else()
+    {
+        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\nIntro.\n\n## Plan {#plan}\n- [ ] a {#p1}\n\n## Notes\nA.\n");
+
+        doc.SetDescription("What it's for.");
+
+        Assert.Equal("---\nid: T-1\n---\n\nIntro.\n\n## Description {#description}\nWhat it's for.\n\n## Plan {#plan}\n- [ ] a {#p1}\n\n## Notes\nA.\n", doc.Serialize());
+    }
+
+    [Fact]
+    public void The_description_stays_and_its_name_is_reserved()
+    {
+        var before = "---\nid: T-1\n---\n\n## Description\nWhy.\n\n## Notes\nA.\n";
+        var doc = TaskDocument.Parse(before);
+
+        Assert.Throws<TaskEditException>(() => doc.RemoveSection("Description"));
+        Assert.Throws<TaskEditException>(() => doc.AddSection("description"));
+        Assert.Throws<TaskEditException>(() => doc.RenameSection("Notes", "Description"));
+        Assert.Throws<TaskEditException>(() => doc.AddSection("Another", id: "description"));
+        Assert.Equal(before, doc.Serialize());
+
+        // Renamed, it would stop being the description by name, so it takes the marker.
+        doc.RenameSection("Description", "Background");
+        Assert.Equal("Why.", doc.Description);
+        Assert.Contains("## Background {#description}\n", doc.Serialize(), StringComparison.Ordinal);
+    }
+
     private const string Checklist = """
         ---
         id: T-1

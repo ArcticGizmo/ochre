@@ -77,7 +77,7 @@ internal static class Program
 
             Inside an agent Ochre started (OCHRE_SESSION and OCHRE_TASK set):
               task current                       the task id this session works on
-              task show [--plan]                 title, state, plan, notes and park note
+              task show [--plan]                 title, state, description, plan, notes, park note
               task check <item> / uncheck <item> tick or untick a plan item, e.g. p3
               task add-step "<text>" [--under <item>]
                                                  add a plan item

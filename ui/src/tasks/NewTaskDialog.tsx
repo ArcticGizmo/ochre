@@ -30,7 +30,7 @@ export function NewTaskDialog({ open, onClose, onCreated }: Props) {
     try {
       const task = await request('tasks.create', {
         title: title.trim(),
-        notes: description.trim() || null,
+        description: description.trim() || null,
         repos: repos
           .split(/\r?\n/)
           .map((r) => r.trim())

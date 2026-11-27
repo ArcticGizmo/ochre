@@ -61,7 +61,7 @@ public sealed partial class TaskDocument
 
     public static TaskDocument CreateNew(string id, string title, DateTimeOffset now)
     {
-        var doc = new TaskDocument(new YamlMappingNode(), "", ["", "## Plan {#plan}", "", "## Notes", "", "## Log {#log}", ""], "\n");
+        var doc = new TaskDocument(new YamlMappingNode(), "", ["", "## Description {#description}", "", "## Plan {#plan}", "", "## Log {#log}", ""], "\n");
         // Each section is a heading followed by one blank line until content arrives.
         doc.Id = id;
         doc.Title = title;
@@ -363,9 +363,23 @@ public sealed partial class TaskDocument
             id is { Length: > 1 } && id[0] == 'p' && int.TryParse(id.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
     }
 
-    // ---- body: notes and log ------------------------------------------------------------------------------------
+    // ---- body: description, notes and log -----------------------------------------------------------------------
 
-    /// <summary>The text of the free section called Notes, where a new task's description and agents' notes go.</summary>
+    /// <summary>The description's text; empty when the task has none.</summary>
+    public string Description => FindKind(TaskSectionKind.Description) is { } d ? BodyOf(d) : "";
+
+    /// <summary>
+    /// Sets the description, adding it at the top (under any untitled text) when the task has none. Throws
+    /// <see cref="TaskEditException"/> for a # or ## line.
+    /// </summary>
+    public void SetDescription(string text)
+    {
+        var lines = BodyLines(text);
+        var span = FindKind(TaskSectionKind.Description) ?? SpanAt(InsertSection(Spans().Skip(1).FirstOrDefault()?.Start ?? _body.Count, "## Description {#description}", []));
+        ReplaceContent(span, lines);
+    }
+
+    /// <summary>The text of the free section called Notes, where agents' notes go.</summary>
     public string Notes => NotesSpan() is { } notes ? BodyOf(notes) : "";
 
     /// <summary>Throws <see cref="TaskEditException"/> for a # or ## line, which would start a section of its own.</summary>

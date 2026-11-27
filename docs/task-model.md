@@ -48,6 +48,9 @@ park:
     Parser fix done and tested. Next: wire the per-account bar in the overlay, then run the multi-org fixture.
 ---
 
+## Description {#description}
+The usage bar shows one org's spend for every account.
+
 ## Plan {#plan}
 - [x] Reproduce with the two-org fixture {#p1}
 - [x] Fix the spend parser unit {#p2}
@@ -72,9 +75,10 @@ Headings inside a section start at ###.
 ```
 
 - Plan items carry **stable ids** (`{#p3}`) so agents address items by id, not by position.
-- The body is the user's document: an ordered list of **sections**, each starting at a `#` or `##` heading ([ADR 0016](decisions/0016-task-sections-and-markers.md)). Text before the first heading is an untitled section at the top. A reserved id at the end of a heading gives a section its meaning: `{#plan}` and `{#log}`, or `{#repos}`, `{#agents}`, `{#links}` and a module's id (`{#terminals}`, `{#apps}`) to place that live block there. Classes are display hints: `{.collapsed}`, `{.checklist}`. Every other section is free markdown, shown as written.
-- A file without markers finds the plan and the log by name (`## Plan`, `## Log`), and live blocks without a marker sit in their default place before the log. Ochre writes the markers into new tasks but never rewrites an old file just to add them.
-- Ochre edits one section at a time and leaves every other line as it was. It refuses a `#` or `##` line inside a section (it would start a new one), a second plan or log, and text under a placed block. A file edited by hand always opens: a second `{#plan}` shows as free text with a warning.
+- The body is the user's document: an ordered list of **sections**, each starting at a `#` or `##` heading ([ADR 0016](decisions/0016-task-sections-and-markers.md)). Text before the first heading is an untitled section at the top. A reserved id at the end of a heading gives a section its meaning: `{#description}`, `{#plan}` and `{#log}`, or `{#repos}`, `{#agents}`, `{#links}` and a module's id (`{#terminals}`, `{#apps}`) to place that live block there. Classes are display hints: `{.collapsed}`, `{.checklist}`. Every other section is free markdown, shown as written.
+- The description is the user's own text about the task, always drawn first under the title, and can't be removed ([ADR 0017](decisions/0017-description-cards-and-log-in-menu.md)). Agents' notes go to a free section called Notes, not into the description. The log isn't drawn on the page; it opens from the task's ⋯ menu.
+- A file without markers finds the description, the plan and the log by name (`## Description`, `## Plan`, `## Log`), and live blocks without a marker sit in their default place, straight after the plan. Ochre writes the markers into new tasks but never rewrites an old file just to add them.
+- Ochre edits one section at a time and leaves every other line as it was. It refuses a `#` or `##` line inside a section (it would start a new one), a second description, plan or log, removing any of those three, and text under a placed block. A file edited by hand always opens: a second `{#plan}` shows as free text with a warning.
 - `worktrees` lists the checkouts made for the task by a worktree provider (ADR 0012): the git module's `git-worktree`, or the sprig module's `sprig`, whose entries also carry `key:` (the sprig workspace, e.g. `shop/2`). It is the one list of a task's checkouts; agents and terminals can start in any of them, and with the provider's module off they are plain folders. Keys a provider adds that this version doesn't know are kept on every write.
 - `links` is the **data-source hub**: kind + ref + a short title and summary. Detail is fetched on demand through the module that owns the link kind (`LinkResolver`).
 

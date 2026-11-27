@@ -17,7 +17,7 @@ public static class AgentPrompt
         if (!TaskStore.IsTaskId(taskId) || !IsCommandName(command)) return null;
         var note =
             $"You are working on Ochre task {taskId}. Ochre is the task tracker the user runs beside you, and the task holds the plan. " +
-            $"Use the {command} command to read and update it: {command} task show prints the title, plan and notes. " +
+            $"Use the {command} command to read and update it: {command} task show prints the title, description, plan and notes." +
             $"{command} task check ITEM marks a plan item done (items have ids such as p3). " +
             $"{command} task add-step TEXT adds a plan item. {command} task note TEXT appends to the notes. " +
             "Read the task before you start, tick items as you finish them, and add steps you discover. " +

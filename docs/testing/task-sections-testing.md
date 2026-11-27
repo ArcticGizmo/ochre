@@ -1,6 +1,6 @@
 # Task sections and markers
 
-ADR 0016: a task's body is an ordered list of sections, with reserved `{#…}` markers for the plan, the log and live blocks. This doc grows a slice at a time; the plan is in `docs/implementation-plan.md`, "Task sections".
+ADR 0016: a task's body is an ordered list of sections, with reserved `{#…}` markers for the plan, the log and live blocks. ADR 0017 adds the description and moves the log into the task's ⋯ menu (the last section below). This doc grows a slice at a time; the plan is in `docs/implementation-plan.md`, "Task sections".
 
 ## Slice 1: sections in Core
 
@@ -119,6 +119,25 @@ Walked 2026-11-27 by Claude in a headless host on a throwaway profile (`OCHRE_PR
 | A file from before markers (plain `## Plan`, `## Notes`, `## Log`) | Opens in the usual layout; ticking a step changed only that line; no markers added |
 
 Waiting for a person: everything on a real screen, the light theme, a real mouse on the menus and checkboxes, and the rows each slice above lists as not checked.
+
+## After the first look: description, cards and the log in the menu (ADR 0017)
+
+| Try | Before | After |
+|---|---|---|
+| Create a task with a description, open its `.md` | `## Plan {#plan}`, `## Notes` (the description), `## Log {#log}` | `## Description {#description}` (the description), `## Plan {#plan}`, `## Log {#log}` |
+| Open it | Sections ran together, separated only by spacing | Each section is a card. Description first, then Plan, then Repos, Agents, Terminals (unplaced blocks follow the plan), then your own sections |
+| ⋯ at the top right of the task | Delete task… only; the log was a folded section at the bottom | Log with its count, then Delete task…; Log opens a dialog, newest first, with Close |
+| + Add section | A Place it list (At the top, After each section, Just before the log) | No position: "It goes at the end of the page". The new section is the last card and opens in the editor |
+| ⋯ on the last section | | Move down is off |
+| ⋯ on the description | | Rename…, Edit, Start folded; no Move or Remove |
+| ⋯ on the plan | Remove (the plan stays), turned off | No Remove |
+| ⋯ on a placed block (e.g. `## Repos {#repos}`) | Return to default place | No Remove; delete its heading in the file to return it |
+| An old task with `## Plan`, `## Notes`, `## Log` | Notes under the plan | An empty Description card at the top; Notes stays as its own section. Edit the description and save: `## Description {#description}` is written at the top and nothing else moves |
+| A section called `## Description` with no marker | A free section | It's the description; renaming it adds `{#description}` |
+| Rename any section to "Description" | | Refused: the name is the task's own |
+| Ask an agent for `ochre task show`, then `ochre task note "x"` | Notes held the description and the agent's notes | `show` prints "Description:" after the title; the note goes to `## Notes`, made before the log |
+
+Checked by Claude 2026-11-27 in a headless host on a throwaway profile (`OCHRE_PROFILE=cards`), captured: a task made through `tasks.create` wrote the new template; the cards; the ⋯ menu with Log (4) and the log dialog; Add section with no position, landing after Research as the last card, opened in the editor, with only that section and a log line added to the file; Move down off on the last section; the description's and the plan's menus with no Remove; an old-shape file showing an empty Description card, then a description saved from the editor written at the top with every other line unchanged. Tests cover finding the description by marker or name, a second marker, the reserved name, refusing removal, and where a new one goes. Not checked: an agent's `task show` and `task note`, the light theme, and anything on a real screen.
 
 ## Checks from slice 1
 

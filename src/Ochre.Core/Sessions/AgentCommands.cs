@@ -216,6 +216,7 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
         if (!planOnly)
         {
             sb.Append(id).Append("  ").Append(doc.Title).Append("  [").Append(doc.State.ToString().ToLowerInvariant()).Append("]\n");
+            if (doc.Description.Length > 0) sb.Append("\nDescription:\n").Append(doc.Description).Append('\n');
             if (doc.Park is { } park) sb.Append("\nPark note:\n").Append(park.Note.Trim()).Append('\n');
             // The user may have renamed the plan; agents still need to know which section it is.
             var planName = doc.PlanName?.Trim();

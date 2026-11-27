@@ -25,7 +25,7 @@ export type ResolutionDto = 'pending' | 'allowed' | 'denied' | 'expired' | 'answ
 
 export type SessionStatusDto = 'idle' | 'busy' | 'waiting' | 'dormant';
 
-export type TaskSectionKindDto = 'free' | 'plan' | 'log' | 'block';
+export type TaskSectionKindDto = 'free' | 'description' | 'plan' | 'log' | 'block';
 
 export type TaskStateDto = 'backlog' | 'active' | 'parked' | 'done';
 
@@ -128,7 +128,7 @@ export interface ChecklistItemRequest {
 
 export interface CreateTaskRequest {
   title: string;
-  notes: string | null;
+  description: string | null;
   repos: string[] | null;
 }
 

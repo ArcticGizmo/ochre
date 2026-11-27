@@ -217,13 +217,14 @@ public class TaskDocumentTests
         var doc = TaskDocument.CreateNew("T-0001", "Shape", now);
         doc.AddItem("First");
         doc.AddItem("Second");
+        doc.SetDescription("What it's for.");
         doc.SetNotes("A note.");
         doc.AppendLog(now, "user", "created");
 
         var body = doc.Serialize().Split("---\n")[2];
 
         Assert.Equal(
-            "\n## Plan {#plan}\n- [ ] First {#p1}\n- [ ] Second {#p2}\n\n## Notes\nA note.\n\n## Log {#log}\n- 2026-11-25T09:00Z user created\n",
+            "\n## Description {#description}\nWhat it's for.\n\n## Plan {#plan}\n- [ ] First {#p1}\n- [ ] Second {#p2}\n\n## Notes\nA note.\n\n## Log {#log}\n- 2026-11-25T09:00Z user created\n",
             body);
     }
 

@@ -49,6 +49,9 @@ public enum TaskSectionKindDto
     [JsonStringEnumMemberName("free")]
     Free,
 
+    [JsonStringEnumMemberName("description")]
+    Description,
+
     [JsonStringEnumMemberName("plan")]
     Plan,
 
@@ -64,7 +67,7 @@ public enum TaskSectionKindDto
 /// <param name="Id">The reserved id that gives the section its meaning, e.g. <c>plan</c> or <c>agents</c>.</param>
 /// <param name="Classes">Display hints, e.g. <c>collapsed</c>, <c>checklist</c>; unknown ones too.</param>
 /// <param name="Body">Markdown, for a free section; the raw lines for the others.</param>
-/// <param name="Duplicate">A second plan, log or block marker, shown as free text.</param>
+/// <param name="Duplicate">A second description, plan, log or block marker, shown as free text.</param>
 public sealed record TaskSectionDto(string Name, string? Id, IReadOnlyList<string> Classes, TaskSectionKindDto Kind, string Body, bool Duplicate);
 
 /// <param name="Sections">The body's sections in file order; the plan's steps are in <see cref="Plan"/>.</param>
@@ -93,8 +96,8 @@ public sealed record ParkTaskRequest(string Id, string? Note);
 
 public sealed record TaskIdRequest(string Id);
 
-/// <param name="Notes">The description; becomes the task's Notes section.</param>
-public sealed record CreateTaskRequest(string Title, string? Notes, IReadOnlyList<string>? Repos);
+/// <param name="Description">Becomes the task's Description section.</param>
+public sealed record CreateTaskRequest(string Title, string? Description, IReadOnlyList<string>? Repos);
 
 /// <summary>Only the fields that are present change. Section text changes through the section messages.</summary>
 public sealed record UpdateTaskRequest(string Id, string? Title, IReadOnlyList<string>? Repos);

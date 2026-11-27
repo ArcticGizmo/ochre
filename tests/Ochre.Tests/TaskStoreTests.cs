@@ -53,11 +53,11 @@ public sealed class TaskStoreTests : IDisposable
 
         // Someone edits the file directly, then an agent writes before the watcher has caught up.
         var path = Path.Combine(_root, "tasks", id + ".md");
-        await File.WriteAllTextAsync(path, (await File.ReadAllTextAsync(path)).Replace("## Notes\n", "## Notes\nTyped in an editor.\n", StringComparison.Ordinal));
+        await File.WriteAllTextAsync(path, (await File.ReadAllTextAsync(path)).Replace("## Description {#description}\n", "## Description {#description}\nTyped in an editor.\n", StringComparison.Ordinal));
         await _store.UpdateAsync(id, "session abc", d => d.SetItemDone("p1", true) ? "checked p1" : null);
 
         var doc = TaskDocument.Parse(await File.ReadAllTextAsync(path));
-        Assert.Equal("Typed in an editor.", doc.Notes);
+        Assert.Equal("Typed in an editor.", doc.Description);
         Assert.True(doc.FindItem("p1")!.Done);
     }
 

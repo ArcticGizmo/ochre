@@ -50,14 +50,14 @@ internal static class TaskApi
         bridge.Handle("tasks.create", j.CreateTaskRequest, j.TaskDetail, async r =>
         {
             var title = Text(r.Title, MaxTitle, "title");
-            if (r.Notes is { Length: > MaxNotes }) throw new BridgeRejectException("description too long");
+            if (r.Description is { Length: > MaxNotes }) throw new BridgeRejectException("description too long");
             var repos = r.Repos is null ? [] : ValidRepos(r.Repos);
             string id;
             try
             {
                 id = await store.CreateAsync(title, UserAuthor, doc =>
                 {
-                    if (!string.IsNullOrWhiteSpace(r.Notes)) doc.SetNotes(r.Notes);
+                    if (!string.IsNullOrWhiteSpace(r.Description)) doc.SetDescription(r.Description);
                     if (repos.Count > 0) doc.SetRepos(repos);
                 }).ConfigureAwait(true);
             }
@@ -239,6 +239,7 @@ internal static class TaskApi
 
     private static TaskSectionDto ToDto(TaskSection s) => new(s.Name, s.Id, s.Classes, s.Kind switch
     {
+        TaskSectionKind.Description => TaskSectionKindDto.Description,
         TaskSectionKind.Plan => TaskSectionKindDto.Plan,
         TaskSectionKind.Log => TaskSectionKindDto.Log,
         TaskSectionKind.Block => TaskSectionKindDto.Block,

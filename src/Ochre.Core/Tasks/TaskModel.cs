@@ -64,6 +64,8 @@ public enum TaskSectionKind
 {
     /// <summary>Markdown the user owns, shown as written.</summary>
     Free,
+    /// <summary>What the task is, in the user's words: markdown like a free section, always first on the page and never removed.</summary>
+    Description,
     Plan,
     Log,
     /// <summary>Places the live block its <see cref="TaskSection.Id"/> names (agents, repos, a module's block).</summary>
@@ -74,5 +76,5 @@ public enum TaskSectionKind
 /// <param name="Id">The reserved id in the heading (<c>{#plan}</c> gives <c>plan</c>), if any.</param>
 /// <param name="Classes">Display hints in the heading (<c>{.collapsed}</c> gives <c>collapsed</c>), known or not.</param>
 /// <param name="Body">The section's text with its leading and trailing blank lines left out.</param>
-/// <param name="Duplicate">The id of a plan, log or block that an earlier section already has; shown as free text.</param>
+/// <param name="Duplicate">The id of a description, plan, log or block that an earlier section already has; shown as free text.</param>
 public sealed record TaskSection(string Name, string? Id, IReadOnlyList<string> Classes, TaskSectionKind Kind, string Body, bool Duplicate);

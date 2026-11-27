@@ -1,6 +1,6 @@
 # Design: task sections and markers (ADR 0016)
 
-Proposed 2026-11-27, not yet agreed (`docs/ux-conventions.md`, Process). Published as a private design canvas at https://claude.ai/artifact/QHStqrXKccXCo8C2KZiWax; this folder is its local copy. Ochre's own colours, as in `docs/design/m6-editor/`.
+Agreed 2026-11-27, before the UI was changed (`docs/ux-conventions.md`, Process), with its four open choices as drawn (below). Published as a private design canvas at https://claude.ai/artifact/QHStqrXKccXCo8C2KZiWax; this folder is its local copy. Ochre's own colours, as in `docs/design/m6-editor/`.
 
 Artboards in `project/`:
 

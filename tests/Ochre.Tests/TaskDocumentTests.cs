@@ -194,7 +194,7 @@ public class TaskDocumentTests
         var now = new DateTimeOffset(2026, 11, 25, 9, 0, 0, TimeSpan.Zero);
         var doc = TaskDocument.CreateNew("T-0001", "First: a task", now);
         doc.AddItem("Do the thing");
-        doc.SetNotes("Line one\n# not a heading");
+        doc.SetNotes("Line one\n### A heading inside the notes");
         doc.Park = new ParkNote(now, "State.\nNext step.");
         doc.AppendLog(now, "user", "created");
         var text = doc.Serialize();
@@ -202,7 +202,7 @@ public class TaskDocumentTests
         var reparsed = TaskDocument.Parse(text);
         Assert.Equal("First: a task", reparsed.Title);
         Assert.Equal("State.\nNext step.", reparsed.Park?.Note);
-        Assert.Equal("Line one\n\\# not a heading", reparsed.Notes);
+        Assert.Equal("Line one\n### A heading inside the notes", reparsed.Notes);
         Assert.Equal("Do the thing", Assert.Single(reparsed.Plan).Text);
 
         reparsed.Updated = now.AddMinutes(1);
@@ -223,7 +223,7 @@ public class TaskDocumentTests
         var body = doc.Serialize().Split("---\n")[2];
 
         Assert.Equal(
-            "\n## Plan\n- [ ] First {#p1}\n- [ ] Second {#p2}\n\n## Notes\nA note.\n\n## Log\n- 2026-11-25T09:00Z user created\n",
+            "\n## Plan {#plan}\n- [ ] First {#p1}\n- [ ] Second {#p2}\n\n## Notes\nA note.\n\n## Log {#log}\n- 2026-11-25T09:00Z user created\n",
             body);
     }
 

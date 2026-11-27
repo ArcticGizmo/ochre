@@ -7,7 +7,7 @@ using YamlDotNet.RepresentationModel;
 namespace Ochre.Core.Tasks;
 
 /// <summary>
-/// One task file: YAML frontmatter plus a markdown body with Plan, Notes and Log sections (docs/task-model.md).
+/// One task file: YAML frontmatter plus a markdown body of sections, the plan and the log among them (docs/task-model.md, ADR 0016).
 /// Edits are surgical so hand-written content survives: body changes touch only the lines they mean to, and the
 /// frontmatter is re-emitted only when a field changes (which drops YAML comments in it, the one known loss).
 /// </summary>
@@ -61,7 +61,7 @@ public sealed partial class TaskDocument
 
     public static TaskDocument CreateNew(string id, string title, DateTimeOffset now)
     {
-        var doc = new TaskDocument(new YamlMappingNode(), "", ["", "## Plan", "", "## Notes", "", "## Log", ""], "\n");
+        var doc = new TaskDocument(new YamlMappingNode(), "", ["", "## Plan {#plan}", "", "## Notes", "", "## Log {#log}", ""], "\n");
         // Each section is a heading followed by one blank line until content arrives.
         doc.Id = id;
         doc.Title = title;
@@ -235,26 +235,29 @@ public sealed partial class TaskDocument
     [GeneratedRegex(@"^(?<indent>[ \t]*)[-*+] (?:\[(?<mark>[ xX])\] )?(?<text>\S.*?)(?:\s*\{#(?<id>[\w-]+)\})?\s*$")]
     private static partial Regex PlanLine();
 
-    /// <summary>Text in the Plan section that isn't a plan item, shown as-is so nothing written there is hidden.</summary>
+    /// <summary>Text in the plan section that isn't a plan item, shown as-is so nothing written there is hidden.</summary>
     public string PlanText
     {
         get
         {
-            if (FindSection("Plan") is not var (start, end)) return "";
-            var lines = _body.Skip(start + 1).Take(end - start - 1).Where(l => !PlanLine().IsMatch(l));
+            if (FindKind(TaskSectionKind.Plan) is not { } plan) return "";
+            var lines = _body.Skip(plan.ContentStart).Take(plan.End - plan.ContentStart).Where(l => !PlanLine().IsMatch(l));
             return string.Join("\n", lines).Trim();
         }
     }
+
+    /// <summary>The plan section's name as the user wrote it ("Plan" by default); null when the task has no plan.</summary>
+    public string? PlanName => FindKind(TaskSectionKind.Plan)?.Name;
 
     public IReadOnlyList<PlanItem> Plan
     {
         get
         {
-            if (FindSection("Plan") is not var (start, end)) return [];
+            if (FindKind(TaskSectionKind.Plan) is not { } plan) return [];
 
             // Collect checkbox lines with their indents, then nest by indentation.
             var flat = new List<(string? Id, string Text, bool Done, int Indent, int Line)>();
-            for (var i = start + 1; i < end; i++)
+            for (var i = plan.ContentStart; i < plan.End; i++)
             {
                 var m = PlanLine().Match(_body[i]);
                 if (!m.Success) continue;
@@ -308,11 +311,12 @@ public sealed partial class TaskDocument
             return id;
         }
 
-        var (start, end) = FindSection("Plan") ?? CreateSection("Plan", before: "Notes");
+        // A task without a plan gets one at the top, above everything but the untitled text.
+        var plan = FindKind(TaskSectionKind.Plan) ?? SpanAt(InsertSection(Spans().Skip(1).FirstOrDefault()?.Start ?? _body.Count, "## Plan {#plan}", []));
         var items = AllPlanItems().ToList();
         var line = $"- [ ] {text} {{#{id}}}";
         if (items.Count > 0) _body.Insert(items.Max(p => p.Line) + 1, line);
-        else InsertInSection(start, end, [line]);
+        else InsertInSection(plan.Start, plan.End, [line]);
         return id;
     }
 
@@ -361,25 +365,19 @@ public sealed partial class TaskDocument
 
     // ---- body: notes and log ------------------------------------------------------------------------------------
 
-    public string Notes
-    {
-        get
-        {
-            if (FindSection("Notes") is not var (start, end)) return "";
-            return string.Join("\n", _body.Skip(start + 1).Take(end - start - 1)).Trim();
-        }
-    }
+    /// <summary>The text of the free section called Notes, where a new task's description and agents' notes go.</summary>
+    public string Notes => NotesSpan() is { } notes ? BodyOf(notes) : "";
 
+    /// <summary>Throws <see cref="TaskEditException"/> for a # or ## line, which would start a section of its own.</summary>
     public void SetNotes(string notes)
     {
-        var (start, end) = FindSection("Notes") ?? CreateSection("Notes", before: "Log");
-        _body.RemoveRange(start + 1, end - start - 1);
-        var lines = new List<string>();
-        if (notes.Trim().Length > 0) lines.AddRange(notes.Trim().Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Select(EscapeHeading));
-        // A blank line separates the section from the next heading (or ends the file).
-        lines.Add("");
-        _body.InsertRange(start + 1, lines);
+        var lines = BodyLines(notes);
+        var span = NotesSpan() ?? SpanAt(InsertSection(PositionBeforeLog(Spans()), "## Notes", []));
+        ReplaceContent(span, lines);
     }
+
+    private Span? NotesSpan() =>
+        Spans().FirstOrDefault(s => s.Kind == TaskSectionKind.Free && s.Heading is { } h && h.Name.Trim().Equals("Notes", StringComparison.OrdinalIgnoreCase));
 
     public void AppendNote(string note)
     {
@@ -391,16 +389,16 @@ public sealed partial class TaskDocument
     {
         get
         {
-            if (FindSection("Log") is not var (start, end)) return [];
-            return _body.Skip(start + 1).Take(end - start - 1).Where(l => l.StartsWith("- ", StringComparison.Ordinal)).Select(l => new LogEntry(l[2..])).ToList();
+            if (FindKind(TaskSectionKind.Log) is not { } log) return [];
+            return _body.Skip(log.ContentStart).Take(log.End - log.ContentStart).Where(l => l.StartsWith("- ", StringComparison.Ordinal)).Select(l => new LogEntry(l[2..])).ToList();
         }
     }
 
     public void AppendLog(DateTimeOffset at, string author, string message)
     {
-        var (start, end) = FindSection("Log") ?? CreateSection("Log", before: null);
+        var log = FindKind(TaskSectionKind.Log) ?? SpanAt(InsertSection(_body.Count, "## Log {#log}", []));
         var line = $"- {at.UtcDateTime.ToString("yyyy-MM-ddTHH:mmZ", CultureInfo.InvariantCulture)} {SingleLine(author)} {SingleLine(message)}";
-        InsertInSection(start, end, [line]);
+        InsertInSection(log.Start, log.End, [line]);
     }
 
     // ---- summary ------------------------------------------------------------------------------------------------
@@ -427,37 +425,6 @@ public sealed partial class TaskDocument
 
     // ---- helpers ------------------------------------------------------------------------------------------------
 
-    /// <summary>The heading line index and the exclusive end of a "## Name" section.</summary>
-    private (int Start, int End)? FindSection(string name)
-    {
-        var start = _body.FindIndex(l => IsHeading(l, out var title) && title.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (start < 0) return null;
-        var end = _body.FindIndex(start + 1, l => IsHeading(l, out _));
-        return (start, end < 0 ? _body.Count : end);
-    }
-
-    private static bool IsHeading(string line, out string title)
-    {
-        title = "";
-        if (!line.StartsWith("## ", StringComparison.Ordinal) && !line.StartsWith("# ", StringComparison.Ordinal)) return false;
-        title = line.TrimStart('#').Trim();
-        return true;
-    }
-
-    private (int Start, int End) CreateSection(string name, string? before)
-    {
-        var at = before is not null && FindSection(before) is var (s, _) ? s : _body.Count;
-        // Trailing empty string means the file ended with a newline; keep it last.
-        if (before is null && _body.Count > 0 && _body[^1].Length == 0) at = _body.Count - 1;
-        var lines = new List<string>();
-        if (at > 0 && _body[at - 1].Trim().Length > 0) lines.Add("");
-        lines.Add($"## {name}");
-        lines.Add("");
-        _body.InsertRange(at, lines);
-        var start = at + lines.Count - 2;
-        return (start, start + 2);
-    }
-
     /// <summary>
     /// Appends lines after the section's last non-blank line (straight under the heading if it's empty), keeping a
     /// blank line before the next heading.
@@ -468,10 +435,8 @@ public sealed partial class TaskDocument
         while (at > start + 1 && _body[at - 1].Trim().Length == 0) at--;
         _body.InsertRange(at, lines);
         var after = at + lines.Count;
-        if (after < _body.Count && IsHeading(_body[after], out _)) _body.Insert(after, "");
+        if (after < _body.Count && HeadingLine().IsMatch(_body[after])) _body.Insert(after, "");
     }
-
-    private static string EscapeHeading(string line) => line.StartsWith('#') ? "\\" + line : line;
 
     private static string SingleLine(string value) => Regex.Replace(value, @"[\r\n]+", " ").Trim();
 

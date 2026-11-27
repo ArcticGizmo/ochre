@@ -49,11 +49,19 @@ internal static class TaskApi
             var title = Text(r.Title, MaxTitle, "title");
             if (r.Notes is { Length: > MaxNotes }) throw new BridgeRejectException("description too long");
             var repos = r.Repos is null ? [] : ValidRepos(r.Repos);
-            var id = await store.CreateAsync(title, UserAuthor, doc =>
+            string id;
+            try
             {
-                if (!string.IsNullOrWhiteSpace(r.Notes)) doc.SetNotes(r.Notes);
-                if (repos.Count > 0) doc.SetRepos(repos);
-            }).ConfigureAwait(true);
+                id = await store.CreateAsync(title, UserAuthor, doc =>
+                {
+                    if (!string.IsNullOrWhiteSpace(r.Notes)) doc.SetNotes(r.Notes);
+                    if (repos.Count > 0) doc.SetRepos(repos);
+                }).ConfigureAwait(true);
+            }
+            catch (TaskEditException ex)
+            {
+                throw new BridgeRejectException(ex.Message);
+            }
             return Detail(id, store.Get(id)!);
         });
 
@@ -141,6 +149,10 @@ internal static class TaskApi
         catch (TaskFormatException ex)
         {
             throw new BridgeRejectException($"the task file can't be read ({ex.Message}); fix it in an editor and try again");
+        }
+        catch (TaskEditException ex)
+        {
+            throw new BridgeRejectException(ex.Message);
         }
     }
 

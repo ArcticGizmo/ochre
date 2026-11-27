@@ -1,6 +1,6 @@
 # 0016: A task is the user's document; reserved markers give sections their meaning
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-27
 - Design: `docs/design/task-sections/`
 
@@ -35,7 +35,7 @@ Any other section is a **free section**: markdown the user owns, shown as writte
 
 **Reads are lenient.** A file always opens. A second `{#plan}` or `{#log}` is shown as a free section with a quiet warning; the first wins. A marker whose module is off places nothing; any text under it shows as a free section. Nothing the user wrote is hidden (`docs/ux-conventions.md`).
 
-**Writes are strict, and scoped to one section.** The bridge and the CLI change a task through section operations: replace a section's body, add a section (name, kind, position), move, rename, set its classes, and remove (confirmed in the UI). The host writes only the lines of the section it changes and leaves every other line, including line endings, as it was. It rejects:
+**Writes are strict, and scoped to one section.** The bridge and the CLI change a task through section operations: replace a section's body, add a section (name, kind, position), move, rename, set its classes, and remove (confirmed in the UI). The host writes only the lines of the section it changes and leaves every other line as it was, in the file's own line endings (LF or CRLF). It rejects:
 
 - a body containing a `# ` or `## ` line (in the UI, typing one at the start of a line offers to split the section or make it a `###` heading);
 - adding a second plan or log, or placing a live block twice;

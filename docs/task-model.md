@@ -48,7 +48,7 @@ park:
     Parser fix done and tested. Next: wire the per-account bar in the overlay, then run the multi-org fixture.
 ---
 
-## Plan
+## Plan {#plan}
 - [x] Reproduce with the two-org fixture {#p1}
 - [x] Fix the spend parser unit {#p2}
 - [ ] Per-account bar {#p3}
@@ -58,12 +58,23 @@ park:
 ## Notes
 Free-form notes, decisions, gotchas.
 
-## Log
+### A heading inside the notes
+Headings inside a section start at ###.
+
+## Acceptance criteria {.checklist}
+- [ ] Each org's bar shows its own spend
+
+## Agents {#agents}
+
+## Log {#log}
 - 2026-11-24T15:10Z session 4a7cc5b2 checked p2
 - 2026-11-24T17:55Z parked by user
 ```
 
 - Plan items carry **stable ids** (`{#p3}`) so agents address items by id, not by position.
+- The body is the user's document: an ordered list of **sections**, each starting at a `#` or `##` heading ([ADR 0016](decisions/0016-task-sections-and-markers.md)). Text before the first heading is an untitled section at the top. A reserved id at the end of a heading gives a section its meaning: `{#plan}` and `{#log}`, or `{#repos}`, `{#agents}`, `{#links}` and a module's id (`{#terminals}`, `{#apps}`) to place that live block there. Classes are display hints: `{.collapsed}`, `{.checklist}`. Every other section is free markdown, shown as written.
+- A file without markers finds the plan and the log by name (`## Plan`, `## Log`), and live blocks without a marker sit in their default place before the log. Ochre writes the markers into new tasks but never rewrites an old file just to add them.
+- Ochre edits one section at a time and leaves every other line as it was. It refuses a `#` or `##` line inside a section (it would start a new one), a second plan or log, and text under a placed block. A file edited by hand always opens: a second `{#plan}` shows as free text with a warning.
 - `worktrees` lists the checkouts made for the task by a worktree provider (ADR 0012): the git module's `git-worktree`, or the sprig module's `sprig`, whose entries also carry `key:` (the sprig workspace, e.g. `shop/2`). It is the one list of a task's checkouts; agents and terminals can start in any of them, and with the provider's module off they are plain folders. Keys a provider adds that this version doesn't know are kept on every write.
 - `links` is the **data-source hub**: kind + ref + a short title and summary. Detail is fetched on demand through the module that owns the link kind (`LinkResolver`).
 
@@ -90,12 +101,12 @@ Agents reach their task through the `ochre` CLI, whose task commands run without
 | Command | Effect |
 |---|---|
 | `ochre task current` | The task id for this session (env, else binding lookup) |
-| `ochre task show [--plan]` | Title, state, plan, notes, park note |
+| `ochre task show [--plan]` | Title, state, plan, every free section by name, park note |
 | `ochre task links` | The links index (kind, ref, title, summary) |
 | `ochre task fetch <link-id>` | Detail for one link through its resolver (marked as untrusted content) |
 | `ochre task check <item-id>` / `uncheck` | Tick a plan item |
 | `ochre task add-step "<text>" [--under <item-id>]` | Add a plan item |
-| `ochre task note "<text>"` | Append to notes |
+| `ochre task note "<text>"` | Append to the Notes section (made before the log if there's none) |
 | `ochre task park-note "<text>"` | Write this session's state + next step (used during park) |
 
 Rules:

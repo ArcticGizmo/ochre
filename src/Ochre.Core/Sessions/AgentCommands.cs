@@ -175,12 +175,21 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
         }
     }
 
-    private async Task Write(string taskId, string author, string sessionId, Func<TaskDocument, string?> mutate) =>
-        await store.UpdateAsync(taskId, author, doc =>
+    private async Task Write(string taskId, string author, string sessionId, Func<TaskDocument, string?> mutate)
+    {
+        try
         {
-            RequireBound(doc, sessionId);
-            return mutate(doc);
-        }).ConfigureAwait(false);
+            await store.UpdateAsync(taskId, author, doc =>
+            {
+                RequireBound(doc, sessionId);
+                return mutate(doc);
+            }).ConfigureAwait(false);
+        }
+        catch (TaskEditException ex)
+        {
+            throw new AgentRefusedException(ex.Message);
+        }
+    }
 
     // Only a session the task launched counts. One the user bound by hand was started outside Ochre, so nothing
     // vouches for what claims to be it, and it stays read-only.
@@ -216,7 +225,9 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
         foreach (var item in items) AppendItem(sb, item, 1);
         if (!planOnly)
         {
-            sb.Append("\nNotes:\n").Append(doc.Notes.Length > 0 ? doc.Notes.Trim() : "(none)").Append('\n');
+            // Every free section, by name: the user's own sections are as much the task as the notes are.
+            foreach (var section in doc.Sections.Where(s => s.Kind == TaskSectionKind.Free))
+                sb.Append('\n').Append(section.Name.Length > 0 ? section.Name : "(untitled)").Append(":\n").Append(section.Body.Length > 0 ? section.Body : "(none)").Append('\n');
             if (doc.Repos.Count > 0) sb.Append("\nRepos:\n").Append(string.Join('\n', doc.Repos.Select(r => "  " + r))).Append('\n');
             if (doc.Worktrees.Count > 0)
                 sb.Append("\nWorktrees:\n").Append(string.Join('\n', doc.Worktrees.Select(w => w.Branch is { } b ? $"  {w.Path}  ({b})" : "  " + w.Path))).Append('\n');

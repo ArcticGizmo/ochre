@@ -570,6 +570,41 @@ Slice 1 is host-only and needs nothing else. Slices 2 to 5 are UI and share one 
 - Search across files; image preview; files outside a task's folders.
 - Reopening a window's open tabs after a restart (a window reopens on its task, as in M4).
 
+## Task sections (ADR 0016)
+
+Exit: on a task, rename the plan to "Steps", add a free section and a checklist section, place Agents under the plan, fold a section and move one up, all from the UI; then open the file in a text editor and see each change as one heading or one section's lines, with everything else untouched. Type `## Risks` in a section and split it into a new one. Add a `## Notes` heading of your own by hand and a second `{#plan}`: the page still opens, shows both and warns about the second plan. An agent ticks a step in the renamed plan and adds a note. A task from before markers opens and behaves as before.
+
+Planned 2026-11-27 with the user, after the M6 hand run showed a `##` typed in the notes saved as `\##` and shown with a literal "##". Placement and rules are [ADR 0016](decisions/0016-task-sections-and-markers.md); the agreed design is `docs/design/task-sections/` (published at https://claude.ai/artifact/QHStqrXKccXCo8C2KZiWax), with its four open choices as drawn.
+
+### Slice 1: sections in Core
+
+- `TaskDocument` reads the body as ordered sections (`Sections`): the untitled text before the first heading, then each `#` or `##` section with its markers, kind (free, plan, log, block) and text. The plan and log are found by marker, else by name; a second marker is free text flagged `Duplicate`.
+- Section edits, each rewriting only its own lines: replace a free section's text, add (after a section, at the top, or before the log), rename (a plan found by name takes `{#plan}`), set a display hint, move up or down, remove. Refusals throw `TaskEditException` and change nothing.
+- New tasks are written with `## Plan {#plan}` and `## Log {#log}`; a task with no plan gets one at the top on its first step; notes go before the log.
+- The one-way `\#` escape goes: a `#` or `##` line in notes is refused (the bridge and the agent CLI pass the reason on). `ochre task show` prints every free section by name.
+- **Tests**: `TaskSectionTests` (data loss): a marked file and an old one round-trip byte for byte in LF and CRLF; an edit to one section leaves every other line alone; every refusal leaves the file unchanged; moving a section down and back up restores the file exactly; removing the last section keeps the final newline.
+- Done 2026-11-27; see `docs/testing/task-sections-testing.md`. 45 cases in `TaskSectionTests`. Nothing in the UI changes yet, except that saving notes with a `#` or `##` line now says why it can't, instead of saving `\##`.
+
+### Slice 2: the page from the sections
+
+- `TaskDetail` carries the sections in file order (ADR 0009: regenerate the bridge types). Bridge section operations (`tasks.sections.*`): set text, add, rename, move, set a hint, remove, each validated on the host as in slice 1; `notes` on `tasks.update` goes.
+- The task page draws the sections in file order: free sections as markdown with Edit (the current textarea until slice 3), the plan with its steps, placed blocks where their marker is, unplaced ones in today's order before the log. A module's task section declares its marker id (`terminals`, `apps`).
+- Marker chips beside marked headings; `{.collapsed}` sections folded.
+
+### Slice 3: editing in place
+
+- CodeMirror 6 pinned and lazy-loaded, in live-preview mode (syntax shown only on the cursor's line), in Ochre's colours. The toolbar offers H3 and H4 only; typing `#` or `##` at a line start asks to split into a new section after this one or demote to `###`.
+- One section edits at a time; Ctrl+S saves, Esc cancels. A save names the section text it started from, and a changed one asks, as the file editor does.
+
+### Slice 4: managing sections
+
+- Add a section (dialog: Text, Checklist or an Ochre block; name, position, start folded). The ⋯ menu: Edit, Rename (inline), Move up and down, Start folded, Checklist, Remove (confirmed) or, on a placed block, Return to default place; the plan and log can't be removed.
+- `{.checklist}` items tick in place. The hand-edited cases from the design: a second plan marker's warning with "Remove this marker", a marker for a module that's off, naming the untitled text, Add a plan.
+
+### Slice 5: exit run
+
+- Walk the exit criterion with a real agent, write `docs/testing/task-sections-testing.md` up to date.
+
 ## M7 onwards (outline)
 
 Re-plan each milestone in detail when it starts. Notes worth keeping now:

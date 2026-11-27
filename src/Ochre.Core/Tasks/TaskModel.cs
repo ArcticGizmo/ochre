@@ -55,3 +55,24 @@ public sealed record TaskSummary(
     IReadOnlyList<TaskWorktree> Worktrees);
 
 public sealed class TaskFormatException(string message) : Exception(message);
+
+/// <summary>An edit the task file can't take as asked; the message says why, in words fit to show the user.</summary>
+public sealed class TaskEditException(string message) : Exception(message);
+
+/// <summary>What a section of a task's body is for (ADR 0016).</summary>
+public enum TaskSectionKind
+{
+    /// <summary>Markdown the user owns, shown as written.</summary>
+    Free,
+    Plan,
+    Log,
+    /// <summary>Places the live block its <see cref="TaskSection.Id"/> names (agents, repos, a module's block).</summary>
+    Block,
+}
+
+/// <param name="Name">The heading without its markers; empty for the untitled text before the first heading.</param>
+/// <param name="Id">The reserved id in the heading (<c>{#plan}</c> gives <c>plan</c>), if any.</param>
+/// <param name="Classes">Display hints in the heading (<c>{.collapsed}</c> gives <c>collapsed</c>), known or not.</param>
+/// <param name="Body">The section's text with its leading and trailing blank lines left out.</param>
+/// <param name="Duplicate">The id of a plan, log or block that an earlier section already has; shown as free text.</param>
+public sealed record TaskSection(string Name, string? Id, IReadOnlyList<string> Classes, TaskSectionKind Kind, string Body, bool Duplicate);

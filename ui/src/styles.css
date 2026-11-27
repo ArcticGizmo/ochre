@@ -759,6 +759,15 @@ button.link.more {
   background: color-mix(in srgb, var(--accent) 18%, var(--bg));
 }
 
+.repo-option.added {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.repo-option.added .repo-act {
+  color: var(--muted);
+}
+
 .repo-name {
   flex: none;
   font-weight: 600;

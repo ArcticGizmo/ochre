@@ -287,24 +287,27 @@ public class TaskSectionTests
         var before = Lf(Marked);
         var doc = TaskDocument.Parse(before);
 
-        doc.RenameSection("Steps", "Plan of attack");
+        doc.RenameSection("Acceptance criteria", "Done when");
         var after = doc.Serialize();
 
-        Assert.Equal(before.Replace("## Steps {#plan .collapsed}", "## Plan of attack {#plan .collapsed}", StringComparison.Ordinal), after);
-        Assert.Equal("Plan of attack", TaskDocument.Parse(after).PlanName);
-        doc.RenameSection("Plan of attack", "Plan");
-        Assert.Contains("## Plan {#plan .collapsed}", doc.Serialize(), StringComparison.Ordinal);
+        Assert.Equal(before.Replace("## Acceptance criteria {.checklist .wide}", "## Done when {.checklist .wide}", StringComparison.Ordinal), after);
+        doc.RenameSection("Agents", "Who's on it");
+        Assert.Contains("## Who's on it {#agents}", doc.Serialize(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void A_plan_found_by_name_takes_its_marker_when_renamed()
+    public void The_plan_keeps_its_name()
     {
-        var doc = Doc(Legacy);
+        var marked = Lf(Marked);
+        var doc = TaskDocument.Parse(marked);
+        var legacy = Doc(Legacy);
+        var legacyBefore = legacy.Serialize();
 
-        doc.RenameSection("Plan", "Steps");
+        Assert.Throws<TaskEditException>(() => doc.RenameSection("Steps", "Plan of attack"));
+        Assert.Throws<TaskEditException>(() => legacy.RenameSection("Plan", "Steps"));
 
-        Assert.Contains("## Steps {#plan}\n", doc.Serialize(), StringComparison.Ordinal);
-        Assert.Equal(2, doc.Plan.Count);
+        Assert.Equal(marked, doc.Serialize());
+        Assert.Equal(legacyBefore, legacy.Serialize());
     }
 
     [Fact]

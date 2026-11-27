@@ -304,8 +304,14 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     },
   ];
 
+  // The plan keeps its name and, like the description, carries no marker chip: it's on every task.
   const plan = (s: TaskSectionDto | null) => (
-    <SectionShell {...shell(s, 'Plan')}>
+    <SectionShell
+      title={s?.name ?? 'Plan'}
+      chips={s ? chipsFor(s, true).filter((c) => c !== 'plan') : []}
+      collapsed={s?.classes.includes('collapsed') ?? false}
+      menu={s ? menuFor(s) : undefined}
+    >
       {task.planText && <div className="markdown plan-text" dangerouslySetInnerHTML={{ __html: renderMarkdown(task.planText) }} />}
       <Plan
         items={task.plan}

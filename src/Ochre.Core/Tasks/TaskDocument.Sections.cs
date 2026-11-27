@@ -101,13 +101,14 @@ public sealed partial class TaskDocument
 
     /// <summary>
     /// Renames a section, keeping its markers. Naming the untitled text at the top gives it a heading. The description
-    /// keeps its name.
+    /// and the plan keep their names (ADR 0017), so every task reads the same at a glance.
     /// </summary>
     public void RenameSection(string name, string newName)
     {
         var spans = Spans();
         var span = Find(name);
         if (span.Kind == TaskSectionKind.Description) throw new TaskEditException("The description keeps its name.");
+        if (span.Kind == TaskSectionKind.Plan) throw new TaskEditException("The plan keeps its name.");
         var n = ValidName(newName, spans, except: span, becomes: ReservedId(span.Kind) ?? span.Heading?.Id);
         if (span.Heading is null)
         {
@@ -117,7 +118,7 @@ public sealed partial class TaskDocument
             return;
         }
         var markers = span.Heading.Markers.ToList();
-        // A description, plan or log found by its name alone would stop being one under a new name, so it takes its marker.
+        // A log found by its name alone would stop being one under a new name, so it takes its marker.
         if (span.Heading.Id is null && ReservedId(span.Kind) is { } reserved)
             markers.Insert(0, "#" + reserved);
         _body[span.Start] = (span.Heading with { Name = n, Markers = markers }).Line;

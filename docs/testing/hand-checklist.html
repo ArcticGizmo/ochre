@@ -1,7 +1,7 @@
 <title>Ochre hand checks</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Layout: one reading column; a sticky summary bar; phases in the order you'd meet them, each a list of check rows. */
+/* Layout: one reading column; a sticky summary bar; phases in the order you'd meet them, each a list of check rows. Every check's steps and copyable text open in one shared dialog. */
 :root {
   --bg: #f6f3ef;
   --panel: #fffdfa;
@@ -18,6 +18,7 @@
   --skip: #8a8178;
   --hand: #7a5c12;
   --hand-soft: rgba(196, 150, 40, .16);
+  --scrim: rgba(36, 33, 30, .42);
   --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
   --mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
 }
@@ -26,6 +27,7 @@
     --bg: #1b1a19; --panel: #222120; --raised: #2e2c2a; --line: #3a3836; --text: #e8e4df; --muted: #a39d96;
     --accent: #e8974a; --accent-soft: rgba(232, 151, 74, .14); --ok: #86b572; --ok-soft: rgba(134, 181, 114, .14);
     --bad: #e8877d; --bad-soft: rgba(232, 135, 125, .14); --skip: #8f8983; --hand: #e3c467; --hand-soft: rgba(217, 180, 74, .14);
+    --scrim: rgba(0, 0, 0, .6);
     color-scheme: dark;
   }
 }
@@ -33,6 +35,7 @@
   --bg: #1b1a19; --panel: #222120; --raised: #2e2c2a; --line: #3a3836; --text: #e8e4df; --muted: #a39d96;
   --accent: #e8974a; --accent-soft: rgba(232, 151, 74, .14); --ok: #86b572; --ok-soft: rgba(134, 181, 114, .14);
   --bad: #e8877d; --bad-soft: rgba(232, 135, 125, .14); --skip: #8f8983; --hand: #e3c467; --hand-soft: rgba(217, 180, 74, .14);
+  --scrim: rgba(0, 0, 0, .6);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -41,6 +44,7 @@ body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); ma
 h1 { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
 h1 .mark { color: var(--accent); }
 h2 { font-size: 17px; font-weight: 650; margin: 0; text-wrap: balance; }
+h3 { font-size: 13px; font-weight: 650; margin: 0; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 p { margin: 0; }
 .lede { color: var(--muted); max-width: 68ch; }
 code { font-family: var(--mono); font-size: 12.5px; background: var(--raised); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
@@ -65,8 +69,9 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .ghost { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 3px 10px; font-size: 13px; }
 .save-note { font-size: 12px; color: var(--muted); }
 
-.setup { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.setup { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
 .setup ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.setup-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--muted); }
 
 .phase { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
@@ -94,19 +99,41 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .do { font-weight: 550; }
 .expect { color: var(--muted); }
 .expect::before { content: "Expect: "; color: var(--text); opacity: .75; }
-.tags { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-top: 2px; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 2px; }
 .tag { font-size: 11px; letter-spacing: .02em; border-radius: 4px; padding: 0 6px; border: 1px solid var(--line); color: var(--muted); }
 .tag.core { border-color: var(--accent); color: var(--accent); }
 .tag.hand { border-color: transparent; background: var(--hand-soft); color: var(--hand); }
 .tag.claude { border-style: dashed; }
+.tag.new { border-color: var(--ok); color: var(--ok); }
 .src { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .notebtn { border: 0; background: none; padding: 0; font-size: 12px; color: var(--accent); }
+.howbtn { border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); border-radius: 5px; padding: 0 8px; font-size: 12px; font-weight: 600; }
 textarea { width: 100%; min-height: 56px; resize: vertical; font: 13px/1.45 var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 4px; }
 .empty { padding: 18px; color: var(--muted); }
 .foot { color: var(--muted); font-size: 13px; }
+
+dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: 0 18px 48px rgba(0, 0, 0, .25); }
+dialog::backdrop { background: var(--scrim); }
+.dlg { display: flex; flex-direction: column; max-height: calc(100dvh - 50px); }
+.dlg-head { display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.dlg-head .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dlg-kicker { font-size: 12px; color: var(--muted); }
+.dlg-body { overflow: auto; padding: 14px 20px 20px; display: flex; flex-direction: column; gap: 16px; }
+.dlg-sec { display: flex; flex-direction: column; gap: 8px; }
+.dlg-sec ol, .dlg-sec ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; }
+.dlg-expect { border-left: 3px solid var(--ok); padding: 4px 0 4px 12px; }
+.dlg-note { border-left: 3px solid var(--hand); padding: 4px 0 4px 12px; color: var(--muted); }
+.needs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.cb { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cb-head { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; background: var(--raised); font-size: 12.5px; }
+.cb-head span { flex: 1; min-width: 0; }
+.cb pre { margin: 0; padding: 9px 10px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); }
+.copybtn { border: 1px solid var(--line); background: var(--panel); border-radius: 5px; padding: 1px 10px; font-size: 12px; }
+.copybtn.done { border-color: var(--ok); color: var(--ok); }
 @media (max-width: 560px) {
   .item { grid-template-columns: minmax(0, 1fr); }
   .phase .intro { padding-left: 18px; }
+  .dlg-head, .dlg-body { padding-left: 14px; padding-right: 14px; }
 }
 @media (prefers-reduced-motion: no-preference) { .item { transition: background-color .2s; } }
 </style>
@@ -114,7 +141,7 @@ textarea { width: 100%; min-height: 56px; resize: vertical; font: 13px/1.45 var(
 <div class="wrap">
   <header style="display:flex;flex-direction:column;gap:8px">
     <h1><span class="mark">Ochre</span> hand checks</h1>
-    <p class="lede">Everything built so far, M0 to M6 plus the installer, in the order you'd meet it. Mark each check Pass, Fail or Skip. A failed check takes a note: what you saw instead. Your marks are saved here as you go, and Claude can read the failures and notes back to fix them.</p>
+    <p class="lede">Everything built so far, M0 to M6 plus the installer, in the order you'd meet it. Each check has a <b>How to run</b> button with the steps, the exact text to type or paste (each with a Copy button) and what to undo afterwards, so you never need to open a testing doc. Mark each check Pass, Fail or Skip; a failed check takes a note. Your marks are saved here as you go, and Claude can read them back.</p>
   </header>
 
   <div class="summary" aria-label="Progress">
@@ -135,25 +162,114 @@ textarea { width: 100%; min-height: 56px; resize: vertical; font: 13px/1.45 var(
   <section class="setup" aria-label="Before you start">
     <h2>Before you start</h2>
     <ol>
-      <li>Quit any installed Ochre. Start the dev build on screen with <code>.\run.cmd</code> from the repo, without the headless variables. It keeps its own tasks in <code>%APPDATA%\Ochre-dev</code>, so nothing here touches a normal install.</li>
-      <li>Use the throwaway repo <code>C:\Users\JonHowell\Documents\git\personal\ochre-test</code> as your tasks' repo, for anything agents or worktrees change. The dev profile starts empty, so the first task you create is yours.</li>
-      <li>Have Claude Code signed in, a second virtual desktop for the window checks, and a terminal open for <code>.\cli.cmd</code>.</li>
-      <li>Short on time? Do <b>Quick pass</b> first: one or two checks per area, mostly each milestone's exit test. Then come back for the rest.</li>
+      <li>Every command here is PowerShell, run from the ochre repo folder. Open <b>A PowerShell in the repo</b> below for the line that gets you there.</li>
+      <li>Quit any installed Ochre (its tray icon, right-click, Quit). Start the dev build on screen with <code>.\run.cmd</code>. It keeps its own tasks in <code>%APPDATA%\Ochre-dev</code>, so nothing here touches a normal install.</li>
+      <li>Use the throwaway repo <code>ochre-test</code> beside the ochre checkout as your tasks' repo. Reset it whenever you like.</li>
+      <li>Have Claude Code signed in, a second virtual desktop for the window checks, and a second terminal for <code>claude</code> and servers.</li>
+      <li>Short on time? Do <b>Quick pass</b> first: one or two checks per area, mostly each milestone's exit test.</li>
     </ol>
+    <div class="setup-btns" id="setupbtns"></div>
     <div class="legend">
       <span><span class="tag core">Quick pass</span> a milestone's main path</span>
       <span><span class="tag hand">Only you</span> needs a person: real desktops, notifications, focus, a mouse</span>
-      <span><span class="tag claude">Claude checked</span> already passed in a headless run; still worth a look on screen</span>
+      <span><span class="tag claude">Claude checked</span> passed in a headless run; still worth a look on screen</span>
+      <span><span class="tag new">Fixed since</span> a fix from your earlier marks, to check again</span>
     </div>
   </section>
 
   <div id="phases"></div>
 
-  <p class="foot">Each check names the testing doc it comes from, in <code>docs/testing/</code>, where the full steps and edge cases are. When you're done, tell Claude to read your checklist results.</p>
+  <p class="foot">When you're done, tell Claude to read your checklist results. The testing docs in <code>docs/testing/</code> keep the full history and edge cases; you shouldn't need them to run anything here.</p>
 </div>
 
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <div class="dlg">
+    <div class="dlg-head">
+      <div class="t"><span class="dlg-kicker" id="dlg-kicker"></span><h2 id="dlg-title"></h2></div>
+      <button class="ghost" id="dlg-close" type="button" aria-label="Close">Close</button>
+    </div>
+    <div class="dlg-body" id="dlg-body"></div>
+  </div>
+</dialog>
+
 <script>
-// Each phase: [id, title, intro, items]. Each item: [id, do, expect, flags, source]. Flags: c = quick pass, h = only you, k = Claude checked.
+const R = String.raw;
+const REPO = R`C:\Users\JonHowell\Documents\git\personal\ochre`;
+const TEST = REPO + '-test';
+const PARENT = REPO.slice(0, -'ochre'.length);
+const TASKS = R`$env:APPDATA\Ochre-dev\tasks`;
+const AGENT_PROCS = R`Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'claude' -and $_.CommandLine -match 'stream-json' } | Select-Object ProcessId, Name, CreationDate`;
+
+// Shared setup, opened from "Before you start" and from any check that needs it. Steps use backticks for code.
+const SETUP = {
+  shell: { title: 'A PowerShell in the repo', steps: [
+    "Open Windows Terminal with PowerShell 7.",
+    "Go to the ochre repo folder. Every command in this checklist assumes you're there; `..\\ochre-test` is the throwaway repo beside it.",
+    "Open a second tab the same way for `claude` and for servers when a check asks for one.",
+  ], copy: [['Go to the repo', 'Set-Location ' + REPO]] },
+  start: { title: 'Start, restart and quit Ochre', steps: [
+    "Start or rebuild and restart: `.\\run.cmd`. Start the last build without building: `.\\run.cmd -NoBuild`.",
+    "Quit from the tray (right-click, Quit) or with `.\\cli.cmd quit`.",
+    "“Restart Ochre” in a check means quit, then `.\\run.cmd -NoBuild`.",
+  ], copy: [['Build and start', R`.\run.cmd`], ['Start without building', R`.\run.cmd -NoBuild`], ['Quit', R`.\cli.cmd quit`], ['Is it running?', R`.\cli.cmd status`]] },
+  reset: { title: 'Reset ochre-test', steps: [
+    "Puts ochre-test back on main with no changes. It's a throwaway repo, so this is always safe.",
+    "`clean -fd` deletes untracked files; files git ignores (the `.env` files sprig writes) are left alone.",
+  ], copy: [['See what changed', R`git -C ..\ochre-test status --short`], ['Reset it', R`git -C ..\ochre-test switch main
+git -C ..\ochre-test checkout -- .
+git -C ..\ochre-test clean -fd`]] },
+  taskfile: { title: "Open a task's file", steps: [
+    "A task's id is under its title on the task page, like `T-0003`. Its file is `T-0003.md` in the dev tasks folder.",
+    "Open it in any text editor and keep it beside Ochre. Saving in the editor is picked up by Ochre within a second.",
+    "The file starts with frontmatter: a `---` line, lines like `id: T-0003` and `state: active`, then a closing `---` line. Below that are the `##` sections.",
+  ], copy: [['Open the tasks folder', 'explorer "' + TASKS + '"'], ['Open one task in Notepad (change the id)', 'notepad "' + TASKS + R`\T-0001.md"`], ['Or in VS Code (change the id)', 'code "' + TASKS + R`\T-0001.md"`]] },
+  agenttask: { title: 'A task for the agent checks', steps: [
+    "Tasks in the title bar, then + beside the search box (New task).",
+    "Title and repo below, Create.",
+    "In “Add a step” on the Plan card, paste each of the four steps and press Enter after each.",
+  ], copy: [['Title', 'Agents: two on one task'], ['Repos', TEST], ['Step 1', 'Agent A: tick this'], ['Step 2', 'Agent A: tick this too'], ['Step 3', 'Agent B: tick this'], ['Step 4', 'Agent B: tick this too']] },
+  desktops: { title: 'Virtual desktops', steps: [
+    "Win+Ctrl+D makes a new desktop and switches to it.",
+    "Win+Ctrl+← and Win+Ctrl+→ switch between desktops.",
+    "Win+Tab shows Task View: drag a window onto another desktop's thumbnail to move it there.",
+    "Win+Ctrl+F4 closes the desktop you're on (its windows move to the next one).",
+  ] },
+  module: { title: 'Turn a module on or off', steps: [
+    "The gear in the title bar opens Settings.",
+    "Under Modules, tick or untick the module, then Save.",
+    "The button becomes **Restart Ochre now**; press it. Ochre closes and comes back by itself with the change.",
+  ] },
+  history: { title: 'More history in ochre-test', steps: [
+    "ochre-test has only two commits. For the Git view checks, this adds a rename, a binary file and a merge, on two new branches; main isn't touched.",
+    "Paste the whole block into the PowerShell in the repo. It ends back on main.",
+    "In the Git view (All), `graph-demo` then has: “Rename the to-do list” (letter R), “Add a binary file” (on `graph-binary`) and “Merge graph-binary into graph-demo”. The first commit is “Start the ochre-test monorepo”.",
+  ], copy: [['Make the history', R`Push-Location ..\ochre-test
+git switch -c graph-demo main
+git mv docs/todo.txt docs/todo-list.txt
+git commit -m "Rename the to-do list"
+git switch -c graph-binary main
+[IO.File]::WriteAllBytes((Join-Path $PWD 'docs\pixel.bin'), [byte[]](0,1,2,3,255,0,128,7))
+git add docs/pixel.bin
+git commit -m "Add a binary file"
+git switch graph-demo
+git merge --no-ff graph-binary -m "Merge graph-binary into graph-demo"
+git switch main
+Pop-Location`]], after: [['Remove it afterwards', R`git -C ..\ochre-test switch main
+git -C ..\ochre-test branch -D graph-demo graph-binary`]] },
+  headless: { title: 'A headless run', steps: [
+    "A headless run puts Ochre's windows off-screen; it's how Claude tests. You can start one yourself to look at its tray icon.",
+    "Quit the running dev Ochre, then start it with `-Headless`. No window appears; the tray icon is greyed with a blue badge.",
+    "Quit it and start normally to get back to an on-screen run.",
+  ], copy: [['Start headless', R`.\cli.cmd quit
+.\run.cmd -Headless`], ['Back to normal', R`.\cli.cmd quit
+.\run.cmd`]] },
+  agentproc: { title: "Find an agent's claude process", steps: [
+    "Agents Ochre starts run `claude` with `stream-json` on its command line; your own Claude Code sessions don't, so this lists only Ochre's agents.",
+    "With one agent working, the newest row is it. Stop it by its ProcessId.",
+  ], copy: [["List Ochre's agents", AGENT_PROCS], ['Stop one (put in its ProcessId)', 'Stop-Process -Id 12345']] },
+};
+
+// Each phase: [id, title, intro, items]. Each item: [id, do, expect, flags, source]. Flags: c = quick pass, h = only you, k = Claude checked, n = fixed since your earlier marks.
 const PHASES = [
   ['run', 'First run', 'The tray app, its window, and the dev scripts.', [
     ['run-start', 'Run `.\\run.cmd`', 'It builds, then a tray icon and a window titled "Ochre (dev)" with a DEV badge and the version.', 'c', 'run-scripts'],
@@ -166,33 +282,65 @@ const PHASES = [
     ['run-headless', '`.\\cli.cmd quit`, then `.\\run.cmd -Headless`; look at the tray and left-click it. `.\\cli.cmd quit` when done', 'A greyed icon with a blue badge, "headless test run" in its tooltip, and a notification explaining instead of a window.', 'h', 'dev-headless-tray'],
   ]],
   ['tasks', 'Tasks', 'Creating and editing tasks. Task files live in `%APPDATA%\\Ochre-dev\\tasks`.', [
-    ['t-create', 'Tasks, + (New task): a title, a markdown description and the ochre-test path as its repo, Create', 'The task opens with its notes and repo. Pressing Esc in the dialog instead creates nothing.', 'c', 'm1-tasks-ui'],
+    ['t-create', 'Tasks, + (New task): a title, a markdown description and the ochre-test path as its repo, Create', 'The task opens with its description and repo. Pressing Esc in the dialog instead creates nothing.', 'c', 'm1-tasks-ui'],
     ['t-steps', 'Add plan steps with Enter, hover one and press + for a sub-step, tick one', 'The sub-step is indented, the ticked one struck through; the list shows 1/N and "Next:".', 'c', 'm1-tasks-ui'],
     ['t-disk', 'Open the task\'s .md in an editor, add `- a bullet` under ## Plan, save', 'The window updates within a second and the bullet becomes a step.', '', 'm1-tasks-ui'],
-    ['t-notes', 'Edit notes to `**bold**, [a link](https://example.com), <script>alert(1)<\/script>`, save, click the link, middle-click it', 'Bold and the link render, no script runs; the link opens in your browser, middle-click in a new browser window.', '', 'm1-tasks-ui'],
+    ['t-notes', 'Edit the description to `**bold**, [a link](https://example.com), <script>alert(1)<\/script>`, save, click the link, middle-click it', 'Bold and the link render, no script runs; the link opens in your browser, middle-click in a new browser window.', '', 'm1-tasks-ui'],
     ['t-badpath', 'Add a relative repo path like `repo`', 'An error: not an absolute path. A long path shows its file name with the folders elided and the full path in a tooltip.', '', 'm1-tasks-ui'],
     ['t-state', 'Rename the title inline; use the status pill for Active, Parked… and Done…', 'Changes show at once; Parked opens the Park dialog; Done asks to confirm.', '', 'm2-today'],
     ['t-filters', 'Use the filter chips and the search box (by title or id), then Esc', 'Each chip shows a count; search narrows the list and the counts; Esc clears.', '', 'm2-today'],
     ['t-board', 'Board in the title bar', 'Backlog, Active, Parked and Done columns with counts; clicking a card selects that task.', '', 'm2-today'],
     ['t-delete', 'On a scratch task: ⋯, Delete task…, Cancel, then confirm', 'The dialog names the task and the .trash folder; the file moves to `tasks\\.trash`; the next new task doesn\'t reuse its id.', '', 'm1-tasks-ui'],
     ['t-broken', 'Break a task file\'s front matter (delete its closing `---`), then tick a step', 'An error banner and the file is left untouched; fixing the file brings the task back.', '', 'm1-tasks-ui'],
+    ['t-fix-broken', 'With a task open, break its file (delete the closing `---`) and save; tick a step; put the `---` back', 'Within a second a red-edged bar: "This task\'s file can\'t be read (unterminated frontmatter)…". Ticking shows "can\'t be read" and leaves the file as you broke it. Putting `---` back clears the bar and ticking works.', 'n', 'tasks-hand-check-fixes'],
+    ['t-fix-handstep', 'Type `- typed by hand` under the plan in the file and save; add a sub-step under it with +; tick it', 'The sub-step goes under it and both get ids. Ticked, the file has `- [x] typed by hand {#pN}` with the next free id, and the log says "checked pN".', 'n', 'tasks-hand-check-fixes'],
+    ['t-fix-nopark', 'Look at the header of an active, a backlog and a parked task', 'No Park button. Parked… in the state menu opens the Park dialog; a parked task still has Resume.', 'n', 'tasks-hand-check-fixes'],
+    ['t-fix-addrepo', 'The + at the Repos card\'s top right: type the folder that holds ochre-test, then `\\`, then `och`; ↓ and Enter', 'An "Add a repo" dialog listing "On your other tasks", then drives and home. Folders appear, git checkouts marked "git" with Add, others Open ›; `och` narrows to the ochre folders; ↓ Enter adds it and closes. Tab goes into a folder instead.', 'cn', 'tasks-hand-check-fixes'],
+    ['t-fix-added', 'On a task that has ochre-test, + on the Repos card and type the folder that holds it', 'ochre-test is in the list, greyed, with "Added" where Add would be.', 'n', 'tasks-hand-check-fixes'],
+    ['t-fix-relpath', 'In Add a repo: type `repo` and press Enter; then click ochre-test\'s greyed Added row', 'Under the box: "not an absolute path: repo", with your text kept, the box focused and the dialog open. Then "This task already has that repo.", with nothing added.', 'n', 'tasks-hand-check-fixes'],
+    ['t-fix-browse', 'In Add a repo, Browse… and choose a folder', 'The Windows folder picker; the folder is added and the dialog closes.', 'hn', 'tasks-hand-check-fixes'],
+    ['t-fix-start', 'Quit Ochre, break a task file, start Ochre; open the task; Open in Files; put the `---` back in the tab and Ctrl+S', 'Listed with its title, state and a red "can\'t be read" tag. Its page: the reason, the file\'s path and Open in Files. The file opens in a Files tab; after the save, the tag and bar go within a second and the task shows again.', 'n', 'tasks-hand-check-fixes'],
   ]],
-  ['sections', 'Task sections', 'A task is your own document of `##` sections; markers like `{#plan}` give a section its meaning (ADR 0016). The sample file is in `docs/testing/task-sections-testing.md`, slice 2.', [
-    ['ts-file', 'Create a task and open its .md', '`## Plan {#plan}`, `## Notes` (the description) and `## Log {#log}`.', 'c', 'task-sections'],
-    ['ts-order', 'Paste the slice 2 sample under a task\'s frontmatter, then open the task', 'Sections in file order with chips (plan, checklist, folded, agents); Repos and Terminals just before the log; a yellow warning on the second `{#plan}`.', 'c', 'task-sections'],
-    ['ts-editor', 'Edit on a section; move the cursor between lines; try List, Checklist and Ctrl+B', 'Lines show rendered (•, ☑, bold, headings); the cursor\'s line shows its markdown; the buttons and keys format the text.', 'ch', 'task-sections'],
-    ['ts-split', 'While editing, type a line `## Risks` with text under it', 'A bar: Split into a new section, “Risks” or Make it a ### heading. Split moves the text into a new section after this one.', 'c', 'task-sections'],
+  ['sections', 'Task sections', 'A task is your own document of `##` sections, drawn as cards (ADR 0016, 0017). Three real tasks on ochre-test, done in order: A, B, then C. Each leaves a change in the repo you can run. Keep each task\'s .md open in a text editor beside Ochre.', [
+    ['ts-file', 'Create a task with a description and open its .md', '`## Description {#description}` (your description), `## Plan {#plan}` and `## Log {#log}`; no `## Notes`.', 'c', 'task-sections'],
+    ['ts-a1', 'Task A: New task with the title, description and repo in How to run; look at the cards, then the file', 'Cards: Description (your text, with `GET /greeting?lang=es` drawn in code style because it is in backticks; no chip or Edit button), Plan ("Add a step", no chip), Repos, Agents, Terminals. No Notes or Log card. The file has Description, Plan and Log sections.', 'c', 'task-sections'],
+    ['ts-a3', 'Add the three steps', 'Three unticked steps; the sidebar row says 0/3 and "Next: Add es: \'Hola\'…".', '', 'task-sections'],
+    ['ts-a4', '+ Add section at the bottom: Checklist "Acceptance" with three lines, Ctrl+S', 'The dialog has Kind, Name, "It goes at the end of the page…" and Start folded, with no list of places. Acceptance is the last card, with ☐ boxes and a "checklist" chip; in the file `## Acceptance {.checklist}` just above `## Log {#log}`.', 'c', 'task-sections'],
+    ['ts-a7', '+ Add section: Text "Research", Start folded, with the text in How to run; Ctrl+S; then its ⋯', 'It folds to its heading with ▸ and a "folded" chip; ▸ opens it; "Open question" is a heading inside the card. ⋯: Rename…, Edit, Move up, Move down (off), Start folded (ticked), Checklist, Remove….', '', 'task-sections'],
+    ['ts-a9', 'Research ⋯, Move up', 'Research swaps with Acceptance; in the file only those two sections swapped.', '', 'task-sections'],
+    ['ts-a10', 'Edit Research; at the end type `## Risks` and a line under it; Split', 'A bar: "A # or ## line starts a new section" with Split into a new section, "Risks" and Make it a ### heading; Save is off. Split: a Risks card right after Research with that line.', 'c', 'task-sections'],
+    ['ts-a12', 'Rename… on Risks to `Description`, Enter', 'The box stays open: "Description" is the name of the task\'s own description; pick another. Esc.', '', 'task-sections'],
+    ['ts-a13', 'Description ⋯, then Plan ⋯', 'Description: Start folded only. Plan: Move up, Move down, Start folded; no Rename, no Remove and no "plan" chip.', 'n', 'task-sections'],
+    ['ts-a13b', 'Hover the description, click it, add a line, Ctrl+S; click again and Esc', 'A light background and text cursor on hover; the click edits in place; Ctrl+S saves and shows it rendered; Esc closes without changing anything.', 'ch', 'task-sections'],
+    ['ts-a13c', 'In the description add `# Languages` and `## Spanish` lines, Ctrl+S; look at the file; click it again', 'No "starts a new section" bar; the toolbar reads H1 and H2. Saved as `### Languages` and `#### Spanish`, drawn as headings; reopened, the editor shows `#` and `##` again.', '', 'task-sections'],
+    ['ts-a14', 'Start agent with the first message in How to run; go back to the task while it works', 'It runs `task show` (title, then "Description:"), edits `api/greeting.js` and `docs/notes.md`, and ticks p1 to p3 one at a time with an "agent" tag (1/3, 2/3, 3/3). Its note adds a Notes card last. A bar: "Agents changed 3 plan items and the notes since you last looked."', 'c', 'task-sections'],
+    ['ts-a16', 'Check the agent\'s work with the commands in How to run', '`es: \'Hola\',` in the map, a line about Spanish in `docs/notes.md`, `Hola, Ana!`; and `Hello, Ana!` for an unknown language.', '', 'task-sections'],
+    ['ts-a17', 'Tick the three Acceptance boxes', 'Each becomes ☑; in the file only that `[ ]` became `[x]` each time.', '', 'task-sections'],
+    ['ts-a18', 'Mark reviewed', 'The bar and the "agent" tags go.', '', 'task-sections'],
+    ['ts-a19', 'The task\'s ⋯ (top right), then Log', '⋯ has Log with a count, a line, then Delete task…. Log: a dialog, newest first, with the agent\'s "checked p3" and "added a note", your "ticked item … in Acceptance", "added section Research" and "reviewed agent changes".', 'c', 'task-sections'],
+    ['ts-a21', 'Risks ⋯, Remove…, Remove section', 'The confirmation says "(1 line)". Risks goes; nothing else in the file changes but a log line.', '', 'task-sections'],
+    ['ts-a22', 'State, Done…, Mark done', 'Task A leaves the open list.', '', 'task-sections'],
+    ['ts-b1', 'Task B: New task from How to run; + Add section, Kind Ochre block', 'Cards: Description, Plan, Repos, Agents, Terminals. In the dialog Plan is off ("already on the page"); Repos, Agents, Terminals (and Links, and Apps with sprig on) say "now in its default place".', '', 'task-sections'],
+    ['ts-b3', 'Pick Agents, rename it `Who\'s on it`, Add; then its ⋯; then Move up', 'A "Who\'s on it" card with an "agents" chip is last, and the file has `## Who\'s on it {#agents}` above the log. ⋯: Rename…, Move up, Move down (off), Start folded; no Remove. Move up puts it above the plan.', '', 'task-sections'],
+    ['ts-b6', 'Start agent from Who\'s on it with the message in How to run', 'Steps appear in the Plan card as the agent adds them, with an "agent" tag, then tick.', 'c', 'task-sections'],
+    ['ts-b7', 'Run the api and the web app; open the page', 'A language picker; es shows "Hola, Ochre!" with the language beside it.', '', 'task-sections'],
+    ['ts-b8', 'Mark reviewed, then Done', 'The bar goes; Task B leaves the open list.', '', 'task-sections'],
+    ['ts-c1', 'Task C: a new task with only a title; in the file, replace its sections with the old shape in How to run', 'Ochre picks it up: an empty Description ("Click to add a description") at the top, Plan with one step, Repos, Agents, Terminals, then Notes last.', 'c', 'task-sections'],
+    ['ts-c2', 'Click "Click to add a description", type the line in How to run, Ctrl+S', '`## Description {#description}` and your line are added at the top; `## Plan`, `## Notes` and `## Log` keep no markers and are unchanged.', '', 'task-sections'],
+    ['ts-c3', 'In the file, rename the heading to `## Background {#description}` and save', 'The card is called Background, still first, with no Rename in its ⋯.', '', 'task-sections'],
+    ['ts-c4', 'Add the ochre-test repo; Start agent with the message in How to run', 'p1 ticks; the agent\'s note goes under your line in the existing Notes card, not in the description.', '', 'task-sections'],
+    ['ts-c5', 'Run the api and request a greeting', 'The api\'s console prints a line like `GET /greeting?name=Ana 200`.', '', 'task-sections'],
+    ['ts-dupplan', 'Add a second `{#plan}` section to a task\'s file by hand', 'It shows with a yellow warning that a second plan marker shows as text, and Remove this marker; afterwards it\'s an ordinary text section.', '', 'task-sections'],
+    ['ts-editor', 'Edit a section; move the cursor between lines; try List, Checklist, Ctrl+B and Ctrl+Z; Esc', 'Lines show rendered (•, ☑, bold, headings); the cursor\'s line shows its markdown; the buttons and keys format the text; Esc closes without saving.', 'h', 'task-sections'],
     ['ts-conflict', 'Edit a section, change the same section in a text editor and save it there, then Save in Ochre', 'It asks: Save mine over it, or Discard mine. Nothing is overwritten until you choose.', '', 'task-sections'],
-    ['ts-add', '+ Add section: a Text, a Checklist, and an Ochre block (Repos after the plan)', 'Text opens in the editor; the checklist\'s boxes tick when clicked; Repos moves under the plan with a chip.', 'c', 'task-sections'],
-    ['ts-menu', 'The ⋯ menu on a section: Rename, Move up and down, Start folded, Remove…; then ⋯ on the plan', 'Each changes only that section in the file; Remove asks first; the plan\'s Remove is off, with the reason on hover.', 'h', 'task-sections'],
-    ['ts-agent', 'Rename the plan to Steps, then ask an agent to run `ochre task show`, tick a step and add a note', '"Steps (the plan)" in what it sees; the step ticks in Steps; the note lands in Notes.', 'c', 'task-sections'],
-    ['ts-old', 'Open a task made before this change (your T-0001)', 'The same layout as before; the old `\\## Something` lines show as text; ticking steps works and adds no markers.', '', 'task-sections'],
-    ['ts-light', 'Switch to the light theme (☀) with a section open for editing', 'The editor, chips and menus follow the theme.', 'h', 'task-sections'],
+    ['ts-light', 'Switch to the light theme (☀ in the title bar) on a task with sections, an open editor and the Log dialog', 'Cards, chips, the editor and the log dialog stay readable; code in a card has its own background.', 'h', 'task-sections'],
+    ['ts-twowin', 'Two windows on the same task: tick, add and move a section in one', 'The other shows each change.', 'h', 'task-sections'],
+    ['ts-end', 'After tasks A to C: `git -C ..\\ochre-test diff --stat`, then reset ochre-test', 'It lists `api/greeting.js`, `docs/notes.md`, `web/index.html` and `api/server.js`.', '', 'task-sections'],
   ]],
-  ['agents', 'Agents', 'Claude agents started from a task. Use a task on ochre-test.', [
+  ['agents', 'Agents', 'Claude agents started from a task. Open How to run on the first check to make the task these use.', [
     ['a-start', 'On the task, Start agent', 'A dialog with Folder, Role, Permissions and a pre-filled first message.', 'c', 'm1-sessions'],
-    ['a-tick', 'Start one with role alpha and the message: "Run task show, then tick only the first step with task check, then reply done. Change no files."', 'No Allow prompt for the task commands; the step ticks; an AGENT tag and a yellow "Agents changed … since you last looked" bar with Mark reviewed.', 'c', 'm1-testing'],
-    ['a-two', 'Start a second agent (beta) to tick the second step, while alpha works', 'Both listed under Agents and working at once; both steps ticked.', 'c', 'm1-testing'],
+    ['a-tick', 'Start one with role alpha and the "Agent A" message in How to run', 'No Allow prompt for the task commands; the Agent A steps tick; an AGENT tag and a yellow "Agents changed … since you last looked" bar with Mark reviewed.', 'c', 'm1-testing'],
+    ['a-two', 'While alpha works, start a second agent (beta) with the "Agent B" message', 'Both listed under Agents and working at once; all four steps ticked; the log has each tick under its own session.', 'c', 'm1-testing'],
     ['a-review', 'Mark reviewed', 'The bar and AGENT tags go.', '', 'm1-testing'],
     ['a-perm', 'With "Ask before edits and commands", ask an agent for `git status` (Allow), then `git log -1` (Deny)', 'A yellow Allow card and status "needs you"; Allow leaves an "allowed" receipt; Deny tells the agent, which says so.', 'c', 'm1-sessions'],
     ['a-stream', 'Send a question; send another while it answers; Interrupt a long answer', 'The reply streams, then renders as markdown; "1 queued" by Send; Interrupt stops the turn.', '', 'm1-sessions'],
@@ -202,14 +350,14 @@ const PHASES = [
     ['a-trust', 'Start an agent in a folder Claude has never been trusted in', '"Trust this folder?" once; it doesn\'t ask again.', '', 'm1-sessions'],
     ['a-stop', 'Stop an agent and confirm', 'It goes dormant; sending a message resumes it.', '', 'm2-dormant'],
     ['a-windows', 'Close the window while an agent works, reopen from the tray; open a second window on the same agent', 'It kept working and the whole thread shows; both windows update together.', '', 'm1-sessions'],
-    ['a-restart', 'Quit Ochre with agents on the task, then start it again', 'The task is intact; agents show dormant; no leftover `claude` processes in Task Manager.', 'c', 'm1-testing'],
+    ['a-restart', 'Quit Ochre with agents on the task, then start it again', 'The task is intact; agents show dormant; no leftover agent `claude` processes.', 'c', 'm1-testing'],
     ['a-resume', 'Open a dormant agent and send "Which steps did you tick earlier?"', 'Its earlier conversation shows; "Resume and send"; it remembers.', 'c', 'm2-dormant'],
     ['a-busyelse', 'Open the same session with `claude --resume <id>` in a terminal, then send from Ochre', 'An error: it\'s open in another Claude Code, close it there first.', '', 'm2-dormant'],
-    ['a-clioutside', 'In a plain terminal run `ochre-cli task show`', '"not running in an Ochre agent session".', '', 'm1-sessions'],
+    ['a-clioutside', 'In a plain terminal run `.\\cli.cmd task show`', '"not running in an Ochre agent session".', '', 'm1-sessions'],
     ['a-rows', 'Expand a task row (its chevron) while an agent works; ask an agent to use a subagent', 'One line per agent with what it\'s doing; the subagent shows while it runs.', '', 'm2-today'],
   ]],
   ['park', 'Park, resume and Today', 'Stopping for the night and picking up again.', [
-    ['p-park', 'Park an active task with a running agent, typing a note of your own', 'Parked at once; "Waiting for park notes…", then the agent\'s own line appears and it goes dormant.', 'c', 'm2-park'],
+    ['p-park', 'On an active task with a running agent: the state pill, Parked…, a note of your own, Park task', 'Parked at once; "Waiting for park notes…", then the agent\'s own line appears and it goes dormant.', 'c', 'm2-park'],
     ['p-night', 'Two tasks, each agent told to remember a code word; park both; quit and start Ochre', 'Today shows both Parked with "Where you left off": your note and each agent\'s line.', 'c', 'm2-testing'],
     ['p-chip', 'On Today, click an agent\'s chip and ask for its code word', 'Its thread with its park note above the composer, which has focus; it answers with the word.', 'c', 'm2-testing'],
     ['p-resume', 'Resume task on a card', 'Active again; the note stays above the plan.', '', 'm2-today'],
@@ -278,7 +426,7 @@ const PHASES = [
     ['i-elsewhere', 'Two windows on the Inbox; answer an item in one', 'It leaves the other at once.', 'h', 'm5-inbox'],
     ['i-open', 'Open a finished thread from the inbox in a focused window', 'It leaves every window\'s inbox.', 'h', 'm5-testing'],
     ['i-ctrldot', 'Ctrl+. with items waiting; then with none', 'Opens the first waiting thread, then the next, wrapping; with none, shows the Inbox.', 'h', 'm5-inbox'],
-    ['i-killed', 'Kill an agent\'s `claude` process in Task Manager', 'A red "stopped with an error" item with the exit code.', '', 'm5-inbox'],
+    ['i-killed', 'Kill an agent\'s `claude` process', 'A red "stopped with an error" item with the exit code.', '', 'm5-inbox'],
     ['i-outside', 'An outside `claude` linked to the task, waiting on a permission prompt', 'It shows read-only in the inbox and in the grid, with no composer.', 'ch', 'm5-testing'],
   ]],
   ['notify', 'Notifications', 'Windows notifications for agents that need you or finish. All of these need a real screen.', [
@@ -315,7 +463,7 @@ const PHASES = [
     ['e-changes', 'The Changes (N) tab; also the Changes (N) link beside a task folder', 'Changed files grouped by folder with branch, letter and +/- counts; the link opens the tab at that folder.', 'ck', 'm6-changes'],
     ['e-diff', 'Click a changed file; edit the right side; Ctrl+S', 'A diff against HEAD with the HEAD hash; the save lands on disk and the counts follow.', 'ck', 'm6-changes'],
     ['e-wide', 'A wide window: Side by side, then Inline, then narrow the window', 'Side by side with a header over each side; Inline is one column; narrow goes inline by itself.', 'h', 'm6-changes'],
-    ['e-deleted', 'Delete a tracked file in ochre-test, click back into Ochre, open it from Changes. Restore it after with `git checkout -- <file>`', 'Letter D; its HEAD text, read-only, with no Open file.', 'h', 'm6-changes'],
+    ['e-deleted', 'Delete a tracked file in ochre-test, click back into Ochre, open it from Changes; restore it after', 'Letter D; its HEAD text, read-only, with no Open file.', 'h', 'm6-changes'],
     ['e-letters', 'The Files tab after opening something from Changes', 'Changed files carry their letter; the one you opened is revealed and highlighted.', 'k', 'm6-changes'],
     ['e-graphfiles', 'Git view: select a commit, click a file under Files (N); press Esc', 'Its diff under the graph, which shrinks to a few rows; Esc gives the graph back.', 'ck', 'm6-graph-diffs'],
     ['e-graphcases', 'In the Git view: the first commit, a renamed file, a merge, a binary file', 'Against nothing; the old path on the left; against the first parent; "A binary file".', 'h', 'm6-graph-diffs'],
@@ -338,6 +486,244 @@ const PHASES = [
   ]],
 ];
 
+// How to run each check. steps and pre/after use backticks for code; copy entries are [label, text] and are copied exactly.
+const MSG = {
+  agentA: 'Run the task show command, then tick only the plan items whose text starts with Agent A, using the task check command, one at a time. Then reply done. Do not edit or create any files and run no other commands.',
+  agentB: 'Run the task show command, then tick only the plan items whose text starts with Agent B, using the task check command, one at a time. Then reply done. Do not edit or create any files and run no other commands.',
+  ready: 'Reply with the single word: ready',
+  long: 'Write a 600-word explanation of how HTTP caching works, with a heading for each part. Use no tools.',
+  question: 'Use the AskUserQuestion tool to ask me which colour I prefer, with exactly three options: Red, Green and Blue. Then tell me which one I picked.',
+  write: 'Use the Write tool to create a file called inbox-test.txt in this folder containing the word hello.',
+  plan: 'Add a /time endpoint to api/server.js that answers with the current time as JSON.',
+  finished: 'Reply with one short sentence about the weather on Mars. Use no tools.',
+  count: 'Count from 1 to 150, one number per line, each with a short fact about that number. Use no tools.',
+};
+const DETAILS = {
+  'run-start': { needs: ['shell'], steps: ["Quit any installed Ochre: its tray icon, right-click, Quit.", "Run the command. The first build takes a minute; it prints Building the CLI, bridge types, UI and host, then Started."], copy: [['Build and start', R`.\run.cmd`]] },
+  'run-single': { copy: [['Start it again', R`.\run.cmd -NoBuild`]] },
+  'run-close': { steps: ["Close the window with the X at its top right.", "Ochre's tray icon may be in the overflow (the ^ by the clock). Left-click it."] },
+  'run-cli': { copy: [['Status', R`.\cli.cmd status`], ['Close the window', R`.\cli.cmd close`], ['Open it again', R`.\cli.cmd open`]] },
+  'run-quit': { steps: ["Right-click the tray icon, Quit.", "Then check it's gone; start it again afterwards."], copy: [['Status', R`.\cli.cmd status`], ['Start again', R`.\run.cmd -NoBuild`]], expect: "`not running (profile dev)`." },
+  'run-icon': { steps: ["Open Colors settings and set “Choose your mode” to Light; look at the tray icon. Then Dark; look again.", "If the icon is in the overflow (^), drag it onto the taskbar so you see it at taskbar size.", "Look at the window's title bar icon, its taskbar button, and Alt+Tab."], copy: [['Open Colors settings', 'start ms-settings:colors']] },
+  'run-dpi': { steps: ["Open Display settings; set Scale to 125% (don't sign out when Windows offers).", "Restart Ochre and look at the tray ring.", "With Ochre running, change Scale to 150% and look again without restarting.", "Compare with Shrike's tray icon if it's running. Put Scale back to your usual value afterwards."], copy: [['Open Display settings', 'start ms-settings:display'], ['Restart Ochre', R`.\cli.cmd quit
+.\run.cmd -NoBuild`]] },
+  'run-headless': { steps: ["Quit the dev Ochre, then start it headless. No window appears.", "Look at the tray: the icon is greyed with a blue badge. Hover it for the tooltip.", "Left-click it: a notification explains Claude is testing with windows off-screen.", "Right-click it: a greyed “Headless test run: windows are off-screen” line, then Open Ochre and Quit.", "Quit it and start normally."], copy: [['Start headless', R`.\cli.cmd quit
+.\run.cmd -Headless`], ['Back to normal', R`.\cli.cmd quit
+.\run.cmd`]] },
+
+  't-create': { steps: ["Tasks in the title bar, then the + beside the search box (tooltip “New task”).", "Fill in the three fields from below and press Create.", "Open New task again and press Esc: nothing is created."], copy: [['Title', 'Hand check: first task'], ['Description', 'A task for the **hand checks**. See [the example](https://example.com).'], ['Repos', TEST]] },
+  't-steps': { steps: ["On the Plan card, paste each step into “Add a step” and press Enter.", "Hover the second step and press its +; paste the sub-step and press Enter.", "Tick the first step."], copy: [['Step 1', 'Read the greeting code'], ['Step 2', 'Change the greeting'], ['Step 3', 'Check it in the browser'], ['Sub-step under step 2', 'Keep English as the fallback']] },
+  't-disk': { needs: ['taskfile'], steps: ["Open the task's file.", "Under the plan's steps (below `## Plan {#plan}`), add the line below, then save.", "Ochre adds an id like `{#p4}` the first time the step is ticked or given a sub-step, so a hand-typed step without one is fine."], copy: [['The line to add', '- a bullet typed by hand']] },
+  't-notes': { steps: ["Click the task's description text to edit it in place.", "Replace it with the text below and press Ctrl+S.", "Click the link; then middle-click it."], copy: [['Description', '**bold**, [a link](https://example.com), <script>alert(1)<' + '/script>']] },
+  't-badpath': { steps: ["Add a relative path: + on the Repos card, type `repo`, Enter.", "For the long path: make the nested folder below, add its full path, and narrow the window."], copy: [['Relative path', 'repo'], ['Make a long path', R`New-Item -ItemType Directory ..\ochre-long-path-test\with\several\nested\folders\repo | Select-Object -ExpandProperty FullName`]], after: [['Remove the folder afterwards', R`Remove-Item -Recurse ..\ochre-long-path-test`]] },
+  't-state': { steps: ["Click the title on the task page, change it, Enter.", "The coloured status pill: Active, then Parked… (Cancel the dialog), then Done… (Cancel)."] },
+  't-filters': { steps: ["Tasks view: click Open, Active, Parked, Backlog and Done and read the counts.", "Type part of a title (for example `hand`) or an id (for example `T-0001`) in Search; then Esc."] },
+  't-delete': { needs: ['taskfile'], steps: ["Make a scratch task with the title below.", "Its ⋯ (top right), Delete task…, Cancel. Then again and confirm.", "Open the trash folder; then make another task and look at its id."], copy: [['Title', 'Scratch: delete me'], ['Open the trash folder', 'explorer "' + TASKS + R`\.trash"`]] },
+  't-broken': { needs: ['taskfile'], steps: ["Open a task's file and delete the second `---` line (the one that closes the frontmatter); save.", "Tick a step in Ochre.", "Put the `---` back and save."] },
+  't-fix-broken': { needs: ['taskfile'], steps: ["With the task open in Ochre, open its file and delete the second `---` line; save. Watch the task page.", "Tick a step in Ochre and look at the file: unchanged.", "Put the `---` line back and save; tick a step again."], copy: [['The line to put back', '---']] },
+  't-fix-handstep': { needs: ['taskfile'], steps: ["In the file, add the line below under the plan's other steps and save.", "In Ochre, hover the new step and press +; type a sub-step and Enter.", "Tick the hand-typed step and look at the file and the Log (⋯, Log)."], copy: [['Step to type in the file', '- typed by hand'], ['Sub-step', 'a sub-step of the typed one']] },
+  't-fix-nopark': { steps: ["Make one task Active, one Backlog and one Parked with the state pill, and look at each header.", "On the active one, pick Parked… from the state pill: the Park dialog. Cancel."] },
+  't-fix-addrepo': { steps: ["On a task, press the + at the Repos card's top right. Before typing, read the list.", "Paste the parent folder below, then type `\\` if it isn't there, then `och`.", "Press ↓ to highlight ochre-test and Enter. Then remove it from the card if the task already had it, or keep it.", "On a second task, open + again: “On your other tasks” comes first."], copy: [['The folder that holds ochre-test', PARENT], ['Then type', 'och']] },
+  't-fix-added': { needs: ['start'], steps: ["Restart with a rebuild (`.\\run.cmd`) so Ochre has this fix.", "On a task whose Repos card lists ochre-test, press + at the card's top right.", "Paste the folder below; read the list."], copy: [['The folder that holds ochre-test', PARENT]] },
+  't-fix-relpath': { needs: ['start'], steps: ["Restart with a rebuild (`.\\run.cmd`) if you haven't since this fix.", "On a task that has ochre-test: + on the Repos card; type `repo` and press Enter.", "Clear the box and paste the folder below; click the greyed ochre-test row marked Added (or ↓ to it and Enter)."], copy: [['Relative path', 'repo'], ['The folder that holds ochre-test', PARENT]] },
+  't-fix-browse': { steps: ["+ on the Repos card, then Browse….", "Pick any folder (ochre-test is fine) and press Select Folder."] },
+  't-fix-start': { needs: ['taskfile'], steps: ["Quit Ochre.", "Open a task's file, delete the second `---` line, save.", "Start Ochre and find the task in the list; click it.", "Open in Files. In the tab, put the `---` line back where it was and press Ctrl+S.", "Optional: with the Editor module off (Settings), the same bar shows with the path and no Open in Files."], copy: [['Quit', R`.\cli.cmd quit`], ['Start', R`.\run.cmd -NoBuild`], ['The line to put back', '---']] },
+
+  'ts-file': { needs: ['taskfile'], steps: ["Make a task with any title and a one-line description, then open its file."] },
+  'ts-a1': { needs: ['reset', 'taskfile'], steps: ["Start with a clean ochre-test (Reset ochre-test).", "Tasks, + (New task). Paste the title, description and repo below; Create.", "Look at the cards top to bottom, then open the task's file."], copy: [['Title', 'Add Spanish to the greetings'], ['Description', '`GET /greeting?lang=es` should answer in Spanish. Today it falls back to English.'], ['Repos', TEST]], expect: "In the file: `## Description {#description}` with your text, `## Plan {#plan}`, `## Log {#log}`, and no `## Notes`." },
+  'ts-a3': { steps: ["In “Add a step”, paste each step and press Enter after each."], copy: [['Step 1', "Add es: 'Hola' to greetings in api/greeting.js"], ['Step 2', 'Check /greeting?name=Ana&lang=es answers "Hola, Ana!"'], ['Step 3', 'Mention Spanish in docs/notes.md']] },
+  'ts-a4': { steps: ["+ Add section at the bottom of the page. Look at the dialog.", "Kind Checklist, Name `Acceptance`, Add section. It opens in the editor.", "Paste the three lines and press Ctrl+S. Look at the file."], copy: [['Name', 'Acceptance'], ['The three lines', '- [ ] lang=es answers "Hola, …!"\n- [ ] An unknown lang still answers in English\n- [ ] No other language changed']] },
+  'ts-a7': { steps: ["+ Add section, Kind Text, Name `Research`, tick Start folded, Add.", "Paste the text below and press Ctrl+S. It folds; press ▸ to open it.", "Open Research's ⋯ and read the menu."], copy: [['Name', 'Research'], ['Text', 'Greetings live in a map in `api/greeting.js`; `greet()` falls back to `greetings.en` for an unknown `lang`.\n### Open question\n- Should es-MX fall back to es? Out of scope for now.']] },
+  'ts-a9': { steps: ["Research's ⋯, Move up. Look at the page and the file."] },
+  'ts-a10': { steps: ["Research's ⋯, Edit. Put the cursor at the end of the last line and press Enter.", "Paste the two lines below. Read the bar; Save is off.", "Press Split into a new section, “Risks”."], copy: [['Lines to type', '## Risks\nTwo agents editing greeting.js at once.']] },
+  'ts-a12': { steps: ["Risks' ⋯, Rename…, type the name below and press Enter.", "Press Esc."], copy: [['Name', 'Description']] },
+  'ts-a13': { needs: ['start'], steps: ["Restart with a rebuild (`.\\run.cmd`) if you haven't since this fix.", "Open the Description card's ⋯ and read it; Esc.", "Look beside the Plan heading (no chip), then open its ⋯ and read it; Esc."] },
+  'ts-a13b': { steps: ["Hover the description's text.", "Click it. Add the line below on a new line, Ctrl+S.", "Click it again and press Esc."], copy: [['Line to add', 'Spanish is "es".']] },
+  'ts-a13c': { needs: ['taskfile'], steps: ["Click the description. On new lines paste the two lines below; read the toolbar while you type. Ctrl+S.", "Look at the file, then click the description once more."], copy: [['Lines to add', '# Languages\n## Spanish']] },
+  'ts-a14': { steps: ["Agents card, Start agent. Folder: ochre-test. Permissions: Accept edits, ask before commands (it edits two files).", "Paste the first message below and Start. Allow any command it asks for.", "Go back to the task while it works and watch the Plan card, the sidebar row and the bar."], copy: [['First message', 'Do the plan on this task. Tick each step with ochre task check as you finish it, and when you\'re done add one note with ochre task note saying what you changed.']] },
+  'ts-a16': { copy: [['What changed', R`git -C ..\ochre-test diff`], ['Spanish', `node -e "console.log(require('../ochre-test/api/greeting').greet('Ana','es'))"`], ['Unknown language', `node -e "console.log(require('../ochre-test/api/greeting').greet('Ana','xx'))"`]] },
+  'ts-a17': { needs: ['taskfile'], steps: ["Click each ☐ in the Acceptance card, checking the file after each."] },
+  'ts-a18': { steps: ["Press Mark reviewed on the yellow bar."] },
+  'ts-a19': { steps: ["The ⋯ at the task's top right; read the menu.", "Log. Read it, newest first; Close."] },
+  'ts-a21': { needs: ['taskfile'], steps: ["Risks' ⋯, Remove…; read the confirmation; Remove section. Look at the file."] },
+  'ts-a22': { steps: ["The state pill, Done…, Mark done."] },
+  'ts-b1': { steps: ["New task with the title, description and repo below; Create. Read the cards.", "+ Add section, Kind Ochre block. Read the options; Cancel or go straight on to the next check."], copy: [['Title', 'Show the language on the page'], ['Description', 'web/index.html always asks for the default language. Add a picker for en, fr, de and es, and show the language next to the greeting.'], ['Repos', TEST]] },
+  'ts-b3': { needs: ['taskfile'], steps: ["+ Add section, Kind Ochre block, pick Agents. Change the name to the one below; Add section.", "Look at the page and the file.", "Who's on it ⋯: read the menu, then Move up."], copy: [['Name', "Who's on it"]] },
+  'ts-b6': { steps: ["Start agent from the Who's on it card. Folder ochre-test; Permissions: Accept edits, ask before commands.", "Paste the message and Start; watch the Plan card."], copy: [['First message', 'Do this task. Before you start, add a plan step for each change with ochre task add-step, then tick them as you go.']] },
+  'ts-b7': { steps: ["Run the api in one terminal and the web app in another (both from the repo folder).", "Open the page, pick es. Stop both with Ctrl+C afterwards.", "If a sprig slot is already running these ports, stop its apps first."], copy: [['Terminal 1: the api', R`node ..\ochre-test\api\server.js`], ['Terminal 2: the web app', R`node ..\ochre-test\web\server.js`], ['The page', 'http://127.0.0.1:4200']] },
+  'ts-b8': { steps: ["Mark reviewed on the bar; then the state pill, Done…, Mark done."] },
+  'ts-c1': { needs: ['taskfile'], steps: ["New task with only the title below; Create.", "In its file, select everything from the `## Description {#description}` line down to, but not including, the `## Log {#log}` line, and paste the old-shape block over it.", "Change the line `## Log {#log}` to plain `## Log`. Save, and look at Ochre."], copy: [['Title', 'Log each request in the api'], ['Old-shape block', '## Plan\n- [ ] Print method, path and status for each request in api/server.js {#p1}\n## Notes\nUse console.log, one line per request.'], ['The log heading', '## Log']] },
+  'ts-c2': { needs: ['taskfile'], steps: ["Click “Click to add a description”, paste the line, Ctrl+S. Look at the file."], copy: [['Description', 'Each request to the api prints one line: method, path, status.']] },
+  'ts-c3': { needs: ['taskfile'], steps: ["In the file, replace the `## Description {#description}` line with the one below; save.", "Open the card's ⋯."], copy: [['New heading line', '## Background {#description}']] },
+  'ts-c4': { steps: ["+ on the Repos card, add ochre-test.", "Start agent: Folder ochre-test; Permissions: Accept edits, ask before commands; the message below."], copy: [['Repo', TEST], ['First message', 'Do the plan step, tick it, and add a note with what you changed.']] },
+  'ts-c5': { steps: ["Start the api in a terminal, open the URL, then read the terminal. Ctrl+C to stop it."], copy: [['Start the api', R`node ..\ochre-test\api\server.js`], ['Open', 'http://127.0.0.1:4100/greeting?name=Ana']] },
+  'ts-dupplan': { needs: ['taskfile'], steps: ["In any task's file, paste the block just above the `## Log {#log}` line (or `## Log`) and save.", "Look at the task in Ochre, then press Remove this marker on the warning."], copy: [['Block to add', '## Old plan {#plan}\n- [ ] Try a cookie']] },
+  'ts-editor': { steps: ["On a text section (Research or Notes): ⋯, Edit.", "Move the cursor up and down: the cursor's line shows its markdown, the rest rendered.", "Paste the lines below. Select them and press List, then List again; then Checklist.", "Select a word, Ctrl+B; then Ctrl+Z.", "Press Esc: closed without saving."], copy: [['Lines to try', 'first idea\nsecond idea\n**already bold**\n### A heading']] },
+  'ts-conflict': { needs: ['taskfile'], steps: ["⋯, Edit on a text section and type something; don't save.", "In the text editor, change a line in the same section and save there.", "Press Save in Ochre; read the choices. Try Discard mine once and Save mine over it once (repeat the steps)."] },
+  'ts-light': { steps: ["Press ☀ in the title bar.", "Look at a task with cards and chips, open a section's editor, and open ⋯, Log.", "Press the moon to go back."] },
+  'ts-twowin': { steps: ["On a task, press the Open in new window icon at its header's top right (beside ⋯). Put the windows side by side.", "In one: tick a step, + Add section, Move up on a section. Watch the other."] },
+  'ts-end': { needs: ['reset'], copy: [['What the three tasks changed', R`git -C ..\ochre-test diff --stat`]], after: [['Then reset ochre-test', R`git -C ..\ochre-test checkout -- .
+git -C ..\ochre-test clean -fd`]] },
+
+  'a-start': { needs: ['agenttask'], steps: ["Make the task in “A task for the agent checks” if you haven't.", "On its Agents card press Start agent and read the dialog; Cancel or go on to the next check."] },
+  'a-tick': { needs: ['agenttask'], steps: ["Start agent. Folder: ochre-test. Role: `alpha`. Permissions: Ask before edits and commands.", "Replace the first message with the one below; Start.", "Go back to the task (← or Tasks) and watch."], copy: [['Role', 'alpha'], ['First message', MSG.agentA]] },
+  'a-two': { steps: ["While alpha is still working, go back to the task and Start agent again.", "Role `beta`, same folder and permissions, the message below.", "Afterwards look at ⋯, Log: each tick under its own session."], copy: [['Role', 'beta'], ['First message', MSG.agentB]] },
+  'a-review': { steps: ["Press Mark reviewed on the yellow bar."] },
+  'a-perm': { steps: ["Open an agent started with Ask before edits and commands (alpha is).", "Send the first message; press Allow on the card.", "Send the second; press Deny."], copy: [['First message', 'Run git status with Bash and tell me what it says.'], ['Second message', 'Run git log -1 with Bash and tell me what it says.']] },
+  'a-stream': { steps: ["Send the short question and watch it stream.", "Send the long one, and while it answers send the short one again: “1 queued” by Send.", "Send the long one again and press Interrupt."], copy: [['Short', 'what is 2+2?'], ['Long', MSG.long]] },
+  'a-model': { steps: ["In an agent's thread, the model picker at the top right: pick another model (Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5). Send the message.", "Pick another effort from the effort picker beside it. Restart Ochre, open the agent: the effort is as you left it."], copy: [['Message', 'Which model are you? One line.'], ['Restart Ochre', R`.\cli.cmd quit
+.\run.cmd -NoBuild`]] },
+  'a-plan': { steps: ["Start agent: Folder ochre-test, Permissions: Plan first, the message below.", "Wait for the Plan ready card. Press Keep planning (or Approve if you want the change; reset ochre-test afterwards)."], copy: [['First message', MSG.plan]] },
+  'a-question': { steps: ["Send the message to any agent, pick an option, Answer."], copy: [['Message', MSG.question]] },
+  'a-trust': { steps: ["Make a fresh folder with the command below.", "Start agent, Folder: Another folder…, paste the folder's path, the message below.", "Trust and start. Then Start agent in the same folder again: no question."], copy: [['Make a folder and print its path', R`New-Item -ItemType Directory ..\ochre-trust-test | Select-Object -ExpandProperty FullName`], ['First message', MSG.ready]], after: [['Remove it afterwards (stop its agents first)', R`Remove-Item -Recurse ..\ochre-trust-test`]] },
+  'a-stop': { steps: ["In an agent's thread press Stop, confirm.", "Send the message below."], copy: [['Message', 'Are you still there? One line.']] },
+  'a-windows': { steps: ["Send the long message to an agent, then close the window with its X straight away.", "Click the tray icon and open the agent: the whole thread is there.", "Open the task in a second window (the icon beside ⋯), open the same agent there, and send it a message from one."], copy: [['Long message', MSG.long]] },
+  'a-restart': { needs: ['agentproc'], steps: ["With agents on the task, quit Ochre from the tray.", "Check no agent processes are left (the list should be empty).", "Start Ochre and open the task."], copy: [["List Ochre's agents", AGENT_PROCS], ['Start', R`.\run.cmd -NoBuild`]] },
+  'a-resume': { steps: ["Open a dormant agent from the task's Agents card.", "Send the message; the button reads Resume and send."], copy: [['Message', 'Which steps did you tick earlier?']] },
+  'a-busyelse': { steps: ["Find the agent's Claude session id: in sessions.json, the `claudeId` of the entry with its role.", "In a second terminal, resume it with claude (put in the id). Leave it open.", "Send to that agent from Ochre: an error. Then `/exit` in the terminal."], copy: [["Show Ochre's sessions", R`Get-Content "$env:LOCALAPPDATA\Ochre-dev\sessions.json"`], ['Resume in a terminal (put in the id)', R`Set-Location ..\ochre-test
+claude --resume 00000000-0000-0000-0000-000000000000`], ['Message from Ochre', 'Hello again.']] },
+  'a-clioutside': { steps: ["Run the CLI in a plain terminal, outside any agent.", "Optional, the binding check: pretend to be an agent with a made-up session id."], copy: [['Outside an agent', R`.\cli.cmd task show`], ['Optional: a made-up session', R`$env:OCHRE_SESSION = [guid]::NewGuid().ToString(); $env:OCHRE_TASK = 'T-0001'
+.\cli.cmd task check p1
+Remove-Item Env:OCHRE_SESSION, Env:OCHRE_TASK`]], expect: "First: `error: not running in an Ochre agent session (OCHRE_SESSION is not set)`. Optional: `error: this session isn't bound to T-0001`, and the file unchanged." },
+  'a-rows': { steps: ["Send the long message to an agent, go to Tasks and expand the task's row with its chevron.", "Send the subagent message; watch the row while it runs."], copy: [['Long message', MSG.long], ['Subagent message', 'Use a subagent (the Agent tool) to list every file in this folder and describe each in one line, then report back.']] },
+
+  'p-park': { steps: ["Send an agent on an Active task the long message so it's running.", "The task's state pill, Parked…. Paste your note; Park task.", "Watch “Where you left off”."], copy: [['Long message', MSG.long], ['Your note', 'Stopping here for the night; next is the review.']] },
+  'p-night': { steps: ["Make two tasks on ochre-test, both Active.", "Start an agent on each with its message below; wait for “ready”.", "Park each from its state pill (Parked…) with a note of your own.", "Quit Ochre and start it again; look at Today."], copy: [['First task, first message', 'Remember the code word MAPLE-7. I will ask for it later. Reply: ready'], ['Second task, first message', 'Remember the code word OAK-3. I will ask for it later. Reply: ready'], ['Restart Ochre', R`.\cli.cmd quit
+.\run.cmd -NoBuild`]] },
+  'p-chip': { steps: ["On Today, click the first task's agent chip. Send the question."], copy: [['Question', 'What code word did I ask you to remember?']] },
+  'p-resume': { steps: ["On Today, press Resume task on a parked card."] },
+  'p-outside': { steps: ["In a second terminal, start Claude Code in ochre-test. Type the message so it has a session.", "Look at Today: “Other Claude sessions”."], copy: [['Start claude in ochre-test', R`Set-Location ..\ochre-test
+claude`], ['Type in claude', 'Say hello in one line.']] },
+  'p-link': { steps: ["On Today, press the “Link to T-…” suggestion.", "Click the session's chip to open its thread.", "Type the message in the terminal's claude; watch the thread.", "On the task's Agents card, Unlink."], copy: [['Type in claude', 'List the files in this folder.']] },
+  'p-outsidepark': { steps: ["Link an outside session (as above) to a task with an agent of its own.", "Park the task from its state pill. The Park dialog lists only Ochre's agent; the terminal's claude carries on."] },
+  'p-autopark': { needs: ['module'], steps: ["Settings: tick Park tasks when Windows shuts down; Save; Restart Ochre now.", "Send an agent on an Active task the long message.", "While it runs, act out a shutdown with the command below; look at the task.", "Wait 90 seconds: Active again. Then untick the module and restart."], copy: [['Long message', MSG.long], ['Act out a shutdown', R`.\cli.cmd dev session-ending`]] },
+  'p-shutdown': { steps: ["With the module on and an agent working, shut Windows down (Start, Power, Shut down).", "Start Windows and Ochre; look at Today and open the agent.", "Untick the module afterwards if you don't want it."] },
+
+  'tm-new': { steps: ["Terminals in the title bar, New terminal. Task: none, Folder: empty, Shell: PowerShell, no command. Open.", "Type the command below."], copy: [['Type', 'Get-Location']] },
+  'tm-task': { steps: ["On a task with ochre-test as its repo, Terminals card, Open terminal.", "Folder: ochre-test. Startup command below. Open.", "If sprig's api already holds port 4100, stop its apps first."], copy: [['Startup command', 'node api/server.js']] },
+  'tm-links': { steps: ["In that tab, hover `http://127.0.0.1:4100`; read the status bar.", "Ctrl+click it; middle-click it; plain click it.", "Optional: in a PowerShell tab, print a link to a non-web target; it prints “click” but isn't a link."], copy: [['Optional: a file:// link', 'Write-Host ("$([char]27)]8;;file:///C:/Windows$([char]7)click$([char]27)]8;;$([char]7)")']] },
+  'tm-clip': { steps: ["Select some output with the mouse; Ctrl+C; paste it into Notepad.", "With nothing selected, Ctrl+C: the server stops.", "Ctrl+V: what you copied is pasted at the prompt (press Esc to clear it).", "Start the server again for the next checks."], copy: [['Start it again', 'node api/server.js']] },
+  'tm-survive': { steps: ["Close every Ochre window with its X. Wait 15 seconds.", "Click the tray icon; Terminals; the server's tab."] },
+  'tm-restore': { steps: ["Tray, Quit.", "Check the server's process is gone (an empty list).", "Start Ochre; Terminals. Read the tab, then press Run it again.", "Optional: the saved scrollback is in the terminals folder and isn't readable text."], copy: [['Is the server still running?', R`Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'api[\\/]server.js' } | Select-Object ProcessId, CommandLine`], ['Start', R`.\run.cmd -NoBuild`], ['Optional: the terminals folder', R`explorer "$env:LOCALAPPDATA\Ochre-dev\terminals"`]] },
+  'tm-noscroll': { steps: ["New terminal; untick “Keep scrollback when Ochre quits”; Open.", "Type the command.", "Quit Ochre and start it; open that tab."], copy: [['Type', 'Write-Output "this line should not come back"'], ['Restart Ochre', R`.\cli.cmd quit
+.\run.cmd -NoBuild`]] },
+  'tm-exit': { steps: ["In a PowerShell tab type the command; then press Restart shell."], copy: [['Type', 'exit 3']] },
+  'tm-attach': { steps: ["A tab's ⋯, Attach to another task…, pick another task. Look at both tasks' Terminals sections.", "⋯, Detach."] },
+  'tm-close': { steps: ["Press the x on a tab whose server is running; read the confirm; confirm."] },
+  'tm-shells': { steps: ["Terminals, New terminal; open the Shell list."] },
+  'tm-keys': { steps: ["Click into a terminal tab so it has focus. Type some text, press Home, then Ctrl+K (clears to the end of the line in PowerShell).", "Press Ctrl+P: no Ochre picker opens."] },
+
+  'w-taskwin': { steps: ["Tasks list: right-click a task, Open in new window.", "Back in the first window, right-click the same task, Open in new window again."] },
+  'w-cliopen': { steps: ["Put in one of your own task ids (under a task's title)."], copy: [['Open a task twice', R`.\cli.cmd open T-0001
+.\cli.cmd open T-0001`], ['A task that does not exist', R`.\cli.cmd open T-9999`]] },
+  'w-desktop': { needs: ['desktops'], steps: ["With Ochre's window on desktop 1, press Win+Ctrl+D (or Win+Ctrl+→ to an existing desktop 2).", "Click the tray icon. Then click it again."] },
+  'w-other': { needs: ['desktops'], steps: ["Open a task in its own window; Win+Tab and drag that window onto desktop 2.", "Back on desktop 1, right-click the task in the list, Open in new window. Read the dialog.", "Try Bring that window here once and Open another window here once."] },
+  'w-layout': { needs: ['desktops'], steps: ["Open task A in its own window on desktop 1; open task B in its own window and move it to desktop 2.", "Size and place them differently; maximise one.", "Quit from the tray; start Ochre; visit both desktops."], copy: [['Start', R`.\run.cmd -NoBuild`]] },
+  'w-monitor': { needs: ['desktops'], steps: ["Put a window on desktop 2 (or a second monitor). Quit Ochre.", "Close desktop 2 with Win+Ctrl+F4 (or unplug the monitor). Start Ochre."], copy: [['Start', R`.\run.cmd -NoBuild`]] },
+  'w-ctrlk': { steps: ["In an Ochre window press Ctrl+K; type part of a title (for example `Spanish`); ↓ and Enter.", "Ctrl+K again; highlight another task and press Ctrl+Enter."] },
+  'w-hotkey': { needs: ['desktops'], steps: ["Quit the installed Ochre if it's running: it holds the same shortcut. Run the dev build normally, not headless.", "Click into another app (Notepad) and press Ctrl+Alt+Space.", "Go to a desktop with no Ochre window and press it again."] },
+  'w-shortcut': { steps: ["Settings, Jump to task: replace the shortcut with Ctrl+Alt+J; Save. Press Ctrl+Alt+J, then Ctrl+Alt+Space.", "Settings: type Shift+J; Save. Read the message.", "Settings: clear the box; Save. Ctrl+Alt+J does nothing; Ctrl+K in a window still works.", "Put Ctrl+Alt+Space back afterwards."], copy: [['New shortcut', 'Ctrl+Alt+J'], ['Refused', 'Shift+J'], ['The default', 'Ctrl+Alt+Space']] },
+
+  'm-list': { needs: ['module'] },
+  'm-restart': { needs: ['module'], steps: ["Untick Terminals; Save; Restart Ochre now. No Terminals tab.", "Tick it again; Save; Restart Ochre now."] },
+  'm-alloff': { needs: ['module'], steps: ["Settings: untick every module; Save; Restart Ochre now. Read the title bar.", "Make a task with the title below, add a step, tick it, Start agent with the message.", "Settings: tick every module; Save; Restart Ochre now. Terminals come back with their scrollback."], copy: [['Title', 'Kernel only'], ['First message', MSG.ready]] },
+
+  'g-status': { steps: ["Make an uncommitted change, then look at the task's Repos card and its Today card (make the task Active if it isn't).", "ochre-test has no remote, so there's no ↑/↓. To see them, give it a local remote (optional block), then commit once more: ↑1.", "Undo the change afterwards."], copy: [['Make a change', R`Add-Content ..\ochre-test\docs\notes.md "An uncommitted line"`], ['Optional: a local remote for ↑/↓', R`git init --bare ..\ochre-test-remote.git
+git -C ..\ochre-test remote add origin (Resolve-Path ..\ochre-test-remote.git).Path
+git -C ..\ochre-test push -u origin main`]], after: [['Undo the change', R`git -C ..\ochre-test checkout -- docs/notes.md`], ['Remove the optional remote', R`git -C ..\ochre-test remote remove origin
+Remove-Item -Recurse -Force ..\ochre-test-remote.git`]] },
+  'g-refresh': { steps: ["Click into the terminal, run the commit, then click back into Ochre and watch the counts.", "Then send an agent on the task a message that edits a file; the counts change when its turn ends."], copy: [['Commit from outside', R`Add-Content ..\ochre-test\docs\notes.md "Committed outside Ochre"
+git -C ..\ochre-test commit -am "A commit from outside Ochre"`], ['Agent message (Accept edits mode)', 'Append the line "Edited by the agent." to docs/notes.md.']], after: [['Undo the commit afterwards', R`git -C ..\ochre-test reset --hard HEAD~1`]] },
+  'g-worktree': { steps: ["Start agent. Folder: A new worktree for this task…. Kind: Git worktree (only shown with sprig on). Read the branch and the line under it.", "Message below; Start agent. Trust the new folder when asked.", "Look at Repos."], copy: [['First message', MSG.ready]] },
+  'g-badbranch': { steps: ["Start agent, Folder: A new worktree for this task…; replace the branch with each name below in turn."], copy: [['A bad name', 'bad name'], ['Already checked out', 'main']] },
+  'g-remove': { steps: ["Terminals, New terminal, Folder: the worktree's folder (from the Repos card). Paste the first block: a commit only this branch has, and an uncommitted change.", "Repos card, Remove… on the worktree. Read it: Discard must be ticked, Also delete the branch unticked with a warning. Cancel.", "In that terminal, paste the second block to make it clean and merged, close the terminal tab, then Remove… again."], copy: [['In the worktree: a unique commit and a change', R`Add-Content docs\notes.md "Only on this branch"
+git commit -am "A commit only this branch has"
+Add-Content docs\notes.md "Uncommitted"`], ['Then: clean and merged', R`git checkout -- docs/notes.md
+git reset --hard HEAD~1`]] },
+  'g-graph': { needs: ['history'], steps: ["Optional: give ochre-test more history first.", "On the task's Repos card, press Graph beside ochre-test."] },
+  'g-commit': { steps: ["In the Git view click a commit; read the details on the right. Press Copy beside the hash; paste it somewhere."] },
+  'g-stash': { steps: ["Make a change and stash it, then press refresh in the Git view (or click back into the window)."], copy: [['Stash a change', R`Add-Content ..\ochre-test\docs\notes.md "A line to stash"
+git -C ..\ochre-test stash push -m try`]], after: [['Drop it afterwards', R`git -C ..\ochre-test stash drop`]] },
+  'g-find': { steps: ["Type each in Find; Enter, Shift+Enter; Esc. For the hex search, use the first characters of any hash in the list."], copy: [['A word', 'sprig'], ['A branch', 'main'], ['Hex (the first commit)', '8d2d']] },
+  'g-branch': { steps: ["Make a worktree (Git worktree) if the task has none; Graph beside it.", "Open the base menu; pick another base; then “Nothing: its whole history”."] },
+
+  's-on': { needs: ['module'], steps: ["Check sprig is on your PATH with the command (it prints where it is).", "Settings: tick Sprig; Save; Restart Ochre now.", "Start agent, Folder: A new worktree for this task…: a Kind choice."], copy: [['Is sprig installed?', 'Get-Command sprig | Select-Object -ExpandProperty Source']] },
+  's-slot': { steps: ["Start agent on a task with ochre-test. Folder: A new worktree for this task…; Kind: Sprig slot; message below; Start agent. Trust the folder.", "ochre-test may already have a free slot (`ochre-test--1`); sprig reuses it."], copy: [['First message', MSG.ready]] },
+  's-apps': { steps: ["The task's Apps section: Start apps. Wait for green 2/2.", "Click the web app's port (it opens the browser); middle-click opens a new window."] },
+  's-log': { steps: ["Press Log on the api app; Refresh. Then Restart; then Stop."] },
+  's-give': { steps: ["Repos card, Remove… on the slot. Read it; Give slot back (tick delete the branch if offered).", "Open sprig's own window: the slot is listed as free."] },
+
+  'i-empty': { steps: ["With no agents waiting, press Inbox in the title bar."] },
+  'i-finished': { steps: ["Send an agent the first message; open the Inbox.", "Type the reply in the item's box and press Enter."], copy: [['Message', MSG.finished], ['Reply from the inbox', 'Now one about Venus.']] },
+  'i-perm': { steps: ["On an agent started with Ask before edits and commands, send the message.", "Look at the title bar badge, hover the tray icon, open Inbox. Press Deny, then check no file was written."], copy: [['Message', MSG.write], ['Was it written?', R`Test-Path ..\ochre-test\inbox-test.txt`]], expect: "`False` from Test-Path." },
+  'i-question': { steps: ["Send the message; open Inbox; pick one; Answer."], copy: [['Message', MSG.question]] },
+  'i-plan': { steps: ["Start agent with Permissions: Plan first and the message.", "In the Inbox item: type the feedback and press Reject."], copy: [['First message', MSG.plan], ['Feedback', 'Put it under /api/time instead, and include the time zone.']] },
+  'i-elsewhere': { steps: ["Open a second window (a task's Open in new window icon) and press Inbox in both.", "Make an agent ask for a Write (message below); press Deny in one window; watch the other."], copy: [['Message', MSG.write]] },
+  'i-open': { steps: ["Two windows on Inbox; let an agent finish (message below).", "In one window press Open thread on the finished item (that window has focus). Look at the other window."], copy: [['Message', MSG.finished]] },
+  'i-ctrldot': { steps: ["Make two agents wait (the Write message to each).", "Press Ctrl+. in an Ochre window, then again, then again.", "Answer both, then Ctrl+. once more."], copy: [['Message', MSG.write]] },
+  'i-killed': { needs: ['agentproc'], steps: ["Send an agent the long message so it's working.", "List the agent processes; stop the newest; look at the Inbox."], copy: [['Long message', MSG.long], ["List Ochre's agents", AGENT_PROCS], ['Stop it (put in its ProcessId)', 'Stop-Process -Id 12345']] },
+  'i-outside': { steps: ["Start claude in ochre-test in a terminal; link it to your task from Today's suggestion.", "In that claude, type the message; it asks for permission. Don't answer.", "Look at the Inbox and the task's Grid. Then answer it in the terminal and `/exit`."], copy: [['Start claude', R`Set-Location ..\ochre-test
+claude`], ['Type in claude', 'Create a file called outside.txt containing hi.']] },
+
+  'n-perm': { steps: ["Make sure notifications are on and Do not disturb is off.", "Send an agent (Ask before edits and commands) the message and switch straight to another app.", "Press Allow on the notification."], copy: [['Notification settings', 'start ms-settings:notifications'], ['Message', MSG.write]], after: [['Remove the file afterwards', R`Remove-Item ..\ochre-test\inbox-test.txt`]] },
+  'n-quiet': { steps: ["Keep Ochre focused on the Inbox (or that agent's thread) and send the same message."], copy: [['Message', MSG.write]] },
+  'n-finished': { steps: ["Send the message, switch to another app.", "Type in the notification's reply box and press Send."], copy: [['Message', MSG.finished], ['Reply', 'Now one about Venus.']] },
+  'n-question': { steps: ["Send the question message, switch away; pick in the notification and Answer.", "Start an agent with Plan first and the plan message, switch away; try Reject with text."], copy: [['Question', 'Use the AskUserQuestion tool to ask me which colour I prefer, with exactly four options: Red, Green, Blue and Yellow. Then tell me which one I picked.'], ['Plan message', MSG.plan], ['Reject text', 'Put it under /api/time instead.']] },
+  'n-click': { needs: ['desktops'], steps: ["Make a notification show (the Write message), then click its body (not a button).", "Try it from a desktop with no Ochre window too."], copy: [['Message', MSG.write]] },
+  'n-centre': { steps: ["Let a notification time out into the notification centre (Win+N), then click it there."] },
+  'n-stale': { steps: ["Make a notification show, then answer the same prompt in Ochre's Inbox.", "If the notification is still in the notification centre (Win+N), press its Allow."] },
+  'n-quit': { steps: ["Leave a couple of notifications in the centre (Win+N), then quit Ochre from the tray and look again."] },
+  'n-icon': { steps: ["Look at a notification's app name and icon (“Ochre (dev)”), in the pop-up and in the centre."] },
+
+  'gr-open': { steps: ["On a task with two or three agents, press Grid beside the Agents heading.", "Send the long message to two of them from their panes."], copy: [['Long message', MSG.count]] },
+  'gr-perm': { steps: ["Type a few words in one pane's composer (don't send).", "In another pane, send the Write message (its agent in Ask before edits and commands). Allow or Deny in the pane; the composer keeps focus."], copy: [['Message', MSG.write]] },
+  'gr-layout': { steps: ["Layout menu: read it and pick one with more regions than agents.", "Click an empty region: pick an agent from it."] },
+  'gr-drag': { steps: ["With the mouse, drag a pane's header onto another pane; drop.", "Drag one onto an empty region; drop."] },
+  'gr-keys': { steps: ["Press Alt+1, Alt+2… Type a draft in a pane.", "Click into another pane and press Ctrl+Shift+Z (or its zoom button). Press Esc. The draft is still there."] },
+  'gr-two': { steps: ["Open the same task in a second window (icon beside ⋯), press Grid there.", "Change the layout in one; watch the other."] },
+  'gr-seen': { steps: ["In the focused window, send a pane the finished message and watch it finish there.", "Check no notification popped and the Inbox has no unseen item for it."], copy: [['Message', MSG.finished]] },
+  'gr-eight': { steps: ["Start eight agents on one task (any message, e.g. the ready one), Layout 3 × 2 + 2.", "Send the long message to several; type and scroll while they stream."], copy: [['First message', MSG.ready], ['Long message', MSG.count]] },
+  'gr-restart': { steps: ["Change the grid's layout, then restart Ochre and open the grid again."], copy: [['Restart Ochre', R`.\cli.cmd quit
+.\run.cmd -NoBuild`]] },
+
+  'e-tree': { steps: ["On a task with ochre-test, press Files beside the folder (or Files in the title bar).", "Open docs, then notes.md. Paste the line at the end; Ctrl+S.", "Check it's on disk."], copy: [['Line to add', 'A line from the Files view.'], ['On disk?', R`Get-Content ..\ochre-test\docs\notes.md -Tail 3`]] },
+  'e-bom': { steps: ["Make the test file with the first block. Open `bom-crlf.txt` in Files, add a line, Ctrl+S.", "Run the check."], copy: [['Make a file with a BOM and CRLF', R`$f = Join-Path (Resolve-Path ..\ochre-test).Path 'bom-crlf.txt'
+[IO.File]::WriteAllText($f, "first line$([char]13)$([char]10)second line$([char]13)$([char]10)", [Text.UTF8Encoding]::new($true))`], ['Check after saving', R`$b = [IO.File]::ReadAllBytes((Join-Path (Resolve-Path ..\ochre-test).Path 'bom-crlf.txt'))
+'BOM: {0:X2} {1:X2} {2:X2}' -f $b[0], $b[1], $b[2]
+'CRLF: ' + ([Text.Encoding]::UTF8.GetString($b) -match "$([char]13)$([char]10)")`]], expect: "`BOM: EF BB BF` and `CRLF: True`.", after: [['Remove it afterwards', R`Remove-Item ..\ochre-test\bom-crlf.txt`]] },
+  'e-reload': { steps: ["Have docs/notes.md open in Files with no unsaved edits; put the cursor somewhere.", "In the agent's thread (Accept edits, ask before commands), send the message. Go back to Files."], copy: [['Message', 'Append the line "Edited by the agent." to docs/notes.md.']] },
+  'e-bar': { steps: ["Type something in notes.md in Files; don't save.", "Send the agent the message; go back to Files and read the bar.", "Compare; then Reload. Repeat, and this time Keep mine…, Save mine."], copy: [['Message', 'Append the line "Edited by the agent again." to docs/notes.md.']] },
+  'e-md': { steps: ["Open README.md in Files. Switch Source, Preview, Side by side.", "In the preview, click the “notes” link (a relative link); then a web link if there is one, or add one: `[example](https://example.com)`."] },
+  'e-closetab': { steps: ["Edit a file without saving; close its tab (the dot, or middle-click). Try each choice."] },
+  'e-closewin': { steps: ["Edit a file without saving; close the window with its X. Press Cancel; then try again with Save all and close."] },
+  'e-trayquit': { steps: ["Edit a file without saving; switch to another window; tray, Quit. Press Cancel."] },
+  'e-changes': { steps: ["Make a change (below), then look at the task's Repos card: Changes (N) beside the folder.", "Click it; read the Changes tab."], copy: [['Make a change', R`Add-Content ..\ochre-test\docs\notes.md "A change for the Changes tab"`]], after: [['Undo it afterwards', R`git -C ..\ochre-test checkout -- docs/notes.md`]] },
+  'e-diff': { steps: ["Changes tab, click notes.md. Type on the right side; Ctrl+S.", "Check the counts and the file."], copy: [['Counts on disk', R`git -C ..\ochre-test diff --stat`]] },
+  'e-wide': { steps: ["Maximise the window; open a diff; Side by side, then Inline.", "Back to Side by side; narrow the window below about 700 px for the editor."] },
+  'e-deleted': { steps: ["Delete the tracked file with the first command; click into Ochre; Changes; open it.", "Restore it afterwards."], copy: [['Delete a tracked file', R`Remove-Item ..\ochre-test\docs\todo.txt`]], after: [['Restore it', R`git -C ..\ochre-test checkout -- docs/todo.txt`]] },
+  'e-letters': { steps: ["After opening a file from Changes, switch to the Files tab."] },
+  'e-graphfiles': { steps: ["Git view (Graph beside the repo); click a commit; click a file under Files (N). Press Esc."] },
+  'e-graphcases': { needs: ['history'], steps: ["Give ochre-test more history first (the button above).", "Git view: “Start the ochre-test monorepo” (the first commit), a file in it.", "“Rename the to-do list”: todo-list.txt (R).", "“Merge graph-binary into graph-demo”: a file.", "“Add a binary file”: pixel.bin."] },
+  'e-wip': { steps: ["Make an uncommitted change (below). Git view: the uncommitted row at the top; click the file; Open in Files."], copy: [['Make a change', R`Add-Content ..\ochre-test\docs\notes.md "Uncommitted for the Git view"`]], after: [['Undo it afterwards', R`git -C ..\ochre-test checkout -- docs/notes.md`]] },
+  'e-links': { steps: ["Send the agent (Accept edits, ask before commands) the first message; when it's done, click the file name in its Edit card, then Diff.", "Send the second; click the file name in its Read card."], copy: [['Makes an Edit card', "In api/greeting.js, change the English greeting from 'Hello' to 'Hi'."], ['Makes a Read card with a line', 'Use the Read tool to read api/server.js starting at line 16, then stop.']], after: [['Undo afterwards', R`git -C ..\ochre-test checkout -- api/greeting.js`]] },
+  'e-ctrlp': { steps: ["On a task page press Ctrl+P; read the list before typing.", "Type the name below; ↓ ↑; Enter. With a sprig slot or worktree on the task, it shows both folders."], copy: [['Type', 'greet']] },
+  'e-off': { needs: ['module'], steps: ["Settings: untick Editor; Save; Restart Ochre now. Check the title bar, a thread's file paths, Ctrl+P, and a commit's diff in the Git view.", "Tick it again; Save; Restart Ochre now."] },
+
+  'r-publish': { copy: [['Build a release', R`.\publish.ps1`], ['What it made', R`Get-ChildItem .\releases | Select-Object Name, Length`]] },
+  'r-install': { steps: ["Quit the dev Ochre first so you can tell them apart.", "Run the installer."], copy: [['Install', R`.\releases\OchreApp-win-Setup.exe`]] },
+  'r-path': { steps: ["Open a new terminal (so it picks up the new PATH) and run it."], copy: [['Status', 'ochre status']] },
+  'r-both': { copy: [['Start the dev build too', R`.\run.cmd -NoBuild`]] },
+  'r-agentcli': { steps: ["In the installed Ochre, make a task on ochre-test and Start agent with the message."], copy: [['First message', 'Run ochre task show and tell me the task title.']] },
+  'r-signin': { steps: ["Installed Ochre's Settings: tick Start Ochre when you sign in; Save.", "Sign out of Windows and back in. Optional: check the Run entry."], copy: [['Optional: the Run entry', R`Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name Ochre`]] },
+  'r-update': { steps: ["Build 0.1.1, set the feed, then quit the installed Ochre (tray, Quit) and start it from the Start menu.", "Settings, Check for updates. Then press Update to v0.1.1 in the title bar; Update and restart.", "Clear the feed variable afterwards."], copy: [['Build 0.1.1', R`.\publish.ps1 -Version 0.1.1`], ['Point updates at the releases folder', R`[Environment]::SetEnvironmentVariable('OCHRE_UPDATE_FEED', (Resolve-Path .\releases).Path, 'User')`]], after: [['Clear the feed', R`[Environment]::SetEnvironmentVariable('OCHRE_UPDATE_FEED', $null, 'User')`]] },
+  'r-github': { steps: ["Make sure the feed variable is cleared (below), restart the installed Ochre, wait a minute, open Settings."], copy: [['Is a feed set? (blank means no)', R`[Environment]::GetEnvironmentVariable('OCHRE_UPDATE_FEED', 'User')`]] },
+  'r-uninstall': { steps: ["Settings, Apps, Installed apps, Ochre, ⋯, Uninstall.", "Then run the checks."], copy: [['Installed apps', 'start ms-settings:appsfeatures'], ['Checks', R`'App folder: ' + (Test-Path "$env:LOCALAPPDATA\OchreApp")
+'Your tasks: ' + (Test-Path "$env:APPDATA\Ochre")
+'Sign-in start: ' + [bool](Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name Ochre -ErrorAction SilentlyContinue)`]], expect: "App folder: False, Your tasks: True, Sign-in start: False. A new terminal no longer finds `ochre`." },
+  'r-release': { steps: ["Only when you mean to publish: a tag publishes a release to everyone.", "Push the tag; watch the Release workflow on GitHub.", "Download the installer script, read it, then run it."], copy: [['Tag and push', R`git tag v0.1.1
+git push origin v0.1.1`], ['Download install.ps1', 'Invoke-RestMethod https://raw.githubusercontent.com/ArcticGizmo/ochre/main/install.ps1 -OutFile install.ps1'], ['Run it after reading it', R`.\install.ps1`]], note: "The documented one-liner pipes the script into iex; downloading it first does the same thing and lets you read it, and is less likely to be stopped by endpoint protection." },
+};
+
 const ALL = PHASES.flatMap(([pid, title, , items]) => items.map((it) => ({ id: it[0], phase: pid, phaseTitle: title, do: it[1], expect: it[2], flags: it[3], src: it[4] })));
 const byId = new Map(ALL.map((i) => [i.id, i]));
 const results = new Map();
@@ -350,7 +736,13 @@ function rich(el, text) {
   text.split('`').forEach((part, i) => {
     if (!part) return;
     if (i % 2) { const c = document.createElement('code'); c.textContent = part; el.appendChild(c); }
-    else el.appendChild(document.createTextNode(part));
+    else {
+      part.split('**').forEach((p, j) => {
+        if (!p) return;
+        if (j % 2) { const b = document.createElement('b'); b.textContent = p; el.appendChild(b); }
+        else el.appendChild(document.createTextNode(p));
+      });
+    }
   });
   return el;
 }
@@ -365,6 +757,110 @@ function shown(item) {
   if (filter === 'fail') return s === 'fail';
   return true;
 }
+
+// The dialog: one check's steps and copyable text, or a shared setup reached from it.
+const dlg = document.getElementById('dlg');
+const dlgBody = document.getElementById('dlg-body');
+let dlgReturn = null;
+
+async function copyText(text, btn) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+  if (!ok) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    dlg.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+  btn.textContent = ok ? 'Copied' : 'Select and Ctrl+C';
+  btn.classList.toggle('done', ok);
+  setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1600);
+}
+
+function copyBlock([label, text]) {
+  const box = make('div', 'cb');
+  const head = make('div', 'cb-head');
+  head.appendChild(make('span', null, label));
+  const b = make('button', 'copybtn', 'Copy');
+  b.type = 'button';
+  b.setAttribute('aria-label', 'Copy: ' + label);
+  b.addEventListener('click', () => copyText(text, b));
+  head.appendChild(b);
+  box.appendChild(head);
+  box.appendChild(make('pre', null, text));
+  return box;
+}
+
+function section(title, nodes, cls) {
+  const s = make('section', 'dlg-sec' + (cls ? ' ' + cls : ''));
+  if (title) s.appendChild(make('h3', null, title));
+  nodes.forEach((n) => s.appendChild(n));
+  return s;
+}
+
+function stepList(steps, ordered) {
+  const list = make(ordered ? 'ol' : 'ul');
+  steps.forEach((t) => list.appendChild(rich(make('li'), t)));
+  return list;
+}
+
+function fillDialog(kicker, title, d, expect, back) {
+  document.getElementById('dlg-kicker').textContent = kicker;
+  const h = document.getElementById('dlg-title');
+  h.textContent = '';
+  rich(h, title);
+  dlgBody.textContent = '';
+  if (back) {
+    const b = make('button', 'ghost', '← Back to the check');
+    b.type = 'button';
+    b.addEventListener('click', back);
+    dlgBody.appendChild(b);
+  }
+  if (d.needs?.length) {
+    const row = make('div', 'needs');
+    row.appendChild(make('span', null, 'Needs first:'));
+    d.needs.forEach((k) => {
+      const b = make('button', 'ghost', SETUP[k].title);
+      b.type = 'button';
+      b.addEventListener('click', () => openSetup(k, dlgReturn));
+      row.appendChild(b);
+    });
+    dlgBody.appendChild(row);
+  }
+  if (d.steps?.length) dlgBody.appendChild(section('Steps', [stepList(d.steps, d.steps.length > 1)]));
+  if (d.copy?.length) dlgBody.appendChild(section('Text to copy', d.copy.map(copyBlock)));
+  if (expect) dlgBody.appendChild(section('Expect', [rich(make('p'), expect)], 'dlg-expect'));
+  if (d.after?.length) dlgBody.appendChild(section('Afterwards', d.after.map(copyBlock)));
+  if (d.note) dlgBody.appendChild(section(null, [rich(make('p'), d.note)], 'dlg-note'));
+  if (!dlg.open) dlg.showModal();
+  dlgBody.scrollTop = 0;
+}
+
+function openDetails(id) {
+  const item = byId.get(id);
+  const d = DETAILS[id] || {};
+  dlgReturn = () => openDetails(id);
+  const exp = d.expect ? item.expect + ' ' + d.expect : item.expect;
+  const src = /-testing$/.test(item.src) ? item.src + '.md' : item.src + '-testing.md';
+  fillDialog(item.phaseTitle + ' · from ' + src, item.do, d, exp, null);
+}
+
+function openSetup(key, back) {
+  const s = SETUP[key];
+  fillDialog('Setup', s.title, s, null, back || null);
+}
+
+document.getElementById('dlg-close').addEventListener('click', () => dlg.close());
+dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+dlg.addEventListener('close', () => { dlgReturn = null; });
+
+const setupBtns = document.getElementById('setupbtns');
+['shell', 'start', 'reset', 'taskfile', 'agenttask', 'module', 'desktops', 'history', 'agentproc', 'headless'].forEach((k) => {
+  const b = make('button', 'ghost', SETUP[k].title);
+  b.type = 'button';
+  b.addEventListener('click', () => { dlgReturn = null; openSetup(k, null); });
+  setupBtns.appendChild(b);
+});
 
 const openNotes = new Set();
 const openPhases = new Set(['run']);
@@ -390,10 +886,14 @@ function renderItem(item) {
   body.appendChild(rich(make('div', 'do'), item.do));
   body.appendChild(rich(make('div', 'expect'), item.expect));
   const tags = make('div', 'tags');
+  const how = make('button', 'howbtn', 'How to run');
+  how.type = 'button';
+  how.addEventListener('click', () => openDetails(item.id));
+  tags.appendChild(how);
   if (item.flags.includes('c')) tags.appendChild(make('span', 'tag core', 'Quick pass'));
   if (item.flags.includes('h')) tags.appendChild(make('span', 'tag hand', 'Only you'));
   if (item.flags.includes('k')) tags.appendChild(make('span', 'tag claude', 'Claude checked'));
-  tags.appendChild(make('span', 'src', /-testing$/.test(item.src) ? item.src + '.md' : item.src + '-testing.md'));
+  if (item.flags.includes('n')) tags.appendChild(make('span', 'tag new', 'Fixed since'));
   const wantNote = r.status === 'fail' || r.note || openNotes.has(item.id);
   if (!wantNote) {
     const nb = make('button', 'notebtn', 'Add a note');

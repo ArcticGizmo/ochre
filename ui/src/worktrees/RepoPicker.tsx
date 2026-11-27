@@ -3,7 +3,7 @@ import { request, type FolderSuggestionDto } from '../bridge';
 import { PathText } from '../PathText';
 
 interface Props {
-  /** The task's repos now, left out of the suggestions. */
+  /** The task's repos now, marked Added in the suggestions. */
   repos: string[];
   /** Repos on the user's other tasks, suggested first. */
   known: string[];
@@ -13,7 +13,7 @@ interface Props {
   submit: MutableRefObject<(() => void) | null>;
 }
 
-type Option = FolderSuggestionDto & { group: 'known' | 'folder' };
+type Option = FolderSuggestionDto & { group: 'known' | 'folder'; added: boolean };
 
 const trailing = /[\\/]+$/;
 const samePath = (a: string, b: string) => a.replace(trailing, '').toLowerCase() === b.replace(trailing, '').toLowerCase();
@@ -48,14 +48,16 @@ export function RepoPicker({ repos, known, onAdd, submit }: Props) {
     return () => clearTimeout(t);
   }, [text]);
 
+  // The task's own repos stay in the list, marked Added, so a folder that seems missing can be seen to be there already.
+  const has = (p: string) => repos.some((r) => samePath(r, p));
   const q = text.trim().toLowerCase();
   const fromTasks: Option[] = known
-    .filter((k) => !repos.some((r) => samePath(r, k)) && (q === '' || k.toLowerCase().includes(q)))
+    .filter((k) => q === '' || k.toLowerCase().includes(q))
     .slice(0, 6)
-    .map((k) => ({ path: k, name: lastPart(k), isRepo: true, group: 'known' }));
+    .map((k) => ({ path: k, name: lastPart(k), isRepo: true, group: 'known', added: has(k) }));
   const options: Option[] = [
     ...fromTasks,
-    ...folders.filter((f) => !fromTasks.some((k) => samePath(k.path, f.path)) && !repos.some((r) => samePath(r, f.path))).map((f) => ({ ...f, group: 'folder' as const })),
+    ...folders.filter((f) => !fromTasks.some((k) => samePath(k.path, f.path))).map((f) => ({ ...f, group: 'folder' as const, added: has(f.path) })),
   ];
 
   async function add(path: string) {
@@ -87,7 +89,8 @@ export function RepoPicker({ repos, known, onAdd, submit }: Props) {
     input.current?.focus();
   }
 
-  const choose = (o: Option) => (o.isRepo || o.group === 'known' ? void add(o.path) : enter(o.path));
+  // An added folder goes through add, which says the task already has it.
+  const choose = (o: Option) => (o.added || o.isRepo || o.group === 'known' ? void add(o.path) : enter(o.path));
   submit.current = () => void add(active >= 0 && options[active] ? options[active].path : text);
 
   async function browse() {
@@ -168,7 +171,8 @@ export function RepoPicker({ repos, known, onAdd, submit }: Props) {
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
-              className={i === active ? 'repo-option active' : 'repo-option'}
+              aria-disabled={o.added || undefined}
+              className={`repo-option${i === active ? ' active' : ''}${o.added ? ' added' : ''}`}
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(o)}
@@ -177,7 +181,7 @@ export function RepoPicker({ repos, known, onAdd, submit }: Props) {
               {o.isRepo && <span className="repo-git">git</span>}
               {/* A folder's place is what's typed above it; a repo from another task could be anywhere. */}
               {o.group === 'known' ? <PathText path={o.path} /> : <span className="grow" />}
-              <span className="repo-act">{o.isRepo || o.group === 'known' ? 'Add' : 'Open ›'}</span>
+              <span className="repo-act">{o.added ? 'Added' : o.isRepo || o.group === 'known' ? 'Add' : 'Open ›'}</span>
             </li>
           </Fragment>
         ))}

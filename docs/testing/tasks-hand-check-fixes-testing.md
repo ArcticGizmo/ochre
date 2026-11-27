@@ -20,6 +20,17 @@ From the Tasks section of the hand checklist (2026-11-27): a broken task file ga
 
 Checked by Claude 2026-11-27 in a headless host on a throwaway profile (`OCHRE_PROFILE=cards`), driven with `cli dev eval` and captured: the bar appearing when the frontmatter was broken and going when it was fixed; ticking a hand-typed step (it became `{#p2}`, logged "checked p2"); no Park button on an active task; Add a repo refusing `repo` under the box with the text and focus kept, then adding `ochre-test` from the list. `TaskStoreTests` covers the broken file being reported, kept and cleared. Not checked: the sub-step under a hand-typed step, Browse… (the folder picker isn't shown in a headless run), and anything on a real screen.
 
+## Second round (2026-11-27)
+
+| Try | Before | After |
+|---|---|---|
+| + on the Repos card of a task that has ochre-test; type the folder that holds it, then `\` | The task's own repo was missing from the list, so it looked unfindable | ochre-test is listed, greyed, with "Added" where Add would be |
+| Click the Added row (or ↓ to it and Enter) | | "This task already has that repo." under the box; nothing is added and the dialog stays open |
+| The Plan card's ⋯ | Rename…, Move up, Move down, Start folded; a "plan" chip beside the heading | Move up, Move down, Start folded; no chip |
+| A file whose plan is `## Steps {#plan}` | | The card is still called Steps, with no Rename; ticking works |
+
+Checked by Claude 2026-11-27: `TaskSectionTests` (the plan refuses a rename in a marked and an old file, and nothing changes; another section and a placed block still rename) and a UI type-check. Not checked in the window: the dev host was in use for the hand checks, so restart it with `.\run.cmd` to pick these up.
+
 ## A file broken before Ochre starts (ADR 0019)
 
 | Try | Before | After |

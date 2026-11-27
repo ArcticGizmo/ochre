@@ -275,19 +275,23 @@ button.update-badge {
   padding: 0;
 }
 
-.task-list li {
-  padding: 8px;
-  border-radius: 6px;
-  cursor: pointer;
-  margin-bottom: 2px;
-}
-
-.task-list li:hover {
+/* Each task is a card like the task page's sections, so it stands off the sidebar's background. */
+.task-list > li {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   background: var(--panel);
+  cursor: pointer;
+  margin-bottom: 6px;
 }
 
-.task-list li.selected {
+.task-list > li:hover {
   background: var(--raised);
+}
+
+.task-list > li.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
 }
 
 .task-list .row {

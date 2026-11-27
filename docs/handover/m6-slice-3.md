@@ -39,7 +39,7 @@ Then slice 4 (graph diffs: `graph.files`, `graph.diff` in `modules/Ochre.Modules
 - Don't pipe `run.cmd` into `Select-Object -Last N` inside a long chain: the output buffers until the end and a stuck step can't be seen. Run it alone, then the checks one per call.
 - Drive it with `src\Ochre.Cli\bin\Debug\net10.0\ochre-cli.exe dev eval --window <id> "<js>"`, `dev capture --window <id> captures\<yyyyMMdd-HHmmss>-<reason>.png`, `dev windows`. Before quitting, `ochre-cli close` empties the dev `windows.json` so stale windows don't reopen.
 - **Monaco takes input through EditContext**, which synthetic typing and paste don't reliably reach. Keybindings work: focus `.files-content .monaco-editor .native-edit-context` and dispatch `new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, ctrlKey: true, bubbles: true, cancelable: true})` to insert a line, `{key: 's', code: 'KeyS', keyCode: 83, ctrlKey: true, ...}` to save. Store updates render a moment later, so read state in a following eval.
-- Scratch files at the repo root (e.g. `editor-test.txt`) work for watch and save checks; delete them afterwards. Dev tasks T-0007 and T-0013 have this checkout as their repo.
+- Scratch files at the repo root (e.g. `editor-test.txt`) work for watch and save checks; delete them afterwards. The dev profile was cleared on 2026-11-27; make a task on `../ochre-test` for testing.
 - A user close of a window can't be sent headless, so the close and Quit questions are the user's hand checks.
 
 ## Still for the user to check by hand

@@ -4,7 +4,7 @@ The editor module's **Files** title-bar view (design in `docs/design/m6-editor/`
 
 ## Setup
 
-`$env:OCHRE_DEV_HEADLESS='1'; $env:OCHRE_DEV_DESKTOP='<a spare virtual desktop guid>'; .\run.cmd` for the headless checks, or `.\run.cmd` alone for the hand checks at the end. Use a task with a repo (the dev profile's T-0007 or T-0013 point at this checkout).
+`$env:OCHRE_DEV_HEADLESS='1'; $env:OCHRE_DEV_DESKTOP='<a spare virtual desktop guid>'; .\run.cmd` for the headless checks, or `.\run.cmd` alone for the hand checks at the end. Use a task with a repo (`../ochre-test` is the throwaway repo for this).
 
 Headless, Monaco takes input through the browser's EditContext, which synthetic typing can't reach; a keybinding can. From `dev eval`, focus `.files-content .monaco-editor .native-edit-context` and dispatch `new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, ctrlKey: true, bubbles: true})` to insert a line (an edit), or `{key: 's', code: 'KeyS', keyCode: 83, ctrlKey: true}` to save.
 

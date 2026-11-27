@@ -4,7 +4,7 @@ The Files view's **Changes (N)** tab: every file changed since HEAD in each of t
 
 ## Setup
 
-`$env:OCHRE_DEV_HEADLESS='1'; $env:OCHRE_DEV_DESKTOP='<a spare virtual desktop guid>'; .\run.cmd` for the headless checks, or `.\run.cmd` alone for the hand checks. Use a task whose repo has uncommitted changes (the dev profile's T-0007 or T-0013 point at this checkout). An untracked scratch file at the repo root (`editor-test.txt`) is safe to edit and save; delete it afterwards.
+`$env:OCHRE_DEV_HEADLESS='1'; $env:OCHRE_DEV_DESKTOP='<a spare virtual desktop guid>'; .\run.cmd` for the headless checks, or `.\run.cmd` alone for the hand checks. Use a task whose repo has uncommitted changes (`../ochre-test` is the throwaway repo for this). An untracked scratch file at the repo root (`editor-test.txt`) is safe to edit and save; delete it afterwards.
 
 Headless, a keybinding reaches Monaco but typing doesn't (see `m6-files-testing.md`). Ctrl+S reaches the diff's right side; Ctrl+Enter there doesn't, so make an edit in the plain editor (**Open file**), then go back with **Compare with HEAD** and save from the diff.
 

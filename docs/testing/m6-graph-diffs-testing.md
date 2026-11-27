@@ -4,7 +4,7 @@ The Git view lists a commit's changed files in its details pane, and a file open
 
 ## Setup
 
-`$env:OCHRE_DEV_HEADLESS='1'; $env:OCHRE_DEV_DESKTOP='<a spare virtual desktop guid>'; .\run.cmd`, then **Git** in the title bar on a task whose repo has some history (the dev profile's T-0007 or T-0013 point at this checkout).
+`$env:OCHRE_DEV_HEADLESS='1'; $env:OCHRE_DEV_DESKTOP='<a spare virtual desktop guid>'; .\run.cmd`, then **Git** in the title bar on a task whose repo has some history (`../ochre-test` is the throwaway repo for this).
 
 ## Checks
 

@@ -1,6 +1,7 @@
 import type { editor } from 'monaco-editor/editor/editor.api';
 import { on, request, type EditorChangedEvent, type EditorFileDto, type EditorFileListDto } from '../../bridge';
 import { loadMonaco } from '../../editor/loadMonaco';
+import { sessionName } from '../../tasks/present';
 import { changed as unsavedChanged, registerUnsaved, type SaveFailure } from '../../windows/unsaved';
 
 // The Files view's state for this window: open tabs (with their Monaco models, which hold unsaved edits), which tab
@@ -113,10 +114,14 @@ export const activeTab = (taskId: string): Tab | null => {
 };
 const allTabs = () => [...byTask.values()].flatMap((t) => t.tabs);
 
-// Which agent probably changed a file: set by the view, which knows the sessions.
-let guessAuthor: (taskId: string) => string | null = () => null;
-export function setAuthorGuess(fn: (taskId: string) => string | null) {
-  guessAuthor = fn;
+// Agents working right now, kept from every sessions.update here rather than in the view: a file usually changes while
+// the user is watching the agent, not the Files view.
+const working = new Map<string, { taskId: string; name: string }>();
+
+/** Which agent probably changed a file: the one agent working on the task when the change arrived, if only one was. */
+function guessAuthor(taskId: string): string | null {
+  const now = [...working.values()].filter((w) => w.taskId === taskId);
+  return now.length === 1 ? now[0].name : null;
 }
 
 /** Where to put the cursor in a file being opened, and whether to show it as a diff against HEAD. */
@@ -454,6 +459,10 @@ function wire() {
   wired = true;
   on('editor.changed', onChanged);
   on('editor.changesStale', (e) => refreshHeads(e.taskId));
+  on('sessions.update', (e) => {
+    if (e.header.status === 'busy') working.set(e.id, { taskId: e.header.taskId, name: sessionName(e.header) });
+    else working.delete(e.id);
+  });
   window.addEventListener('focus', () => {
     refreshOpenLists();
     byTask.forEach((_, id) => refreshHeads(id));

@@ -5,8 +5,7 @@ import { CodeView, DiffView, useWidthAtLeast, type DiffNav } from '../../editor/
 import { useMonaco } from '../../editor/loadMonaco';
 import { renderMarkdown } from '../../markdown';
 import { Menu } from '../../Menu';
-import { useSessions } from '../../sessions/useSessions';
-import { sessionName, StatePill } from '../../tasks/present';
+import { StatePill } from '../../tasks/present';
 import type { AppContext } from '../types';
 import { ChangeCounts, ChangeLetter } from '../../editor/changeMarks';
 import { changeCount, changeOf, folderChanges, lettersOf, sameFolder, useChanges, type ChangesState } from './changes';
@@ -25,7 +24,6 @@ import {
   reload,
   revealInTree,
   save,
-  setAuthorGuess,
   setDiffInline,
   setMdMode,
   setSide,
@@ -96,17 +94,6 @@ export function FilesView({ param, setParam, ctx }: { param: string | null; setP
   const taskId = target?.task ?? ordered[0]?.id ?? null;
   const task = ctx.tasks.find((t) => t.id === taskId);
   const folders = foldersOf(task);
-
-  // Which agent probably changed a file: the one agent working on the task when the change arrived, if only one was.
-  const live = useSessions();
-  const liveRef = useRef(live);
-  liveRef.current = live;
-  useEffect(() => {
-    setAuthorGuess((id) => {
-      const working = liveRef.current.filter((s) => s.taskId === id && s.status === 'busy');
-      return working.length === 1 ? sessionName(working[0]) : null;
-    });
-  }, []);
 
   const changes = useChanges(taskId);
   const letters = useMemo(() => lettersOf(changes.folders), [changes.folders]);

@@ -561,6 +561,7 @@ Slice 1 is host-only and needs nothing else. Slices 2 to 5 are UI and share one 
 ### Slice 6: exit run
 
 - Walk the exit criterion by hand, write `docs/testing/m6-testing.md`.
+- Walked 2026-11-27 in a headless dev host with two real agents on dev task T-0014, one in `../ochre-test` and one in a sprig slot of it: every step passed except closing a window with an unsaved file (a person's check). One fix came out of it: "probably by" named nobody when the Files view wasn't on screen while the agent worked, because the guess read agents' status through that view; the editor's store now follows `sessions.update` itself.
 
 ### Not in M6
 

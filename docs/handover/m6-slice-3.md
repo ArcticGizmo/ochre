@@ -1,6 +1,6 @@
 # Handover: M6 slice 3 (Changes and diffs)
 
-**Update 2026-11-27: slices 3, 4 and 5 are done** (`docs/testing/m6-changes-testing.md`, `m6-graph-diffs-testing.md`, `m6-paths-and-picker-testing.md`, and their Done notes in the plan). Next is slice 6, the exit run, which is mostly the user's hand checks; the rest of this note (how the editor UI is put together, testing headless, working in this repo) still holds.
+**Update 2026-11-27: M6 is built and its exit run walked** (`docs/testing/m6-testing.md`; the slices' docs are `m6-changes-testing.md`, `m6-graph-diffs-testing.md`, `m6-paths-and-picker-testing.md`). What's left is the user's hand checks listed in `m6-testing.md`. Agent and sprig testing uses `../ochre-test`. The rest of this note (how the editor UI is put together, testing headless, working in this repo) still holds.
 
 Written 2026-11-26 at the end of a session, for the next one to pick up cold. Branch `rename-to-ochre`, last code commit `f363565`, working tree clean. Nothing is pushed; the user wants one commit per finished slice and never a push unless asked.
 

@@ -4,6 +4,7 @@ import { Inbox, InboxBadge } from './attention/Inbox';
 import { attentionNow } from './attention/useAttention';
 import { on, request, type AppInfo, type TaskListItem } from './bridge';
 import { runningModules, type AppContext } from './modules';
+import { FileLinks } from './sessions/fileLinks';
 import { SessionView } from './sessions/SessionView';
 import { SettingsDialog } from './SettingsDialog';
 import { useSessions } from './sessions/useSessions';
@@ -175,6 +176,8 @@ export function App() {
 
   const setParam = useCallback((key: string, param: string | null) => setViewParams((p) => ({ ...p, [key]: param })), []);
 
+  const opener = modules.find((m) => m.openFile)?.openFile;
+  const ctxRef = useRef<AppContext | null>(null);
   const ctx: AppContext = useMemo(
     () => ({
       tasks,
@@ -187,9 +190,31 @@ export function App() {
         if (param !== undefined) setParam(key, param);
       },
       onError: setError,
+      openFile: opener ? (taskId, path, at) => ctxRef.current && opener(ctxRef.current, taskId, path, at) : undefined,
     }),
-    [tasks, openTask, openThread, reportViewing, openInWindow, setParam],
+    [tasks, openTask, openThread, reportViewing, openInWindow, setParam, opener],
   );
+  ctxRef.current = ctx;
+  const fileLinks = useMemo(() => ({ tasks, openFile: ctx.openFile }), [tasks, ctx.openFile]);
+
+  // Go to file (Ctrl+P) looks in the task this window shows: the selected task, or a module view's own task.
+  const GoToFile = modules.find((m) => m.GoToFile)?.GoToFile;
+  const [goTo, setGoTo] = useState<string | null>(null);
+  const shownModuleView = modules.find((m) => m.view?.key === view)?.view;
+  const taskHere = view === 'tasks' ? selected : (shownModuleView?.taskOf?.(viewParams[shownModuleView.key] ?? null, ctx) ?? null);
+  const taskHereRef = useRef(taskHere);
+  taskHereRef.current = taskHere;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'p') return;
+      if (e.target instanceof Element && e.target.closest('.xterm')) return;
+      // Never the browser's print dialog, even with nothing to look in.
+      e.preventDefault();
+      if (GoToFile && taskHereRef.current) setGoTo(taskHereRef.current);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [GoToFile]);
 
   const moduleView = modules.find((m) => m.view?.key === view)?.view;
   const taskSections = modules.flatMap((m) => (m.TaskSection ? [{ id: m.id, Section: m.TaskSection }] : []));
@@ -313,7 +338,10 @@ export function App() {
           </button>
         </div>
       )}
-      <div className="body">{body}</div>
+      <FileLinks.Provider value={fileLinks}>
+        <div className="body">{body}</div>
+      </FileLinks.Provider>
+      {GoToFile && goTo && <GoToFile taskId={goTo} ctx={ctx} onClose={() => setGoTo(null)} />}
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       {openInWindowDialog}
       <CloseGuard />

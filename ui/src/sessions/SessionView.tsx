@@ -3,6 +3,7 @@ import { useReportSeen } from '../attention/useAttention';
 import { on, request, type AssistantPartDto, type PermissionDto, type SessionHeader, type SessionItemDto } from '../bridge';
 import { ConfirmDialog } from '../Dialog';
 import { renderMarkdown } from '../markdown';
+import { ThreadTask, ToolPath, toolFile } from './fileLinks';
 import { PathText } from '../PathText';
 import { Menu } from '../Menu';
 import { agentWord, parkNoteLines, sessionName, statusOf } from '../tasks/present';
@@ -75,7 +76,26 @@ export function useSessionThread(id: string, onError: (message: string) => void)
 }
 
 /** The scrolling list of messages, tool cards and prompts. Follows new output while the reader is at the bottom. */
-export function ThreadItems({ sessionId, items, turnActive, compact, hidden, emptyText, onError }: { sessionId: string; items: SessionItemDto[]; turnActive: boolean; compact?: boolean; hidden?: boolean; emptyText: string; onError: (m: string) => void }) {
+export function ThreadItems({
+  sessionId,
+  taskId,
+  items,
+  turnActive,
+  compact,
+  hidden,
+  emptyText,
+  onError,
+}: {
+  sessionId: string;
+  /** The agent's task, so file paths in its tool cards can open in that task's folders. */
+  taskId: string | null;
+  items: SessionItemDto[];
+  turnActive: boolean;
+  compact?: boolean;
+  hidden?: boolean;
+  emptyText: string;
+  onError: (m: string) => void;
+}) {
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -106,9 +126,11 @@ export function ThreadItems({ sessionId, items, turnActive, compact, hidden, emp
       }}
     >
       {items.length === 0 && <p className="empty">{emptyText}</p>}
-      {items.map((item) => (
-        <Item key={item.index} sessionId={sessionId} item={item} compact={compact} onError={onError} />
-      ))}
+      <ThreadTask.Provider value={taskId || null}>
+        {items.map((item) => (
+          <Item key={item.index} sessionId={sessionId} item={item} compact={compact} onError={onError} />
+        ))}
+      </ThreadTask.Provider>
       {turnActive && <div className="msg assistant working">working…</div>}
     </div>
   );
@@ -216,7 +238,7 @@ export function SessionView({ id, backLabel, parkNote, onBack, onError }: Props)
         <code title={header.id}>{header.id.slice(0, 8)}</code>
       </div>
 
-      <ThreadItems sessionId={id} items={items} turnActive={turnActive} emptyText="Nothing yet. Write the first message below." onError={onError} />
+      <ThreadItems sessionId={id} taskId={header.taskId} items={items} turnActive={turnActive} emptyText="Nothing yet. Write the first message below." onError={onError} />
 
       {ownNote && (
         <p className="own-note muted">
@@ -281,11 +303,18 @@ function Part({ part }: { part: AssistantPartDto }) {
       </details>
     );
   }
+  const file = toolFile(part.toolName, part.inputJson);
   return (
     <details className={`tool tool-${part.status}`}>
       <summary>
         <span className="tool-status" aria-label={part.status ?? ''} />
-        {part.text}
+        {file ? (
+          <>
+            {part.text.split(' ')[0]} <ToolPath path={file.path} at={file.at} edits={file.edits} />
+          </>
+        ) : (
+          part.text
+        )}
       </summary>
       {part.diff ? (
         <pre className="diff">

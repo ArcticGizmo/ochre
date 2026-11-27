@@ -34,6 +34,8 @@ export interface Tab {
   mdMode: MdMode;
   viewState: editor.ICodeEditorViewState | null;
   reveal: { line: number; at: number } | null;
+  /** Text to put the cursor at once the file has loaded. */
+  pendingFind: string | null;
   closed: boolean;
 }
 
@@ -117,8 +119,16 @@ export function setAuthorGuess(fn: (taskId: string) => string | null) {
   guessAuthor = fn;
 }
 
-/** Opens a file in a tab, or shows its tab; with `diff`, as a diff against HEAD. */
-export function openFile(taskId: string, folder: string, path: string, line?: number, diff = false) {
+/** Where to put the cursor in a file being opened, and whether to show it as a diff against HEAD. */
+export interface OpenAt {
+  line?: number;
+  /** Text to find; the cursor goes to the first line holding it (an agent's edit, whose line isn't known). */
+  find?: string;
+  diff?: boolean;
+}
+
+/** Opens a file in a tab, or shows its tab. */
+export function openFile(taskId: string, folder: string, path: string, { line, find, diff = false }: OpenAt = {}) {
   const t = tasksTabs(taskId);
   const key = tabKey(folder, path);
   let tab = t.tabs.find((x) => x.key === key);
@@ -143,6 +153,7 @@ export function openFile(taskId: string, folder: string, path: string, line?: nu
       mdMode: isMarkdown(path) ? 'split' : 'source',
       viewState: null,
       reveal: null,
+      pendingFind: null,
       closed: false,
     };
     t.tabs.push(tab);
@@ -151,8 +162,20 @@ export function openFile(taskId: string, folder: string, path: string, line?: nu
   }
   t.active = key;
   if (line) tab.reveal = { line, at: Date.now() };
+  else if (find) revealText(tab, find);
   if (diff && !tab.head) void showHead(tab);
   emit();
+}
+
+// Before the file has loaded, the text waits for its model.
+function revealText(tab: Tab, text: string) {
+  if (!tab.model) {
+    tab.pendingFind = text;
+    return;
+  }
+  tab.pendingFind = null;
+  const hit = tab.model.findMatches(text, false, false, true, null, false, 1)[0];
+  if (hit) tab.reveal = { line: hit.range.startLineNumber, at: Date.now() };
 }
 
 /** Shows the tab as a diff against the file's text at HEAD, or goes back to the plain editor. */
@@ -175,7 +198,10 @@ async function showHead(tab: Tab) {
     side.error = null;
   } catch (e) {
     if (tab.head !== side) return;
-    side.error = e instanceof Error ? e.message : String(e);
+    const why = e instanceof Error ? e.message : String(e);
+    // Nothing to compare (an agent's edit already committed, or undone): the file itself is what's wanted.
+    if (why.includes('no changes since HEAD')) tab.head = null;
+    else side.error = why;
   }
   emit();
 }
@@ -227,6 +253,7 @@ async function load(tab: Tab) {
         unsavedChanged();
         emit();
       });
+      if (tab.pendingFind) revealText(tab, tab.pendingFind);
     }
   } catch (e) {
     tab.error = e instanceof Error ? e.message : String(e);

@@ -11,6 +11,7 @@ import type { AppContext } from '../types';
 import { ChangeCounts, ChangeLetter } from '../../editor/changeMarks';
 import { changeCount, changeOf, folderChanges, lettersOf, sameFolder, useChanges, type ChangesState } from './changes';
 import { FileTree, type TreeFolder } from './FileTree';
+import { GoToFile } from './GoToFile';
 import {
   activate,
   activeTab,
@@ -44,6 +45,8 @@ export interface FilesTarget {
   folder?: string;
   path?: string;
   line?: number;
+  /** Put the cursor on the first line holding this text. */
+  find?: string;
   /** Open the file as a diff against HEAD. */
   diff?: boolean;
   /** Show the sidebar's Changes tab, at `folder`'s group when given. */
@@ -54,7 +57,7 @@ export interface FilesTarget {
 
 export const filesParam = (t: FilesTarget) => JSON.stringify(t);
 
-function parseParam(param: string | null): FilesTarget | null {
+export function parseParam(param: string | null): FilesTarget | null {
   if (!param) return null;
   try {
     const v = JSON.parse(param) as Partial<FilesTarget>;
@@ -64,6 +67,7 @@ function parseParam(param: string | null): FilesTarget | null {
       folder: typeof v.folder === 'string' ? v.folder : undefined,
       path: typeof v.path === 'string' ? v.path : undefined,
       line: typeof v.line === 'number' ? v.line : undefined,
+      find: typeof v.find === 'string' ? v.find : undefined,
       diff: v.diff === true,
       side: v.side === 'changes' || v.side === 'files' ? v.side : undefined,
     };
@@ -75,12 +79,20 @@ function parseParam(param: string | null): FilesTarget | null {
 const foldersOf = (t: TaskListItem | undefined): TreeFolder[] =>
   t ? [...t.repos.map((path) => ({ path, worktree: false })), ...t.worktrees.map((w) => ({ path: w.path, worktree: true }))] : [];
 
+/** Tasks with folders, open ones first: the Files view's task menu, and its task when the parameter names none. */
+function tasksWithFolders(tasks: TaskListItem[]) {
+  const withFolders = tasks.filter((t) => t.repos.length + t.worktrees.length > 0);
+  return [...withFolders.filter((t) => t.state !== 'done'), ...withFolders.filter((t) => t.state === 'done')];
+}
+
+/** The task the Files view shows for a parameter. */
+export const filesTask = (param: string | null, tasks: TaskListItem[]) => parseParam(param)?.task ?? tasksWithFolders(tasks)[0]?.id ?? null;
+
 /** The editor module's title-bar view: a task's folders, its open files, and the one being edited. */
 export function FilesView({ param, setParam, ctx }: { param: string | null; setParam: (p: string | null) => void; ctx: AppContext }) {
   useSyncExternalStore(subscribe, storeVersion);
   const target = parseParam(param);
-  const withFolders = ctx.tasks.filter((t) => t.repos.length + t.worktrees.length > 0);
-  const ordered = [...withFolders.filter((t) => t.state !== 'done'), ...withFolders.filter((t) => t.state === 'done')];
+  const ordered = tasksWithFolders(ctx.tasks);
   const taskId = target?.task ?? ordered[0]?.id ?? null;
   const task = ctx.tasks.find((t) => t.id === taskId);
   const folders = foldersOf(task);
@@ -111,7 +123,7 @@ export function FilesView({ param, setParam, ctx }: { param: string | null; setP
     } else if (target.folder && !target.path) revealInTree(target.task, target.folder);
     if (target.folder && target.path) {
       revealInTree(target.task, target.folder, target.path);
-      openFile(target.task, target.folder, target.path, target.line, target.diff);
+      openFile(target.task, target.folder, target.path, { line: target.line, find: target.find, diff: target.diff });
     }
   }, [param, target]);
 
@@ -120,6 +132,7 @@ export function FilesView({ param, setParam, ctx }: { param: string | null; setP
     if (taskId && folders.length > 0 && !hasExpanded(taskId)) revealInTree(taskId, folders[0].path);
   }, [taskId, folders]);
 
+  const [picking, setPicking] = useState(false);
   const [closing, setClosing] = useState<Tab | null>(null);
   const [overwriting, setOverwriting] = useState<Tab | null>(null);
   const { onError } = ctx;
@@ -166,7 +179,11 @@ export function FilesView({ param, setParam, ctx }: { param: string | null; setP
           Open task
         </button>
         <span className="spacer" />
+        <button type="button" onClick={() => setPicking(true)}>
+          Go to file <kbd>Ctrl</kbd> <kbd>P</kbd>
+        </button>
       </div>
+      {picking && <GoToFile taskId={taskId} ctx={ctx} onClose={() => setPicking(false)} />}
 
       <div className="files-body">
         <aside className="files-side" aria-label={`Files of ${taskId}`}>
@@ -194,7 +211,7 @@ export function FilesView({ param, setParam, ctx }: { param: string | null; setP
               scrollTo={scrollTo}
               onOpen={(folder, path) => {
                 revealInTree(taskId, folder, path);
-                openFile(taskId, folder, path, undefined, true);
+                openFile(taskId, folder, path, { diff: true });
               }}
             />
           )}

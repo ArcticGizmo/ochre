@@ -43,6 +43,9 @@ function parseParam(param: string | null): GraphTarget | null {
   return null;
 }
 
+/** The task the Git view shows for a parameter: the one it names, or the first folder's when it names none. */
+export const graphTask = (param: string | null, tasks: TaskListItem[]) => parseParam(param)?.task ?? taskFolders(tasks)[0]?.task.id ?? null;
+
 const ROW = 28;
 const LANE = 14;
 const PAD = 10;
@@ -396,7 +399,18 @@ export function GraphView({ param, setParam, ctx }: { param: string | null; setP
                 </div>
               )}
             </div>
-            {page && diff && <GraphDiff key={`${diff.row} ${diff.path}`} page={page} target={diff} inline={inline} onInline={setInline} onClose={() => setDiff(null)} onExpired={reload} />}
+            {page && diff && (
+              <GraphDiff
+                key={`${diff.row} ${diff.path}`}
+                page={page}
+                target={diff}
+                inline={inline}
+                onInline={setInline}
+                onClose={() => setDiff(null)}
+                onExpired={reload}
+                onOpenFile={openInFiles(diff, task, ctx)}
+              />
+            )}
           </main>
           <aside className="graph-detail" aria-label="Details">
             {page && selectedRow ? (
@@ -870,6 +884,19 @@ function StashDetail({ page, row, rows, rowOf, onSelect }: DetailProps) {
   );
 }
 
+/**
+ * A worktree file's diff can be edited in Files when a module edits files and the file is in one of the task's
+ * folders (the graph also shows the repo's other worktrees, which the task may not have).
+ */
+function openInFiles(diff: DiffTarget, task: TaskListItem | undefined, ctx: AppContext): (() => void) | undefined {
+  const open = ctx.openFile;
+  if (diff.kind !== 'wip' || !task || !open) return undefined;
+  const full = `${diff.worktree.replace(/[\\/]+$/, '')}\\${diff.path.replaceAll('/', '\\')}`;
+  const lower = full.toLowerCase();
+  const inside = [...task.repos, ...task.worktrees.map((w) => w.path)].some((f) => lower.startsWith(f.replace(/[\\/]+$/, '').toLowerCase() + '\\'));
+  return inside ? () => open(task.id, full, { diff: true }) : undefined;
+}
+
 interface GraphDiffProps {
   page: GraphPageDto;
   target: DiffTarget;
@@ -877,10 +904,12 @@ interface GraphDiffProps {
   onInline: (inline: boolean) => void;
   onClose: () => void;
   onExpired: () => void;
+  /** Opens the file in the Files view to edit, when that's possible. */
+  onOpenFile?: () => void;
 }
 
 /** One file's diff under the graph, read-only: a commit against its first parent, or a worktree's file against HEAD. */
-function GraphDiff({ page, target, inline, onInline, onClose, onExpired }: GraphDiffProps) {
+function GraphDiff({ page, target, inline, onInline, onClose, onExpired, onOpenFile }: GraphDiffProps) {
   const m = useMonaco();
   const [diff, setDiff] = useState<GraphDiffDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -956,6 +985,11 @@ function GraphDiff({ page, target, inline, onInline, onClose, onExpired }: Graph
             Inline
           </button>
         </div>
+        {onOpenFile && (
+          <button type="button" onClick={onOpenFile} title="Edit it in the Files view, as a diff against HEAD">
+            Open in Files
+          </button>
+        )}
         <button type="button" className="files-nav-btn" aria-label="Close the diff" title="Close the diff (Esc)" onClick={onClose}>
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
             <path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.4" />

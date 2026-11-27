@@ -1,5 +1,5 @@
 import type { FolderStatusProps, ModuleUi } from '../types';
-import { graphParam, GraphView } from './GraphView';
+import { graphParam, graphTask, GraphView } from './GraphView';
 import { useGitStatus } from './useGitStatus';
 
 const samePath = (a: string, b: string) => a.replace(/[\\/]+$/, '').toLowerCase() === b.replace(/[\\/]+$/, '').toLowerCase();
@@ -48,6 +48,7 @@ export const gitUi: ModuleUi = {
     key: 'git',
     label: 'Git',
     render: ({ param, setParam, ctx }) => <GraphView param={param} setParam={setParam} ctx={ctx} />,
+    taskOf: (param, ctx) => graphTask(param, ctx.tasks),
   },
   FolderStatus: GitFolderStatus,
 };

@@ -550,6 +550,13 @@ Slice 1 is host-only and needs nothing else. Slices 2 to 5 are UI and share one 
 
 - **Paths in threads**: a tool card whose input has a file path (`Read`, `Edit`, `MultiEdit`, `Write`, `NotebookEdit`) shows it as a link when the editor module is on (a new `ctx.openFile`, absent when it's off). `editor.locate {taskId, path}` maps an absolute path to one of the task's folders and a relative path, or says it's outside them. It opens at the line where it's known (`Read`'s offset; an `Edit`'s old text found in the file).
 - **Ctrl+P**: a picker over the task's files (`editor.list` for each folder, folder name shown when the task has several), matched on the file name first, then the path; Enter opens it in this window's Files view. A focused terminal keeps Ctrl+P, as it keeps Ctrl+K.
+- Done 2026-11-27; see `docs/testing/m6-paths-and-picker-testing.md`. UI only. Decisions made while building:
+  - **Three new module hooks** (`ui/src/modules/types.ts`): `ModuleUi.openFile` backs `AppContext.openFile` (absent when no running module has it); `ModuleUi.GoToFile` is drawn on Ctrl+P; `ModuleView.taskOf` says which task a module view shows for its parameter, so Ctrl+P works in Files and Git as well as on a task's page.
+  - **Threads reach `openFile` through a React context** (`ui/src/sessions/fileLinks.tsx`), since tool cards sit deep in the kernel's thread and in the Grid's panes. Whether a path is a link is decided in the page from the task's folders; the host still checks it with `editor.locate` before anything opens.
+  - **An Edit opens at the first line of its new text**, found in the file once it loads (`find` in the Files view's parameter): the old text is gone by the time anyone clicks.
+  - **Ctrl+P is always taken from the page** (never the browser's print dialog), and does nothing in a view with no task.
+  - **Diff on an Edit card** opens the file as itself when it has no changes since HEAD any more, rather than an error.
+  - The Git view's worktree diffs get **Open in Files** through `ctx.openFile` (left over from slice 4).
 
 ### Slice 6: exit run
 

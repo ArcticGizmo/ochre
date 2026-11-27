@@ -1,7 +1,9 @@
+import { request } from '../../bridge';
 import { ErrorBoundary } from '../../ErrorBoundary';
-import type { AppContext, FolderStatusProps, ModuleUi } from '../types';
+import type { AppContext, FolderStatusProps, ModuleUi, OpenFileAt } from '../types';
 import { folderChanges, useChanges } from './changes';
-import { FilesView, filesParam } from './FilesView';
+import { FilesView, filesParam, filesTask } from './FilesView';
+import { GoToFile } from './GoToFile';
 
 /** On the task's own page: links that open the folder in the Files view, on its tree or on its changes. */
 function FolderLinks({ taskId, path, ctx }: FolderStatusProps) {
@@ -35,6 +37,22 @@ function Links({ taskId, path, ctx }: { taskId: string; path: string; ctx: AppCo
   );
 }
 
+/** An absolute path (from an agent's tool call) opened in this window's Files view, if the host finds it in a task folder. */
+function openFile(ctx: AppContext, taskId: string, path: string, at: OpenFileAt = {}) {
+  request('editor.locate', { taskId, path })
+    .then((r) => {
+      if (r.folder === null || r.path === null) {
+        ctx.onError(`${path} isn't in one of the task's folders.`);
+        return;
+      }
+      ctx.showView(
+        'files',
+        filesParam({ task: taskId, folder: r.folder, path: r.path, line: at.line, find: at.find, diff: at.diff, side: at.diff ? 'changes' : undefined, at: Date.now() }),
+      );
+    })
+    .catch((e: Error) => ctx.onError(e.message));
+}
+
 export const editorUi: ModuleUi = {
   id: 'editor',
   view: {
@@ -45,6 +63,9 @@ export const editorUi: ModuleUi = {
         <FilesView param={param} setParam={setParam} ctx={ctx} />
       </ErrorBoundary>
     ),
+    taskOf: (param, ctx) => filesTask(param, ctx.tasks),
   },
   FolderStatus: FolderLinks,
+  openFile,
+  GoToFile,
 };

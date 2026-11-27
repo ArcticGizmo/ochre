@@ -106,7 +106,7 @@ export const Pane = memo(function Pane({ region, sessionId, focused, needsYou, z
         <p className="empty roost-gone">Loading...</p>
       ) : (
         <>
-          <ThreadItems sessionId={sessionId} items={items} turnActive={turnActive} compact hidden={hidden} emptyText="Nothing yet." onError={onError} />
+          <ThreadItems sessionId={sessionId} taskId={header.taskId} items={items} turnActive={turnActive} compact hidden={hidden} emptyText="Nothing yet." onError={onError} />
           {observed ? (
             <p className="read-only-note muted">Read-only: started outside Ochre. Carry on with it where it's running.</p>
           ) : (

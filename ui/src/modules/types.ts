@@ -20,6 +20,15 @@ export interface AppContext {
   /** Shows a view in the title bar, with a parameter it understands (e.g. which terminal tab). */
   showView: (key: string, param?: string | null) => void;
   onError: (message: string) => void;
+  /** Opens a file in one of the task's folders, by its absolute path, in this window. Absent when no module edits files. */
+  openFile?: (taskId: string, path: string, at?: OpenFileAt) => void;
+}
+
+/** Where to open a file: at a line, at the first line holding some text, or as a diff against HEAD. */
+export interface OpenFileAt {
+  line?: number;
+  find?: string;
+  diff?: boolean;
 }
 
 /** A title-bar view. `param` is per window, so two windows can each sit on their own tab. */
@@ -29,6 +38,8 @@ export interface ModuleView {
   /** Drawn after the label, e.g. a count. */
   Badge?: ComponentType;
   render: (props: { param: string | null; setParam: (param: string | null) => void; ctx: AppContext }) => ReactNode;
+  /** The task the view shows for this parameter, if any, so window-wide shortcuts (Ctrl+P) act on it. */
+  taskOf?: (param: string | null, ctx: AppContext) => string | null;
 }
 
 export interface TaskSectionProps {
@@ -59,4 +70,8 @@ export interface ModuleUi {
   AgentsAction?: ComponentType<TaskSectionProps>;
   /** Drawn after each of a task's folders, on the task and on Today (e.g. its branch and changes). */
   FolderStatus?: ComponentType<FolderStatusProps>;
+  /** Backs `AppContext.openFile`; the first running module that has it answers. */
+  openFile?: (ctx: AppContext, taskId: string, path: string, at?: OpenFileAt) => void;
+  /** The window's Ctrl+P: find a file in the task's folders. Drawn while open. */
+  GoToFile?: ComponentType<{ taskId: string; ctx: AppContext; onClose: () => void }>;
 }

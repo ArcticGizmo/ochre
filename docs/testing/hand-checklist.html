@@ -169,7 +169,7 @@ const PHASES = [
     ['t-create', 'Tasks, + (New task): a title, a markdown description and the ochre-test path as its repo, Create', 'The task opens with its notes and repo. Pressing Esc in the dialog instead creates nothing.', 'c', 'm1-tasks-ui'],
     ['t-steps', 'Add plan steps with Enter, hover one and press + for a sub-step, tick one', 'The sub-step is indented, the ticked one struck through; the list shows 1/N and "Next:".', 'c', 'm1-tasks-ui'],
     ['t-disk', 'Open the task\'s .md in an editor, add `- a bullet` under ## Plan, save', 'The window updates within a second and the bullet becomes a step.', '', 'm1-tasks-ui'],
-    ['t-notes', 'Edit notes to `**bold**, [a link](https://example.com), <script>alert(1)</script>`, save, click the link, middle-click it', 'Bold and the link render, no script runs; the link opens in your browser, middle-click in a new browser window.', '', 'm1-tasks-ui'],
+    ['t-notes', 'Edit notes to `**bold**, [a link](https://example.com), <script>alert(1)<\/script>`, save, click the link, middle-click it', 'Bold and the link render, no script runs; the link opens in your browser, middle-click in a new browser window.', '', 'm1-tasks-ui'],
     ['t-badpath', 'Add a relative repo path like `repo`', 'An error: not an absolute path. A long path shows its file name with the folders elided and the full path in a tooltip.', '', 'm1-tasks-ui'],
     ['t-state', 'Rename the title inline; use the status pill for Active, Parked… and Done…', 'Changes show at once; Parked opens the Park dialog; Done asks to confirm.', '', 'm2-today'],
     ['t-filters', 'Use the filter chips and the search box (by title or id), then Esc', 'Each chip shows a count; search narrows the list and the counts; Esc clears.', '', 'm2-today'],

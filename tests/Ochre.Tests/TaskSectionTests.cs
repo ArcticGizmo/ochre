@@ -439,12 +439,8 @@ public class TaskSectionTests
         Assert.Throws<TaskEditException>(() => doc.AddSection("description"));
         Assert.Throws<TaskEditException>(() => doc.RenameSection("Notes", "Description"));
         Assert.Throws<TaskEditException>(() => doc.AddSection("Another", id: "description"));
+        Assert.Throws<TaskEditException>(() => doc.RenameSection("Description", "Background"));
         Assert.Equal(before, doc.Serialize());
-
-        // Renamed, it would stop being the description by name, so it takes the marker.
-        doc.RenameSection("Description", "Background");
-        Assert.Equal("Why.", doc.Description);
-        Assert.Contains("## Background {#description}\n", doc.Serialize(), StringComparison.Ordinal);
     }
 
     private const string Checklist = """

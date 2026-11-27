@@ -309,12 +309,12 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
       <FreeSection
         key="description"
         section={description ?? { name: 'Description', id: null, classes: [], kind: 'description', body: '', duplicate: false }}
-        chips={description ? chipsFor(description, false) : []}
+        chips={[]}
         onSave={saveDescription}
         onSplit={description ? (before, parts, expected) => split(description.name, before, parts, expected) : undefined}
         menu={description ? menuFor(description) : undefined}
-        onRename={description ? (newName) => renameSection(description.name, newName) : undefined}
         onTick={description ? (index, done) => tick(description.name, index, done) : undefined}
+        editOnClick={{ emptyLabel: 'Click to add a description' }}
       />,
     ];
     // A task with no plan still offers one where adding a step will put it: at the top.

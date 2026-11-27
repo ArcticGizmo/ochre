@@ -99,11 +99,15 @@ public sealed partial class TaskDocument
         InsertSection(at, new Heading("##", n, markers).Line, lines);
     }
 
-    /// <summary>Renames a section, keeping its markers. Naming the untitled text at the top gives it a heading.</summary>
+    /// <summary>
+    /// Renames a section, keeping its markers. Naming the untitled text at the top gives it a heading. The description
+    /// keeps its name.
+    /// </summary>
     public void RenameSection(string name, string newName)
     {
         var spans = Spans();
         var span = Find(name);
+        if (span.Kind == TaskSectionKind.Description) throw new TaskEditException("The description keeps its name.");
         var n = ValidName(newName, spans, except: span, becomes: ReservedId(span.Kind) ?? span.Heading?.Id);
         if (span.Heading is null)
         {

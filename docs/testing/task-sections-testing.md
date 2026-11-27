@@ -18,7 +18,7 @@ Today `GET /greeting?lang=es` answers in English. By the end, an agent has added
 
 | # | Do | You should see |
 |---|---|---|
-| A1 | **+** (New task). Title: `Add Spanish to the greetings`. Description: `` `GET /greeting?lang=es` should answer in Spanish. Today it falls back to English. ``. Repos: the full path of your `ochre-test` checkout. Create | The task opens. Cards, top to bottom: **Description** (your text, with `lang=es` as code), **Plan** (empty, "Add a step"), **Repos**, **Agents**, **Terminals**. No Notes card, no Log card |
+| A1 | **+** (New task). Title: `Add Spanish to the greetings`. Description: `` `GET /greeting?lang=es` should answer in Spanish. Today it falls back to English. ``. Repos: the full path of your `ochre-test` checkout. Create | The task opens. Cards, top to bottom: **Description** (your text, with `lang=es` as code; no chip and no Edit button beside its heading), **Plan** (empty, "Add a step"), **Repos**, **Agents**, **Terminals**. No Notes card, no Log card |
 | A2 | Look at the file | `## Description {#description}` with your text, `## Plan {#plan}`, `## Log {#log}`. No `## Notes` |
 | A3 | In Add a step, type each and press Enter: `Add es: 'Hola' to greetings in api/greeting.js`, then `Check /greeting?name=Ana&lang=es answers "Hola, Ana!"`, then `Mention Spanish in docs/notes.md` | Three unticked steps. The sidebar row says `0/3` and "Next: Add es: 'Hola'…" |
 | A4 | **+ Add section** at the bottom | The dialog has Kind, Name, the line "It goes at the end of the page…" and Start folded. There's no list of places |
@@ -30,7 +30,8 @@ Today `GET /greeting?lang=es` answers in English. By the end, an agent has added
 | A10 | Edit Research. On a new line at the end type `## Risks`, and under it `Two agents editing greeting.js at once.` | A bar: "A # or ## line starts a new section", with **Split into a new section, "Risks"** and **Make it a ### heading**. Save is off |
 | A11 | Split into a new section, "Risks" | A Risks card straight after Research with that one line |
 | A12 | Rename… on Risks, type `Description`, Enter | The box stays open with: "Description" is the name of the task's own description; pick another. Esc |
-| A13 | Description ⋯, then Plan ⋯ | Description: Rename…, Edit, Start folded. Plan: Rename…, Move up, Move down, Start folded. Neither has Remove |
+| A13 | Description ⋯, then Plan ⋯ | Description: Start folded only (no Rename, Edit or Remove). Plan: Rename…, Move up, Move down, Start folded; no Remove |
+| A13b | Hover the description's text, then click it. Add `Spanish is "es".` on a new line, Ctrl+S. Click it again and press Esc | The text gets a light background on hover and the cursor becomes a text cursor. The click opens it in the editor in place; Ctrl+S saves and shows it rendered again. Esc closes without changing anything |
 | A14 | Agents → **Start agent**. First message: `Do the plan on this task. Tick each step with ochre task check as you finish it, and when you're done add one note with ochre task note saying what you changed.` Start | The thread opens. The agent runs `task show` (its output starts with the title, then "Description:" and your text), edits `api/greeting.js` and `docs/notes.md`, and ticks p1 to p3 |
 | A15 | Back to the task while it works | Steps tick one at a time with an "agent" tag; the sidebar goes `1/3`, `2/3`, `3/3`. When it adds its note, a **Notes** card appears last with the "agent" tag. A bar: "Agents changed 3 plan items and the notes since you last looked." |
 | A16 | Check the work: `git -C ..\ochre-test diff` and `node -e "console.log(require('../ochre-test/api/greeting').greet('Ana','es'))"` | `es: 'Hola',` in the map, a line about Spanish in `docs/notes.md`, and `Hola, Ana!`. Try `greet('Ana','xx')` too: `Hello, Ana!` |
@@ -62,10 +63,10 @@ A task in the file shape from before markers and descriptions, to check old file
 
 | # | Do | You should see |
 |---|---|---|
-| C1 | New task with the title `Log each request in the api` and nothing else. In the text editor, replace everything from `## Description {#description}` down to (not including) the `## Log {#log}` line with the four lines below, then change `## Log {#log}` to plain `## Log`. Save the file. <br>`## Plan` <br>`- [ ] Print method, path and status for each request in api/server.js {#p1}` <br>`## Notes` <br>`Use console.log, one line per request.` | Ochre picks the change up. Cards: an empty **Description** ("Nothing here yet." with Edit) at the top, Plan with the one step, Repos, Agents, Terminals, then **Notes** last |
-| C2 | Edit on Description, type `Each request to the api prints one line: method, path, status.`, Ctrl+S | In the file, `## Description {#description}` and your line are added at the top. `## Plan`, `## Notes` and `## Log` keep no markers, and their lines are unchanged |
-| C3 | Description ⋯ → Rename…, `Background`, Enter | The card is now called Background and is still first; the file says `## Background {#description}` |
-| C4 | Repos: add your `ochre-test` path. Start agent: `Do the plan step, tick it, and add a note with what you changed.` | p1 ticks. The agent's note is added under your line in the existing Notes card, not in Background |
+| C1 | New task with the title `Log each request in the api` and nothing else. In the text editor, replace everything from `## Description {#description}` down to (not including) the `## Log {#log}` line with the four lines below, then change `## Log {#log}` to plain `## Log`. Save the file. <br>`## Plan` <br>`- [ ] Print method, path and status for each request in api/server.js {#p1}` <br>`## Notes` <br>`Use console.log, one line per request.` | Ochre picks the change up. Cards: an empty **Description** ("Click to add a description") at the top, Plan with the one step, Repos, Agents, Terminals, then **Notes** last |
+| C2 | Click "Click to add a description", type `Each request to the api prints one line: method, path, status.`, Ctrl+S | In the file, `## Description {#description}` and your line are added at the top. `## Plan`, `## Notes` and `## Log` keep no markers, and their lines are unchanged |
+| C3 | In the text editor, change `## Description {#description}` to `## Background {#description}` and save | The card is called Background and is still first, with no Rename in its ⋯ menu (the name can only be changed in the file) |
+| C4 | Repos: add your `ochre-test` path. Start agent: `Do the plan step, tick it, and add a note with what you changed.` | p1 ticks. The agent's note is added under your line in the existing Notes card, not in the description |
 | C5 | `node ..\ochre-test\api\server.js`, then open http://127.0.0.1:4100/greeting?name=Ana | The api's console prints a line like `GET /greeting?name=Ana 200` |
 
 ### Across all three
@@ -201,11 +202,11 @@ Waiting for a person: everything on a real screen, the light theme, a real mouse
 | ⋯ at the top right of the task | Delete task… only; the log was a folded section at the bottom | Log with its count, then Delete task…; Log opens a dialog, newest first, with Close |
 | + Add section | A Place it list (At the top, After each section, Just before the log) | No position: "It goes at the end of the page". The new section is the last card and opens in the editor |
 | ⋯ on the last section | | Move down is off |
-| ⋯ on the description | | Rename…, Edit, Start folded; no Move or Remove |
+| ⋯ on the description | | Start folded only; no chip beside it, and clicking its text edits it in place |
 | ⋯ on the plan | Remove (the plan stays), turned off | No Remove |
 | ⋯ on a placed block (e.g. `## Repos {#repos}`) | Return to default place | No Remove; delete its heading in the file to return it |
 | An old task with `## Plan`, `## Notes`, `## Log` | Notes under the plan | An empty Description card at the top; Notes stays as its own section. Edit the description and save: `## Description {#description}` is written at the top and nothing else moves |
-| A section called `## Description` with no marker | A free section | It's the description; renaming it adds `{#description}` |
+| A section called `## Description` with no marker | A free section | It's the description, and keeps that name |
 | Rename any section to "Description" | | Refused: the name is the task's own |
 | Ask an agent for `ochre task show`, then `ochre task note "x"` | Notes held the description and the agent's notes | `show` prints "Description:" after the title; the note goes to `## Notes`, made before the log |
 

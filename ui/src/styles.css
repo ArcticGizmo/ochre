@@ -663,6 +663,23 @@ button.link.more {
   margin: 0;
 }
 
+/* Text that opens its editor when clicked (the description): a hover outline says it can be. */
+.click-to-edit {
+  cursor: text;
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.click-to-edit:hover,
+.click-to-edit:focus-visible {
+  background: var(--raised);
+}
+
+.task > section .empty.click-to-edit {
+  margin: -4px -8px;
+}
+
 .task h3 {
   margin: 0 0 8px;
   font-size: 12px;

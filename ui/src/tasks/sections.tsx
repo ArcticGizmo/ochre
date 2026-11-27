@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import type { TaskSectionDto } from '../bridge';
 import { renderMarkdown } from '../markdown';
@@ -171,6 +171,8 @@ interface FreeProps {
   onRemoveMarker?: () => void;
   /** Opens the editor at once, for a section just added. */
   startEditing?: boolean;
+  /** Clicking the text opens the editor, with no Edit button; says what to click when there's no text yet. */
+  editOnClick?: { emptyLabel: string };
 }
 
 const LiveEditor = lazy(() => import('./LiveEditor'));
@@ -191,7 +193,7 @@ function splitDraft(draft: string): { before: string; parts: SplitPart[] } {
 }
 
 /** A section of the user's own markdown, edited in place. */
-export function FreeSection({ section, chips, agentChanged, onSave, onSplit, menu, onRename, onTick, onRemoveMarker, startEditing }: FreeProps) {
+export function FreeSection({ section, chips, agentChanged, onSave, onSplit, menu, onRename, onTick, onRemoveMarker, startEditing, editOnClick }: FreeProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(section.body);
   const [startedFrom, setStartedFrom] = useState(section.body);
@@ -263,11 +265,32 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
     v.focus();
   };
 
-  const edit = onSave && !editing && (
+  const edit = onSave && !editing && !editOnClick && (
     <button className="link" onClick={beginEdit}>
       Edit
     </button>
   );
+
+  // A link, a checklist box or a text selection keeps its own meaning; any other click on the text edits it.
+  const clickToEdit = onSave && editOnClick && !editing;
+  function editFromClick(e: MouseEvent) {
+    const target = e.target as HTMLElement;
+    if (target.closest('a, .md-check') || (window.getSelection()?.toString() ?? '') !== '') return;
+    beginEdit();
+  }
+  const clickProps = clickToEdit
+    ? {
+        tabIndex: 0,
+        title: 'Click to edit',
+        onClick: editFromClick,
+        onKeyDown: (e: KeyboardEvent) => {
+          if (e.key === 'Enter' && e.target === e.currentTarget) {
+            e.preventDefault();
+            beginEdit();
+          }
+        },
+      }
+    : {};
 
   async function tick(e: MouseEvent) {
     const box = (e.target as HTMLElement).closest('.md-check');
@@ -286,7 +309,7 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
       chips={chips}
       collapsed={section.classes.includes('collapsed')}
       className={agentChanged ? 'agent-changed-notes' : undefined}
-      menu={[...(onSave && !editing ? [{ key: 'edit', label: 'Edit', onSelect: beginEdit }] : []), ...(menu ?? [])]}
+      menu={[...(onSave && !editing && !editOnClick ? [{ key: 'edit', label: 'Edit', onSelect: beginEdit }] : []), ...(menu ?? [])]}
       onRename={onRename}
       forceOpen={editing}
       actions={
@@ -352,12 +375,20 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
       ) : section.body ? (
         <>
           <div
-            className={tickable ? 'markdown checklist-body' : 'markdown'}
-            onClick={tickable ? (e) => void tick(e) : undefined}
+            {...clickProps}
+            className={['markdown', tickable ? 'checklist-body' : '', clickToEdit ? 'click-to-edit' : ''].filter(Boolean).join(' ')}
+            onClick={(e) => {
+              if (tickable && (e.target as HTMLElement).closest('.md-check')) return void tick(e);
+              if (clickToEdit) editFromClick(e);
+            }}
             dangerouslySetInnerHTML={{ __html: renderMarkdown(section.body) }}
           />
           {!editing && error && <p className="error">{error}</p>}
         </>
+      ) : clickToEdit ? (
+        <p {...clickProps} className="empty click-to-edit">
+          {editOnClick.emptyLabel}
+        </p>
       ) : (
         <p className="empty">Nothing here yet.</p>
       )}

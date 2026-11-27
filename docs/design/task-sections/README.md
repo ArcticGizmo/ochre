@@ -2,13 +2,15 @@
 
 Agreed 2026-11-27, before the UI was changed (`docs/ux-conventions.md`, Process), with its four open choices as drawn (below). Published as a private design canvas at https://claude.ai/artifact/QHStqrXKccXCo8C2KZiWax; this folder is its local copy. Ochre's own colours, as in `docs/design/m6-editor/`.
 
+Updated 2026-11-27 for ADR 0017 (the first look's feedback): Main, File, AddSection and Manage redrawn; Edit and Edges unchanged.
+
 Artboards in `project/`:
 
-- `Main.dc.html`: a task page built from its file's sections, in file order. Free sections (Context, Open questions) with Edit and a ⋯ menu; the plan renamed "Steps" and kept by `{#plan}`; a `{.checklist}` section; Agents placed under the plan by an empty `{#agents}` heading; a folded `{.collapsed}` section; Repos and Terminals unplaced, in their default place before the log; + Add section.
-- `File.dc.html`: the markdown file behind that page with its markers highlighted, a file from before markers that opens unchanged, and the table of markers.
+- `Main.dc.html`: a task page built from its file's sections, each drawn as a card. The `{#description}` section pinned first; the plan renamed "Steps" and kept by `{#plan}`; Repos and Terminals unplaced, straight after the plan; a `{.checklist}` section; Agents placed by an empty `{#agents}` heading; a folded `{.collapsed}` section; a free section; + Add section, which adds after everything else. No Log card: the log opens from the task's ⋯ menu.
+- `File.dc.html`: the markdown file behind that page with its markers highlighted, a file from before markers that opens unchanged (with an empty Description card until one is written), and the table of markers.
 - `Edit.dc.html`: a free section in CodeMirror live preview. The toolbar offers H3 and H4 only; typing `##` at the start of a line asks to split into a new section or demote to `###`. Save and Cancel, Ctrl+S and Esc.
-- `AddSection.dc.html`: the Add a section dialog. Kind (Text, Checklist, Ochre block), the blocks that can still be placed, a name, a position and Start folded.
-- `Manage.dc.html`: the ⋯ menu for a free section and for the plan (rename, move, fold, no remove), rename in place, and the Remove confirmation.
+- `AddSection.dc.html`: the Add a section dialog. Kind (Text, Checklist, Ochre block), the blocks that can still be placed, a name and Start folded; no position.
+- `Manage.dc.html`: the ⋯ menu for a free section (the only one with Remove…), the plan and the description; rename in place; the Remove confirmation; the task's ⋯ menu with Log and the log dialog.
 - `Edges.dc.html`: hand-edited files: a second plan marker, a marker for a module that's off, text before the first heading, a `#` heading in a body, and a task with no plan.
 
 They render only inside the canvas, which supplies `support.js`. Sample tasks, agents and text are made up.

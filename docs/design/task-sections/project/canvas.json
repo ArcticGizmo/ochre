@@ -9,12 +9,12 @@
     "File.dc.html": { "x": 1520, "y": 0, "w": 1440, "h": 1500, "title": "The file behind it, and an old file that still works", "expand": "fill" },
     "Edit.dc.html": { "x": 0, "y": 1620, "w": 1440, "h": 900, "title": "Editing a free section: live preview, ## splits", "expand": "fill" },
     "AddSection.dc.html": { "x": 1520, "y": 1620, "w": 1440, "h": 900, "title": "Add a section", "expand": "fill" },
-    "Manage.dc.html": { "x": 0, "y": 2640, "w": 1440, "h": 900, "title": "Section menu, rename and remove", "expand": "fill" },
+    "Manage.dc.html": { "x": 0, "y": 2640, "w": 1440, "h": 1300, "title": "Section menus, rename, remove and the log", "expand": "fill" },
     "Edges.dc.html": { "x": 1520, "y": 2640, "w": 1440, "h": 900, "title": "Hand-edited files: lenient reads", "expand": "fill" }
   },
   "order": ["Main.dc.html", "File.dc.html", "Edit.dc.html", "AddSection.dc.html", "Manage.dc.html", "Edges.dc.html"],
   "notes": {
-    "title": { "x": 0, "y": -300, "text": "Ochre: task sections and markers (ADR 0016)", "kind": "title1", "maxW": 2960 }
+    "title": { "x": 0, "y": -300, "text": "Ochre: task sections and markers (ADR 0016, 0017)", "kind": "title1", "maxW": 2960 }
   },
   "designSystems": []
 }

@@ -64,23 +64,18 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px}
               <label class="blk"><input type="radio" name="blk"><span style="font-weight: 600">Terminals</span><span class="muted" style="font-size: 12px; margin-left: auto">now in its default place</span></label>
               <label class="blk"><input type="radio" name="blk"><span style="font-weight: 600">Apps</span><span class="muted" style="font-size: 12px; margin-left: auto">sprig</span></label>
               <label class="blk"><input type="radio" name="blk"><span style="font-weight: 600">Links</span></label>
-              <label class="blk off"><input type="radio" name="blk" disabled><span>Plan</span><span style="font-size: 12px; margin-left: auto">already placed as “Steps”</span></label>
+              <label class="blk off"><input type="radio" name="blk" disabled><span>Plan</span><span style="font-size: 12px; margin-left: auto">already on the page as “Steps”</span></label>
               <label class="blk off"><input type="radio" name="blk" disabled><span>Agents</span><span style="font-size: 12px; margin-left: auto">already placed</span></label>
-              <label class="blk off"><input type="radio" name="blk" disabled><span>Log</span><span style="font-size: 12px; margin-left: auto">already placed</span></label>
             </div>
           </fieldset>
 
-          <div class="row">
-            <label class="f" style="flex: 1 1 200px">Name<input class="input" value="Repos"></label>
-            <label class="f" style="flex: 1 1 200px">Place it
-              <select class="input"><option>After “Steps”</option></select>
-            </label>
-          </div>
+          <label class="f">Name<input class="input" value="Repos"></label>
+          <p class="muted" style="margin: -8px 0 0; font-size: 12px">It goes at the end of the page; Move up in its ⋯ menu puts it anywhere else.</p>
           <label style="display: flex; align-items: center; gap: 8px; font-size: 13px"><input type="checkbox" style="accent-color: #e8974a; margin: 0">Start folded</label>
         </div>
         <div class="foot"><button class="btn">Cancel</button><button class="btn primary">Add section</button></div>
       </div>
-      <span class="ann" style="max-width: 560px">Writes <code>## Repos {#repos}</code> after Steps; the block moves there from its default place. Text and Checklist take a name and write <code>## Name</code> or <code>## Name {.checklist}</code>, then open the new section for editing. A block that's already placed can't be added twice; modules that are off aren't listed.</span>
+      <span class="ann" style="max-width: 560px">No position to pick: a new section always goes after the last one on the page. Here it writes <code>## Repos {#repos}</code> above the log, and the block moves there from its place after the plan. Text and Checklist write <code>## Name</code> or <code>## Name {.checklist}</code>, then open the new section for editing. A block that's already placed can't be added twice; the description and the log aren't offered; modules that are off aren't listed.</span>
     </div>
   </div>
 </div>

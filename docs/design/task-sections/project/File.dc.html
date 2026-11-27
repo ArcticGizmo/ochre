@@ -45,7 +45,7 @@ repos: [C:\git\auth-service, C:\git\web-portal]
 sessions: [...]
 ---</span>
 
-<span class="sec">## Context</span>
+<span class="sec">## Description</span> <span class="mk">{#description}</span>
 After signing in from a deep link, users land on the
 home page instead of the page they asked for.
 
@@ -76,7 +76,7 @@ The redirect is decided in two places...
 <span class="sec">## Log</span> <span class="mk">{#log}</span>
 - 2026-11-27T09:12Z user created
 - 2026-11-27T09:40Z session 4a7cc5b2 checked p2</pre>
-        <span class="ann">No Repos or Terminals heading, so both show in their default place before the log. Adding <code>## Repos {#repos}</code> anywhere moves the block there.</span>
+        <span class="ann">No Repos or Terminals heading, so both show straight after the plan. Adding <code>## Repos {#repos}</code> anywhere moves the block there. The log stays at the end of the file but opens from the task's ⋯ menu, not as a card.</span>
       </section>
 
       <section style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px" aria-label="Old file">
@@ -96,14 +96,15 @@ Parser fix done.
 
 <span class="sec">## Log</span>
 - 2026-11-20T15:10Z user created</pre>
-        <span class="ann">Plan and Log are found by name, as today. Notes is a free section. Ochre never rewrites this file just to add markers; a new task gets <code>{#plan}</code> and <code>{#log}</code> from the start.</span>
+        <span class="ann">Plan and Log are found by name, and so is a section called Description. Notes stays a free section, and the page shows an empty Description card at the top until one is written; saving it adds <code>## Description {#description}</code> above the plan and changes nothing else. Ochre never rewrites this file just to add markers; a new task gets <code>{#description}</code>, <code>{#plan}</code> and <code>{#log}</code> from the start, and no Notes until an agent writes one.</span>
 
         <h2 class="h3" style="margin-top: 12px">Markers</h2>
         <table>
           <thead><tr><th>In the heading</th><th>Means</th></tr></thead>
           <tbody>
+            <tr><td><code>{#description}</code></td><td>The description: first under the title, never removed</td></tr>
             <tr><td><code>{#plan}</code></td><td>The plan; steps keep their ids</td></tr>
-            <tr><td><code>{#log}</code></td><td>The log; only the host appends</td></tr>
+            <tr><td><code>{#log}</code></td><td>The log; only the host appends; opens from the task's ⋯ menu</td></tr>
             <tr><td><code>{#repos}</code> <code>{#agents}</code> <code>{#links}</code></td><td>Place that live block here</td></tr>
             <tr><td><code>{#terminals}</code> <code>{#apps}</code> …</td><td>Place a module's block here</td></tr>
             <tr><td><code>{.checklist}</code></td><td>Tick its items in place</td></tr>

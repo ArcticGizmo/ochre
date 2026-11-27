@@ -11,7 +11,7 @@
 <style>
 body{margin:0;background:#1b1a19}
 a{color:#e8974a}a:hover{color:#f0aa66}
-.app{min-height:900px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.app{min-height:1300px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
 .muted{color:#a39d96}
 .h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600;margin:0}
 .chip{font-size:11px;color:#a39d96;border:1px solid #3a3836;border-radius:4px;padding:0 6px;line-height:18px}
@@ -44,8 +44,8 @@ code{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;background:#2
           <h2 class="h3">Research</h2><span class="chip">folded</span>
           <div class="tools"><button class="ghost">Edit</button><button class="icon on" aria-label="Section options for Research" aria-expanded="true">⋯</button></div>
           <div class="menu" role="menu" aria-label="Research">
-            <button class="mi" role="menuitem">Edit</button>
             <button class="mi hi" role="menuitem">Rename…</button>
+            <button class="mi" role="menuitem">Edit</button>
             <button class="mi" role="menuitem">Move up</button>
             <button class="mi" role="menuitem">Move down</button>
             <div class="hr"></div>
@@ -56,7 +56,7 @@ code{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;background:#2
           </div>
         </div>
         <div style="height: 270px"></div>
-        <span class="ann">A free section. Start folded and Checklist set <code>{.collapsed}</code> and <code>{.checklist}</code> on its heading. Moving is by menu for now; drag handles could come later.</span>
+        <span class="ann">A free section: the only kind with Remove…. Start folded and Checklist set <code>{.collapsed}</code> and <code>{.checklist}</code> on its heading. Move up and Move down step past the sections on the page, never the pinned description or the log; on the last section Move down is off.</span>
       </section>
 
       <section style="display: flex; flex-direction: column; gap: 8px" aria-label="Plan menu">
@@ -69,12 +69,24 @@ code{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;background:#2
             <button class="mi" role="menuitem">Move down</button>
             <div class="hr"></div>
             <button class="mi" role="menuitemcheckbox" aria-checked="false"><span style="width: 10px"></span> Start folded</button>
-            <div class="hr"></div>
-            <button class="mi dis" role="menuitem" aria-disabled="true" title="The plan holds the steps agents check; it can be renamed or moved, not removed">Remove (the plan stays)</button>
           </div>
         </div>
-        <div style="height: 200px"></div>
-        <span class="ann">The plan and the log can be renamed, moved and folded, never removed. A placed block (Agents) has “Return to default place” instead of Remove: it takes the marker heading out, nothing else.</span>
+        <div style="height: 150px"></div>
+        <span class="ann">Ochre's own sections have no Remove at all. The plan and a placed block (Agents) can be renamed, moved and folded; a placed block goes back to its default place only by deleting its heading in the file.</span>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 8px" aria-label="Description menu">
+        <div class="head">
+          <h2 class="h3">Description</h2><span class="chip">description</span>
+          <div class="tools"><button class="ghost">Edit</button><button class="icon on" aria-label="Section options for Description" aria-expanded="true">⋯</button></div>
+          <div class="menu" role="menu" aria-label="Description">
+            <button class="mi" role="menuitem">Rename…</button>
+            <button class="mi" role="menuitem">Edit</button>
+            <button class="mi" role="menuitemcheckbox" aria-checked="false"><span style="width: 10px"></span> Start folded</button>
+          </div>
+        </div>
+        <div style="height: 110px"></div>
+        <span class="ann">The description is pinned first, so it has no Move either. Renaming keeps <code>{#description}</code>; no other section can be called Description, Plan or Log.</span>
       </section>
     </div>
 
@@ -97,11 +109,38 @@ code{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;background:#2
         <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #3a3836"><button class="btn">Cancel</button><button class="btn danger-btn">Remove section</button></div>
       </div>
       <span class="ann">Removing text is destructive, so it's confirmed and the dialog says what goes. Open choice: keep removed sections in a trash like deleted tasks, so they can be restored.</span>
+
+      <section style="display: flex; flex-direction: column; gap: 8px" aria-label="Task menu">
+        <h2 class="h3" style="color: #e8e4df">The task's ⋯ menu</h2>
+        <div class="head" style="justify-content: flex-end">
+          <button class="icon on" aria-label="More actions" aria-expanded="true">⋯</button>
+          <div class="menu" role="menu" aria-label="More actions">
+            <button class="mi hi" role="menuitem"><span style="flex: 1">Log</span><span class="muted" style="font-size: 12px">6</span></button>
+            <div class="hr"></div>
+            <button class="mi danger" role="menuitem">Delete task…</button>
+          </div>
+        </div>
+        <div style="height: 80px"></div>
+      </section>
+
+      <div class="card" role="dialog" aria-modal="true" aria-labelledby="log-title">
+        <div style="padding: 16px 20px 0"><h2 id="log-title" style="margin: 0; font-size: 17px; font-weight: 600">Log · T-0042</h2></div>
+        <ul style="list-style: none; margin: 0; padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 4px; font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px; color: #a39d96">
+          <li>2026-11-27T10:05Z user ticked item 1 in Acceptance criteria</li>
+          <li>2026-11-27T09:58Z user added section Open questions</li>
+          <li>2026-11-27T09:51Z session 4a7cc5b2 added a note</li>
+          <li>2026-11-27T09:40Z session 4a7cc5b2 checked p2</li>
+          <li>2026-11-27T09:22Z session 4a7cc5b2 checked p1</li>
+          <li>2026-11-27T09:12Z user created</li>
+        </ul>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #3a3836"><button class="btn" style="background: #e8974a; border-color: #e8974a; color: #1b1a19; font-weight: 600">Close</button></div>
+      </div>
+      <span class="ann">The log is a record to look up, so it opens here, newest first, instead of taking a card on the page. A long log scrolls inside the dialog. In the file it stays as <code>## Log {#log}</code>, written only by Ochre.</span>
     </div>
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

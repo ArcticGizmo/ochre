@@ -16,6 +16,9 @@ internal static class TaskApi
     private const int MaxNotes = 100_000;
     private const int MaxRepos = 20;
 
+    // The page recognises this refusal by its opening words and offers to overwrite or discard (ui/src/tasks/sections.tsx).
+    private const string SectionConflict = "This section changed while you were editing it (an agent, another window or an editor). Save yours over it, or discard yours to see theirs.";
+
     public static void Register(BridgeDispatcher bridge, TaskStore store, ParkCoordinator parking)
     {
         var j = AppJson.Default;
@@ -105,6 +108,7 @@ internal static class TaskApi
             if (r.Text.Length > MaxNotes) throw new BridgeRejectException("the text is too long");
             var current = doc.Sections.FirstOrDefault(s => SameName(s.Name, r.Name))?.Body ?? "";
             if (Normalised(r.Text) == Normalised(current)) return null;
+            if (r.Expected is { } expected && Normalised(expected) != Normalised(current)) throw new BridgeRejectException(SectionConflict);
             doc.SetSectionBody(r.Name, r.Text);
             return $"edited {Called(r.Name)}";
         }));

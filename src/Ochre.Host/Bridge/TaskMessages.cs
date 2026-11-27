@@ -101,7 +101,8 @@ public sealed record UpdateTaskRequest(string Id, string? Title, IReadOnlyList<s
 
 // Sections are named by their heading (case doesn't matter); an empty name is the untitled text at the top.
 
-public sealed record SectionTextRequest(string Id, string Name, string Text);
+/// <param name="Expected">The text the edit started from; the save is refused if the section no longer has it. Null overwrites.</param>
+public sealed record SectionTextRequest(string Id, string Name, string Text, string? Expected);
 
 /// <param name="SectionId">A reserved id (<c>plan</c>, <c>agents</c>, a module's) to place that block; absent for text.</param>
 /// <param name="After">The section to add it after; empty for the top; absent for just before the log.</param>

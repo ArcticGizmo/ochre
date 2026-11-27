@@ -2949,6 +2949,51 @@ summary .section-chip {
   color: var(--muted);
 }
 
+/* A free section being edited (ui/src/tasks/LiveEditor.tsx). */
+.live-editor {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.live-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.live-toolbar button {
+  min-width: 32px;
+  padding: 2px 8px;
+  font-size: 13px;
+  background: none;
+  border: 1px solid transparent;
+}
+
+.live-toolbar button:hover {
+  border-color: var(--line);
+}
+
+.split-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  border-radius: 6px;
+}
+
+.split-prompt .actions {
+  margin-top: 0;
+}
+
 .warn-line {
   font-size: 12.5px;
   color: var(--warn);

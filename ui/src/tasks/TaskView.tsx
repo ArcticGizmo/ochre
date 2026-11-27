@@ -12,7 +12,7 @@ import { LinkSuggestions } from '../sessions/OutsideSessions';
 import type { AppContext, FolderStatuses, TaskSectionProps } from '../modules';
 import { TaskFolders } from '../worktrees/TaskFolders';
 import { agentStatus, agentWord, ParkNote, sessionName, stateLabel, states, when } from './present';
-import { chipsFor, FreeSection, SectionHeading, SectionShell } from './sections';
+import { chipsFor, FreeSection, SectionHeading, SectionShell, type SplitPart } from './sections';
 
 interface Props {
   id: string;
@@ -92,7 +92,18 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   const update = (fields: { title?: string; repos?: string[] }) => run(request('tasks.update', { id, title: fields.title ?? null, repos: fields.repos ?? null }));
 
   // Throws, so the editor can keep the draft and show why it was refused.
-  const setText = async (name: string, text: string) => setTask(await request('tasks.setSectionText', { id, name, text }));
+  const setText = async (name: string, text: string, expected: string | null) => setTask(await request('tasks.setSectionText', { id, name, text, expected }));
+
+  // The new sections go in first and the original keeps its text until they're all in, so a failure part way leaves
+  // text in two places rather than losing any.
+  const split = async (name: string, before: string, parts: SplitPart[], expected: string) => {
+    let after = name;
+    for (const part of parts) {
+      setTask(await request('tasks.addSection', { id, name: part.name, sectionId: null, classes: null, after, text: part.text }));
+      after = part.name;
+    }
+    await setText(name, before, expected);
+  };
 
   function chooseState(s: TaskStateDto) {
     if (!task || s === task.state) return;
@@ -251,7 +262,8 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
           section={s}
           chips={chipsFor(s, false)}
           agentChanged={task.agentChangedNotes && s.name.trim().toLowerCase() === 'notes'}
-          onSave={s.kind === 'free' ? (text) => setText(s.name, text) : undefined}
+          onSave={s.kind === 'free' ? (text, expected) => setText(s.name, text, expected) : undefined}
+          onSplit={s.kind === 'free' ? (before, parts, expected) => split(s.name, before, parts, expected) : undefined}
         />,
       );
     });

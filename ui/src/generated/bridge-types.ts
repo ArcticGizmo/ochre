@@ -566,6 +566,7 @@ export interface SectionTextRequest {
   id: string;
   name: string;
   text: string;
+  expected: string | null;
 }
 
 export interface SendPromptRequest {

@@ -601,6 +601,11 @@ Planned 2026-11-27 with the user, after the M6 hand run showed a `##` typed in t
 
 - CodeMirror 6 pinned and lazy-loaded, in live-preview mode (syntax shown only on the cursor's line), in Ochre's colours. The toolbar offers H3 and H4 only; typing `#` or `##` at a line start asks to split into a new section after this one or demote to `###`.
 - One section edits at a time; Ctrl+S saves, Esc cancels. A save names the section text it started from, and a changed one asks, as the file editor does.
+- Done 2026-11-27; see `docs/testing/task-sections-testing.md`. Decisions made while building:
+  - **CodeMirror 6, pinned**: `@codemirror/state` 6.7.6, `view` 6.43.15, `commands` 6.11.1, `language` 6.13.1, `lang-markdown` 6.5.2, `@lezer/highlight` 1.2.5 and `@lezer/markdown` 1.8.1, each at least two weeks old. Four transitive packages a day or ten old are held back with `overrides` in the new `ui/pnpm-workspace.yaml` (pnpm 12 no longer reads them from `package.json`). Its chunk is 491 KB, loaded on first Edit; most of it is the HTML, CSS and JavaScript grammars `lang-markdown` brings for code blocks.
+  - **Live preview is decorations only** (`ui/src/tasks/LiveEditor.tsx`): heading, emphasis, code, strikethrough and link marks are hidden off the lines a cursor or selection touches, bullets become •, task boxes ☐ and ☑. The document is never rewritten.
+  - **`#` and `##` lines are caught as they're typed**, in a bar under the editor: split (all of them at once, in order, after this section) or demote to `###` (an edit in the editor, so undo brings it back). Save is off until one is chosen. Splitting adds the new sections first and changes the original last, so a failure part way leaves text in two places rather than none.
+  - **A conflict is a refusal the page recognises** by its opening words (`TaskApi.SectionConflict`): "Save mine over it" resends without the expected text; "Discard mine" closes the editor.
 
 ### Slice 4: managing sections
 

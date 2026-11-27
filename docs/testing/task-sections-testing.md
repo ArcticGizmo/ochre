@@ -67,6 +67,23 @@ The redirect is decided in two places.
 
 Checked by Claude 2026-11-27 in a headless host on a throwaway profile (`OCHRE_PROFILE=sectest`) with the file above: the layout, the chips, the fold, the duplicate warning, a `##` refused with the draft kept, and a `###` save that changed only Context's lines (diffed). Not checked: sprig placement (no slot in the throwaway profile) and every row on a real screen.
 
+## Slice 3: editing in place
+
+| Try | Before | After |
+|---|---|---|
+| Edit on a section | A plain textarea | An editor with a toolbar (H3, H4, B, I, code, Link, List, Checklist) and the text drawn rendered: bullets as •, `[x]` as ☑, bold as bold, headings large |
+| Move the cursor onto a line | | That line shows its markdown as typed (`- `, `**`, `###`); the others stay rendered |
+| Select lines, press List, then List again | | `- ` added to each, then taken off |
+| Ctrl+B with a word selected; Ctrl+Z | | Wrapped in `**`; undone |
+| Type a line `## Risks` with text under it | Saving refused it | A bar: "A # or ## line starts a new section", with Split into a new section, “Risks” and Make it a ### heading; Save is off |
+| Split | | Risks appears as its own section after this one, with the text that was under it; in the file, only those lines and the log changed |
+| Type `## Risks` again, Make it a ### heading, then Ctrl+Z | | It becomes `### Risks`; undo brings `##` and the bar back |
+| Edit a section, change it in the file in a text editor, then Save | Saved over the other change | "This section changed while you were editing it…" with Save mine over it and Discard mine; the file still has the other change until you choose |
+| Esc while editing | | Closes without saving |
+| Light theme (☀ in the title bar) | | The editor follows it |
+
+Checked by Claude 2026-11-27 in a headless host on the throwaway profile: the rendered lines and the raw cursor line (captured), the split bar, a split that added Risks after Open questions with only those lines changed (diffed), a conflict refused with the file untouched, and Save mine over it. Not checked: the toolbar buttons and keys by hand, the light theme, and anything on a real screen.
+
 ## Checks from slice 1
 
 Checked by Claude 2026-11-27: the 45 cases in `TaskSectionTests` (round trips in LF and CRLF, one section changing at a time, refusals changing nothing, moves and removes) and the full suite (731 passing). In a headless dev host, New task with the description `# A heading that would start a section` showed the refusal in the dialog and wrote no task file. The other rows are for a person: the page doesn't show sections yet, so most of what slice 1 adds is only visible in the file.

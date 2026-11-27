@@ -1,18 +1,37 @@
 import { ErrorBoundary } from '../../ErrorBoundary';
-import type { FolderStatusProps, ModuleUi } from '../types';
+import type { AppContext, FolderStatusProps, ModuleUi } from '../types';
+import { folderChanges, useChanges } from './changes';
 import { FilesView, filesParam } from './FilesView';
 
-/** On the task's own page: a link that opens the folder in the Files view. */
-function FilesLink({ taskId, path, ctx }: FolderStatusProps) {
-  if (!ctx) return null;
+/** On the task's own page: links that open the folder in the Files view, on its tree or on its changes. */
+function FolderLinks({ taskId, path, ctx }: FolderStatusProps) {
+  return ctx ? <Links taskId={taskId} path={path} ctx={ctx} /> : null;
+}
+
+function Links({ taskId, path, ctx }: { taskId: string; path: string; ctx: AppContext }) {
+  const count = folderChanges(useChanges(taskId).folders, path)?.changes.length ?? 0;
   return (
-    <button className="link git-graph-link" title="Browse and edit this folder's files" onClick={() => ctx.showView('files', filesParam({ task: taskId, folder: path, at: Date.now() }))}>
-      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-        <path d="M3 1.5h5l3 3v8H3z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-        <path d="M8 1.5v3h3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-      </svg>
-      Files
-    </button>
+    <>
+      <button className="link git-graph-link" title="Browse and edit this folder's files" onClick={() => ctx.showView('files', filesParam({ task: taskId, folder: path, side: 'files', at: Date.now() }))}>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M3 1.5h5l3 3v8H3z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M8 1.5v3h3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+        </svg>
+        Files
+      </button>
+      {count > 0 && (
+        <button
+          className="link git-graph-link"
+          title="What changed in this folder since its last commit, as diffs"
+          onClick={() => ctx.showView('files', filesParam({ task: taskId, folder: path, side: 'changes', at: Date.now() }))}
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <path d="M4 2v6M1 5h6M7.5 11h5.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </svg>
+          Changes ({count})
+        </button>
+      )}
+    </>
   );
 }
 
@@ -27,5 +46,5 @@ export const editorUi: ModuleUi = {
       </ErrorBoundary>
     ),
   },
-  FolderStatus: FilesLink,
+  FolderStatus: FolderLinks,
 };

@@ -29,16 +29,28 @@ export interface Tab {
   disk: { version: string; by: string | null } | null;
   /** The text on disk, shown against the buffer while comparing. */
   compare: { text: string } | null;
+  /** Shown as a diff against HEAD: the file's text there, once read. */
+  head: HeadSide | null;
   mdMode: MdMode;
   viewState: editor.ICodeEditorViewState | null;
   reveal: { line: number; at: number } | null;
   closed: boolean;
 }
 
+/** A diff's left side. `file` is null until `editor.head` answers; `error` when it refused. */
+export interface HeadSide {
+  file: EditorFileDto | null;
+  error: string | null;
+}
+
 interface TaskTabs {
   tabs: Tab[];
   active: string | null;
+  /** The sidebar's tab. */
+  side: SideTab;
 }
+
+export type SideTab = 'files' | 'changes';
 
 export interface FolderList {
   list: EditorFileListDto | null;
@@ -71,8 +83,28 @@ export const tabKey = (folder: string, path: string) => `${lower(folder)}\n${pat
 export const leaf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 export const isMarkdown = (path: string) => /\.(md|markdown|mdx)$/i.test(path);
 
-const empty: TaskTabs = { tabs: [], active: null };
+const empty: TaskTabs = { tabs: [], active: null, side: 'files' };
 export const tabsOf = (taskId: string): TaskTabs => byTask.get(taskId) ?? empty;
+const tasksTabs = (taskId: string): TaskTabs => {
+  let t = byTask.get(taskId);
+  if (!t) byTask.set(taskId, (t = { tabs: [], active: null, side: 'files' }));
+  return t;
+};
+
+export function setSide(taskId: string, side: SideTab) {
+  const t = tasksTabs(taskId);
+  if (t.side === side) return;
+  t.side = side;
+  emit();
+}
+
+// One layout for every diff in this window, as the user last chose it.
+let inline = false;
+export const diffInline = () => inline;
+export function setDiffInline(value: boolean) {
+  inline = value;
+  emit();
+}
 export const activeTab = (taskId: string): Tab | null => {
   const t = byTask.get(taskId);
   return t?.tabs.find((x) => x.key === t.active) ?? null;
@@ -85,9 +117,9 @@ export function setAuthorGuess(fn: (taskId: string) => string | null) {
   guessAuthor = fn;
 }
 
-export function openFile(taskId: string, folder: string, path: string, line?: number) {
-  let t = byTask.get(taskId);
-  if (!t) byTask.set(taskId, (t = { tabs: [], active: null }));
+/** Opens a file in a tab, or shows its tab; with `diff`, as a diff against HEAD. */
+export function openFile(taskId: string, folder: string, path: string, line?: number, diff = false) {
+  const t = tasksTabs(taskId);
   const key = tabKey(folder, path);
   let tab = t.tabs.find((x) => x.key === key);
   if (!tab) {
@@ -107,6 +139,7 @@ export function openFile(taskId: string, folder: string, path: string, line?: nu
       saving: false,
       disk: null,
       compare: null,
+      head: null,
       mdMode: isMarkdown(path) ? 'split' : 'source',
       viewState: null,
       reveal: null,
@@ -118,7 +151,53 @@ export function openFile(taskId: string, folder: string, path: string, line?: nu
   }
   t.active = key;
   if (line) tab.reveal = { line, at: Date.now() };
+  if (diff && !tab.head) void showHead(tab);
   emit();
+}
+
+/** Shows the tab as a diff against the file's text at HEAD, or goes back to the plain editor. */
+export function toggleHead(tab: Tab) {
+  if (tab.head) {
+    tab.head = null;
+    emit();
+  } else void showHead(tab);
+}
+
+async function showHead(tab: Tab) {
+  const side: HeadSide = tab.head ?? { file: null, error: null };
+  tab.head = side;
+  emit();
+  try {
+    const file = await request('editor.head', { taskId: tab.taskId, folder: tab.folder, path: tab.path });
+    // A later toggle replaced or dropped this side.
+    if (tab.head !== side) return;
+    if (side.file?.text !== file.text || side.file?.problem !== file.problem) side.file = file;
+    side.error = null;
+  } catch (e) {
+    if (tab.head !== side) return;
+    side.error = e instanceof Error ? e.message : String(e);
+  }
+  emit();
+}
+
+/** HEAD may have moved (an agent committed): read the left side of each of the task's diffs again. */
+function refreshHeads(taskId: string) {
+  for (const tab of tabsOf(taskId).tabs) {
+    if (!tab.head?.file) continue;
+    const side = tab.head;
+    request('editor.head', { taskId: tab.taskId, folder: tab.folder, path: tab.path })
+      .then((file) => {
+        if (tab.head !== side || (side.file?.text === file.text && side.file?.problem === file.problem)) return;
+        side.file = file;
+        emit();
+      })
+      .catch((e: unknown) => {
+        // Committed, so nothing to compare any more: show the file itself. Anything else keeps what's shown.
+        if (tab.head !== side || !String(e instanceof Error ? e.message : e).includes('no changes since HEAD')) return;
+        tab.head = null;
+        emit();
+      });
+  }
 }
 
 export function activate(taskId: string, key: string) {
@@ -347,7 +426,11 @@ function wire() {
   if (wired) return;
   wired = true;
   on('editor.changed', onChanged);
-  window.addEventListener('focus', refreshOpenLists);
+  on('editor.changesStale', (e) => refreshHeads(e.taskId));
+  window.addEventListener('focus', () => {
+    refreshOpenLists();
+    byTask.forEach((_, id) => refreshHeads(id));
+  });
   registerUnsaved({
     files: () =>
       allTabs()

@@ -128,6 +128,10 @@ export interface EditorChangedEvent {
   version: string;
 }
 
+export interface EditorChangesStaleEvent {
+  taskId: string;
+}
+
 export interface EditorFileDto {
   folder: string;
   path: string;
@@ -158,6 +162,8 @@ export interface EditorFolderChangesDto {
   git: boolean;
   changes: EditorChangeDto[];
   truncated: boolean;
+  branch: string | null;
+  head: string | null;
 }
 
 export interface EditorFolderRequest {
@@ -947,4 +953,5 @@ export interface Events {
   'terminals.changed': Empty;
   'roost.changed': RoostChangedEvent;
   'editor.changed': EditorChangedEvent;
+  'editor.changesStale': EditorChangesStaleEvent;
 }

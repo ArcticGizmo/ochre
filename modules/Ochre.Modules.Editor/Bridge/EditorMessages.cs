@@ -21,6 +21,7 @@ namespace Ochre.Modules.Editor.Bridge;
 [JsonSerializable(typeof(EditorLocateDto))]
 [JsonSerializable(typeof(EditorWatchRequest))]
 [JsonSerializable(typeof(EditorChangedEvent))]
+[JsonSerializable(typeof(EditorChangesStaleEvent))]
 internal sealed partial class EditorJson : JsonSerializerContext;
 
 // Bridge shapes for the editor (M6, ADR 0015). Every call names a task and one of its folders; paths are relative to
@@ -76,7 +77,9 @@ public sealed record EditorTaskRequest(string TaskId);
 public sealed record EditorChangeDto(string Path, string? OrigPath, string Status, int? Added, int? Removed, bool Binary);
 
 /// <param name="Git">The folder is in a git checkout; otherwise it has no changes to list.</param>
-public sealed record EditorFolderChangesDto(string Folder, bool Missing, bool Git, IReadOnlyList<EditorChangeDto> Changes, bool Truncated);
+/// <param name="Branch">The checked-out branch; null when detached or not in git.</param>
+/// <param name="Head">HEAD's commit hash; null before the first commit or not in git.</param>
+public sealed record EditorFolderChangesDto(string Folder, bool Missing, bool Git, IReadOnlyList<EditorChangeDto> Changes, bool Truncated, string? Branch, string? Head);
 
 /// <param name="Path">An absolute path, as an agent's tool call names it.</param>
 public sealed record EditorLocateRequest(string TaskId, string Path);
@@ -90,3 +93,6 @@ public sealed record EditorWatchRequest(IReadOnlyList<EditorFileRequest> Files);
 /// <summary>A file some window has open changed on disk.</summary>
 /// <param name="Version">Its version now; empty when it's gone. A window that just saved that version can ignore it.</param>
 public sealed record EditorChangedEvent(string TaskId, string Folder, string Path, string Version);
+
+/// <summary>An agent on the task finished a turn, so its Changes list is worth asking for again.</summary>
+public sealed record EditorChangesStaleEvent(string TaskId);

@@ -120,14 +120,16 @@ internal static class EditorApi
 
     private static EditorFolderChangesDto FolderChanges(string folder, ChangesCache changes)
     {
-        if (!Directory.Exists(folder)) return new EditorFolderChangesDto(folder, true, false, [], false);
-        if (changes.Get(folder) is not { } list) return new EditorFolderChangesDto(folder, false, false, [], false);
+        if (!Directory.Exists(folder)) return new EditorFolderChangesDto(folder, true, false, [], false, null, null);
+        if (changes.Get(folder) is not { } list) return new EditorFolderChangesDto(folder, false, false, [], false, null, null);
         return new EditorFolderChangesDto(
             folder,
             false,
             true,
             list.Changes.Select(c => new EditorChangeDto(c.Path, c.OrigPath, c.Letter, c.Added, c.Removed, c.Binary)).ToList(),
-            list.Truncated);
+            list.Truncated,
+            list.Branch,
+            list.Head);
     }
 
     private static EditorFileDto Dto(string folder, string path, TextFileRead read) => new(
@@ -166,4 +168,6 @@ internal sealed class ChangesCache
     }
 
     public void Forget(string folder) => _entries.TryRemove(folder, out _);
+
+    public void Clear() => _entries.Clear();
 }

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { EditorFileListDto } from '../../bridge';
+import { letterClass, letterName } from './changes';
 import { folderList, isExpanded, leaf, toggleDir } from './store';
 
 interface Dir {
@@ -131,7 +132,11 @@ function DirRows({
           <button key={p} type="button" className={p === active ? 'ft-row ft-file on' : 'ft-row ft-file'} style={pad} title={p} onClick={() => onOpen(folder, p)}>
             <span className="ft-chev" aria-hidden="true" />
             <span className="ft-name">{leaf(p)}</span>
-            {letter && <span className={`ft-letter letter-${letter === '?' ? 'u' : letter.toLowerCase()}`}>{letter}</span>}
+            {letter && (
+              <span className={`ft-letter ${letterClass(letter)}`} title={letterName(letter)}>
+                {letter}
+              </span>
+            )}
           </button>
         );
       })}

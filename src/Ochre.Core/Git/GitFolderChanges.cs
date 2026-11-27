@@ -20,7 +20,9 @@ internal sealed record GitFolderChange(
     bool Binary);
 
 /// <param name="Root">The repo root the folder is in.</param>
-internal sealed record GitFolderChangeList(string Root, IReadOnlyList<GitFolderChange> Changes, bool Truncated);
+/// <param name="Branch">The checked-out branch; null when detached.</param>
+/// <param name="Head">HEAD's commit hash; null before the first commit.</param>
+internal sealed record GitFolderChangeList(string Root, IReadOnlyList<GitFolderChange> Changes, bool Truncated, string? Branch, string? Head);
 
 /// <summary>
 /// What changed in a task folder since HEAD, with line counts, for the editor's Changes list (M6), and the text of a
@@ -39,17 +41,19 @@ internal static class GitFolderChanges
     {
         if (GitCheckoutScanner.FindRoot(folder) is not { } root) return null;
         // Every file of an untracked folder, so each can be opened; the cap below keeps a stray build folder in check.
-        var status = GitRunner.Run(folder, TimeoutMs, "--no-optional-locks", "status", "--porcelain=v2", "-z", "--untracked-files=all");
+        var status = GitRunner.Run(folder, TimeoutMs, "--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all");
         if (status.Exit != 0) return null;
 
         var prefix = Prefix(root, folder);
         var counts = Numstat(folder);
+        var parsed = GitStatusReader.ParseStatusV2Z(status.Stdout);
+        var head = HeadOid(status.Stdout);
         var list = new List<GitFolderChange>();
         var untrackedCounted = 0;
-        foreach (var c in GitStatusReader.ParseStatusV2Z(status.Stdout).Changes)
+        foreach (var c in parsed.Changes)
         {
             if (Under(prefix, c.Path) is not { } path) continue;
-            if (list.Count == MaxChanges) return new GitFolderChangeList(root, list, true);
+            if (list.Count == MaxChanges) return new GitFolderChangeList(root, list, true, parsed.Branch, head);
 
             int? added = null, removed = null;
             var binary = false;
@@ -68,7 +72,20 @@ internal static class GitFolderChanges
             }
             list.Add(new GitFolderChange(path, c.OrigPath is { } o ? Under(prefix, o) : null, c.Path, c.OrigPath, GitStatusReader.Letter(c), c.Untracked, added, removed, binary));
         }
-        return new GitFolderChangeList(root, list, false);
+        return new GitFolderChangeList(root, list, false, parsed.Branch, head);
+    }
+
+    // "# branch.oid <hash>", or "(initial)" before the first commit.
+    internal static string? HeadOid(string statusZ)
+    {
+        const string oid = "# branch.oid ";
+        foreach (var record in statusZ.Split('\0'))
+        {
+            if (!record.StartsWith(oid, StringComparison.Ordinal)) continue;
+            var hash = record[oid.Length..];
+            return hash.Length >= 7 && hash.All(char.IsAsciiHexDigit) ? hash : null;
+        }
+        return null;
     }
 
     /// <summary>

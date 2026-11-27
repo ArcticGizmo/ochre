@@ -525,6 +525,14 @@ Slice 1 is host-only and needs nothing else. Slices 2 to 5 are UI and share one 
 - The Files view's sidebar gets a **Changes (N)** tab beside the tree: `editor.changes` grouped by folder, each file with its status letter and +/- counts, refreshed on window focus and on `git.changed`.
 - A changed file opens as a diff against HEAD in Monaco's diff editor (side by side, or inline when the view is narrow); the right side is the file on disk and edits save like any tab. Untracked files diff against empty; a deleted file shows its HEAD text, read-only; binary and oversized files say so.
 - The task page shows the count beside its folders ("Changes (12)"), opening the view on Changes.
+- Done 2026-11-27; see `docs/testing/m6-changes-testing.md`. Decisions made while building:
+  - **The list refreshes on the editor's own event.** `TurnWatcher` moved from the git module into Core (`Ochre.Core.Sessions`); the editor module uses it to clear its 3-second change cache and broadcast `editor.changesStale {taskId}` when an agent's turn ends. Listening to `git.changed` instead could have read a list cached a moment before, and wouldn't fire with the git module off. Saves and `editor.changed` refresh it too, after a 300 ms settle.
+  - **`editor.changes` carries each folder's branch and HEAD hash** (`git status --branch` already reads them), for the group headers and the diff's "HEAD 3d81f60" label, so the editor needn't ask the git module.
+  - **One store for changes** (`ui/src/modules/editor/changes.ts`), shared by the Files view, the tree's letters and the task page's links, like `useGitStatus`.
+  - **A diff is a tab's mode**, not a separate tab: the same Monaco model sits behind the plain editor and the diff's right side, so Open file and Compare with HEAD switch without losing edits. A changed-on-disk Compare takes precedence while it's open. The diff's left side is read again on focus and on `editor.changesStale`; when the file has no changes any more (committed), the tab goes back to the plain editor.
+  - **Side by side or inline is one choice per window.** Monaco goes inline below 700 px by itself (`DIFF_INLINE_BELOW`), and the two-side header hides with it.
+  - **Monaco's gutter revert arrow is off**: reverting hunks belongs with hunk staging, which isn't in M6.
+  - Conflicted files (`U`) are coloured as a danger, not as added.
 
 ### Slice 4: diffs in the git graph
 

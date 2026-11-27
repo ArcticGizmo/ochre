@@ -1547,6 +1547,7 @@ button.link.git-graph-link {
   gap: 4px;
   font-size: 13px;
   color: var(--accent-text);
+  white-space: nowrap;
 }
 
 /* The git module's Git view: refs rail, virtualised commit rows with their lanes, details. */
@@ -3263,11 +3264,12 @@ button.link.roost-switch {
 }
 
 .letter-a,
-.letter-u {
+.letter-new {
   color: #86b572;
 }
 
-.letter-d {
+.letter-d,
+.letter-conflict {
   color: #e8877d;
 }
 
@@ -3275,6 +3277,100 @@ button.link.roost-switch {
   margin: 2px 0;
   padding-left: 26px;
   font-size: 12px;
+}
+
+.changes-list {
+  flex: 1;
+  overflow: auto;
+  padding: 6px 0;
+}
+
+.changes-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.changes-head-sub {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changes-item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  font-size: 13px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 4px 14px;
+  text-align: left;
+}
+
+.changes-item:hover {
+  background: var(--panel);
+}
+
+.changes-item.on {
+  background: var(--raised);
+}
+
+.changes-letter {
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.changes-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.changes-dir {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+.changes-counts {
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.changes-plus {
+  color: #86b572;
+}
+
+.changes-minus {
+  color: #e8877d;
+}
+
+.changes-note {
+  font-size: 12px;
+  padding: 12px 14px 0;
+  margin: 0;
+}
+
+.files-nav-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .files-main {

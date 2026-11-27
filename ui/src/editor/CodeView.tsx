@@ -82,6 +82,15 @@ export function CodeView({ model, readOnly, viewState, onViewState, reveal, onSa
   return <div className="code-view" ref={host}>{!m && <p className="empty code-loading">Loading the editor…</p>}</div>;
 }
 
+/** Below this width a side-by-side diff shows inline instead; a header over the two sides should hide too. */
+export const DIFF_INLINE_BELOW = 700;
+
+/** Moves between a diff's changes. */
+export interface DiffNav {
+  next: () => void;
+  previous: () => void;
+}
+
 interface DiffViewProps {
   /** The left side's text; read-only. */
   original: string;
@@ -91,15 +100,25 @@ interface DiffViewProps {
   readOnly: boolean;
   sideBySide: boolean;
   onSave?: () => void;
+  /** Set while the view is up, for change navigation buttons outside it. */
+  nav?: { current: DiffNav | null };
+  /** How many changes there are, and how many start at or above the cursor (0: before the first). */
+  onChanges?: (count: number, current: number) => void;
+  /** The cursor on the right side. */
+  onCursor?: (line: number, column: number) => void;
 }
 
 /** Monaco's diff editor: what changed from `original` to `modified`. */
-export function DiffView({ original, modified, language, readOnly, sideBySide, onSave }: DiffViewProps) {
+export function DiffView({ original, modified, language, readOnly, sideBySide, onSave, nav, onChanges, onCursor }: DiffViewProps) {
   const m = useMonaco();
   const host = useRef<HTMLDivElement>(null);
   const ed = useRef<editor.IStandaloneDiffEditor | null>(null);
   const save = useRef(onSave);
   save.current = onSave;
+  const report = useRef(onChanges);
+  report.current = onChanges;
+  const cursor = useRef(onCursor);
+  cursor.current = onCursor;
 
   useEffect(() => {
     if (!m || !host.current) return;
@@ -108,11 +127,29 @@ export function DiffView({ original, modified, language, readOnly, sideBySide, o
       originalEditable: false,
       renderSideBySide: sideBySide,
       useInlineViewWhenSpaceIsLimited: true,
+      renderSideBySideInlineBreakpoint: DIFF_INLINE_BELOW,
+      // Reverting a hunk from the gutter waits for hunk staging (not in M6); edits are made by hand.
+      renderMarginRevertIcon: false,
+      renderGutterMenu: false,
       hideUnchangedRegions: { enabled: true, contextLineCount: 3, minimumLineCount: 6, revealLineCount: 20 },
     });
-    e.getModifiedEditor().addCommand(m.monaco.KeyMod.CtrlCmd | m.monaco.KeyCode.KeyS, () => save.current?.());
+    const right = e.getModifiedEditor();
+    right.addCommand(m.monaco.KeyMod.CtrlCmd | m.monaco.KeyCode.KeyS, () => save.current?.());
+    const tell = () => {
+      const changes = e.getLineChanges() ?? [];
+      const line = right.getPosition()?.lineNumber ?? 0;
+      report.current?.(changes.length, changes.filter((c) => Math.max(c.modifiedStartLineNumber, 1) <= line).length);
+    };
+    e.onDidUpdateDiff(tell);
+    right.onDidChangeCursorPosition((c) => {
+      tell();
+      cursor.current?.(c.position.lineNumber, c.position.column);
+    });
     ed.current = e;
+    const handle: DiffNav = { next: () => e.goToDiff('next'), previous: () => e.goToDiff('previous') };
+    if (nav) nav.current = handle;
     return () => {
+      if (nav?.current === handle) nav.current = null;
       e.dispose();
       ed.current = null;
     };

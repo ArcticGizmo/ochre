@@ -1,5 +1,6 @@
 using Ochre.Core.Bridge;
 using Ochre.Core.Modules;
+using Ochre.Core.Sessions;
 using Ochre.Modules.Editor.Bridge;
 
 namespace Ochre.Modules.Editor;
@@ -29,6 +30,7 @@ internal sealed class EditorModule : IModule
     public IReadOnlyList<EventContract> Events { get; } =
     [
         new("editor.changed", typeof(EditorChangedEvent)),
+        new("editor.changesStale", typeof(EditorChangesStaleEvent)),
     ];
 
     public IDisposable Start(IModuleContext context)
@@ -43,6 +45,21 @@ internal sealed class EditorModule : IModule
             context.Log);
         context.AddBridge(bridge => EditorApi.Register(bridge, context.Tasks, changes, watches));
         context.OnWindowClosed(watches.Remove);
-        return watches;
+        // An agent's edits rarely touch files a window has open, so its turn ending is what says the list moved.
+        var turns = new TurnWatcher(context.Sessions, taskId =>
+        {
+            changes.Clear();
+            context.Broadcast("editor.changesStale", new EditorChangesStaleEvent(taskId), EditorJson.Default.EditorChangesStaleEvent);
+        });
+        return new Both(watches, turns);
+    }
+
+    private sealed class Both(IDisposable a, IDisposable b) : IDisposable
+    {
+        public void Dispose()
+        {
+            b.Dispose();
+            a.Dispose();
+        }
     }
 }

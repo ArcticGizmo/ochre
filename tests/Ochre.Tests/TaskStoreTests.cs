@@ -42,6 +42,41 @@ public sealed class TaskStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_broken_on_disk_is_reported_kept_as_it_was_and_cleared_when_fixed()
+    {
+        var id = await _store.CreateAsync("Task", "user");
+        var path = Path.Combine(_root, "tasks", id + ".md");
+        var good = await File.ReadAllTextAsync(path);
+        var changes = 0;
+        _store.Changed += _ => Interlocked.Increment(ref changes);
+
+        // The closing --- of the frontmatter deleted in an editor.
+        var broken = good.Replace("---\n\n## Description", "\n## Description", StringComparison.Ordinal);
+        Assert.NotEqual(good, broken);
+        await File.WriteAllTextAsync(path, broken);
+        Assert.True(await Eventually(() => _store.FileProblem(id) is not null));
+
+        Assert.Contains("frontmatter", _store.FileProblem(id), StringComparison.Ordinal);
+        Assert.Equal("Task", _store.Get(id)!.Title);
+        Assert.True(changes > 0);
+        await Assert.ThrowsAsync<TaskFormatException>(() => _store.UpdateAsync(id, "user", d => d.AddItem("x")));
+        Assert.Equal(broken, await File.ReadAllTextAsync(path));
+
+        await File.WriteAllTextAsync(path, good);
+        Assert.True(await Eventually(() => _store.FileProblem(id) is null));
+    }
+
+    private static async Task<bool> Eventually(Func<bool> condition)
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            if (condition()) return true;
+            await Task.Delay(100);
+        }
+        return condition();
+    }
+
+    [Fact]
     public async Task An_edit_made_outside_Ochre_survives_the_next_write()
     {
         var id = await _store.CreateAsync("Task", "user");

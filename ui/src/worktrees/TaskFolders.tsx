@@ -3,7 +3,6 @@ import type { WorktreeDto } from '../bridge';
 import type { AppContext, FolderStatuses } from '../modules';
 import { PathText } from '../PathText';
 import { RemoveWorktreeDialog } from './RemoveWorktreeDialog';
-import { RepoPicker } from './RepoPicker';
 import { useWorktreeProviders } from './useWorktreeProviders';
 
 interface FolderStatusProps {
@@ -34,14 +33,14 @@ interface Props {
   onSaveRepos: (repos: string[]) => void;
 }
 
-/** The task's repos (editable) and the worktrees made for it, each with what the modules know about it. */
+/** The task's repos and the worktrees made for it, each with what the modules know about it. Repos are added from the card's + (AddRepoDialog). */
 export function TaskFolders({ taskId, repos, worktrees, statuses, ctx, onSaveRepos }: Props) {
   const [removing, setRemoving] = useState<WorktreeDto | null>(null);
   const providers = useWorktreeProviders();
 
   return (
     <div className="repos">
-      {repos.length === 0 && <p className="empty">No repos. Agents need one to start in.</p>}
+      {repos.length === 0 && <p className="empty">No repos yet. Agents need one to start in: add one with +.</p>}
       <ul className="plain">
         {repos.map((r) => (
           <li key={r}>
@@ -69,12 +68,6 @@ export function TaskFolders({ taskId, repos, worktrees, statuses, ctx, onSaveRep
           </li>
         ))}
       </ul>
-      <RepoPicker
-        repos={repos}
-        known={[...new Set(ctx.tasks.filter((t) => t.id !== taskId).flatMap((t) => t.repos))]}
-        onAdd={(p) => onSaveRepos([...repos, p])}
-        onError={ctx.onError}
-      />
       <RemoveWorktreeDialog taskId={taskId} worktree={removing} onClose={() => setRemoving(null)} />
     </div>
   );

@@ -22,7 +22,7 @@ internal static class TaskApi
     public static void Register(BridgeDispatcher bridge, TaskStore store, ParkCoordinator parking)
     {
         var j = AppJson.Default;
-        TaskDetail Detail(string id, TaskDocument doc) => ToDetail(id, doc, parking.WaitingFor(id));
+        TaskDetail Detail(string id, TaskDocument doc) => ToDetail(id, doc, parking.WaitingFor(id), store.FileProblem(id));
 
         bridge.Handle("tasks.park", j.ParkTaskRequest, j.Ack, async r =>
         {
@@ -165,8 +165,8 @@ internal static class TaskApi
 
         bridge.Handle("plan.check", j.CheckItemRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
         {
-            if (doc.FindItem(r.ItemId) is null) throw new BridgeRejectException("no such plan item");
-            return doc.SetItemDone(r.ItemId, r.Done) ? $"{(r.Done ? "checked" : "unchecked")} {r.ItemId}" : null;
+            var itemId = ItemId(doc, r.ItemId) ?? throw new BridgeRejectException("no such plan item");
+            return doc.SetItemDone(itemId, r.Done) ? $"{(r.Done ? "checked" : "unchecked")} {itemId}" : null;
         }));
 
         bridge.Handle("tasks.reviewAgentChanges", j.TaskIdRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
@@ -178,8 +178,8 @@ internal static class TaskApi
         bridge.Handle("plan.add", j.AddItemRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
         {
             var text = Text(r.Text, MaxItemText, "step");
-            if (r.ParentId is { } parent && doc.FindItem(parent) is null) throw new BridgeRejectException("no such plan item");
-            return $"added {doc.AddItem(text, r.ParentId)}";
+            var parentId = r.ParentId is { } parent ? ItemId(doc, parent) ?? throw new BridgeRejectException("no such plan item") : null;
+            return $"added {doc.AddItem(text, parentId)}";
         }));
     }
 
@@ -272,9 +272,32 @@ internal static class TaskApi
 
     private static SessionRefDto ToDto(TaskSessionRef s) => new(s.Id, s.Cwd, s.Binding, s.Role);
 
-    private static TaskDetail ToDetail(string id, TaskDocument doc, IReadOnlyList<string> parkingWaitingFor)
+    /// <summary>
+    /// The id of the step the page named, or null if there's none. A step typed into the file by hand has no id until
+    /// Ochre next writes the file, so the page names it by its place ("@2", see <see cref="PlanItemDto"/>); every step
+    /// is given its id first, which doesn't move any, so that place then has one.
+    /// </summary>
+    private static string? ItemId(TaskDocument doc, string named)
+    {
+        if (named.Length is > 1 and <= 6 && named[0] == '@' && int.TryParse(named.AsSpan(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var place))
+        {
+            doc.EnsureItemIds();
+            return doc.AllPlanItems().ElementAtOrDefault(place)?.Id;
+        }
+        return doc.FindItem(named) is null ? null : named;
+    }
+
+    private static TaskDetail ToDetail(string id, TaskDocument doc, IReadOnlyList<string> parkingWaitingFor, string? fileProblem)
     {
         var unreviewed = AgentChanges.Unreviewed(doc);
+        var place = 0;
+        // In the same order as AllPlanItems, so a step without an id can be named by its place.
+        PlanItemDto Step(PlanItem item)
+        {
+            var named = item.Id ?? $"@{place}";
+            place++;
+            return new(named, item.Text, item.Done, item.Children.Select(Step).ToList());
+        }
         return new(
             id,
             doc.Title,
@@ -286,15 +309,13 @@ internal static class TaskApi
             doc.Links.Select(ToDto).ToList(),
             doc.Sessions.Select(ToDto).ToList(),
             doc.Park is { } p ? new ParkDto(Iso(p.At)!, p.Note) : null,
-            doc.Plan.Select(ToDto).ToList(),
+            doc.Plan.Select(Step).ToList(),
             doc.PlanText,
             doc.Sections.Select(ToDto).ToList(),
             doc.Log.Select(l => l.Text).ToList(),
             unreviewed.PlanItems,
             unreviewed.Notes,
-            parkingWaitingFor);
+            parkingWaitingFor,
+            fileProblem);
     }
-
-    private static PlanItemDto ToDto(PlanItem item) =>
-        new(item.Id ?? "", item.Text, item.Done, item.Children.Select(ToDto).ToList());
 }

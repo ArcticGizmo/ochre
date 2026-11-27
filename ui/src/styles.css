@@ -663,11 +663,11 @@ button.link.more {
   margin: 0;
 }
 
-/* Adding a repo (ui/src/worktrees/RepoPicker.tsx): a path box with folder suggestions under it. */
+/* Adding a repo (ui/src/worktrees/RepoPicker.tsx, in AddRepoDialog): a path box with the folders listed under it. */
 .repo-picker {
-  position: relative;
-  max-width: 640px;
-  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .repo-picker-row {
@@ -681,20 +681,32 @@ button.link.more {
 }
 
 .repo-options {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  max-height: 340px;
+  height: 300px;
   overflow: auto;
   list-style: none;
   margin: 0;
   padding: 4px;
-  background: var(--raised);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
+.repo-error {
+  margin: -2px 0 0;
+}
+
+/* The heading's own button (Repos' +) sits at the right, before any ⋯ menu. */
+.section-head .head-end {
+  margin-left: auto;
+}
+
+.section-head .head-end ~ .menu:last-child {
+  margin-left: 0;
+}
+
+/* The task's file is broken on disk: louder than a review bar, as nothing can be saved until it's fixed. */
+.review-bar.file-problem {
+  border-left-color: var(--danger);
 }
 
 .repo-group {
@@ -716,7 +728,7 @@ button.link.more {
 }
 
 .repo-option.active {
-  background: color-mix(in srgb, var(--accent) 18%, var(--raised));
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg));
 }
 
 .repo-name {
@@ -748,12 +760,9 @@ button.link.more {
   color: var(--accent-text);
 }
 
-.repo-keys {
-  margin-top: 4px;
-  padding: 6px 8px 2px;
-  border-top: 1px solid var(--line);
-  font-size: 11px;
-  color: var(--muted);
+.dialog-body .repo-keys {
+  margin: 0;
+  font-size: 12px;
 }
 
 /* Text that opens its editor when clicked (the description): a hover outline says it can be. */

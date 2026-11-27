@@ -12,6 +12,7 @@ import { ParkDialog } from './ParkDialog';
 import { LinkSuggestions } from '../sessions/OutsideSessions';
 import type { AppContext, FolderStatuses, TaskSectionProps } from '../modules';
 import { TaskFolders } from '../worktrees/TaskFolders';
+import { AddRepoDialog } from '../worktrees/AddRepoDialog';
 import { agentStatus, agentWord, ParkNote, sessionName, stateLabel, states, when } from './present';
 import { chipsFor, FreeSection, SectionHeading, SectionShell, type SplitPart } from './sections';
 
@@ -45,6 +46,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   const [addingSection, setAddingSection] = useState(false);
   const [removingSection, setRemovingSection] = useState<TaskSectionDto | null>(null);
   const [showingLog, setShowingLog] = useState(false);
+  const [addingRepo, setAddingRepo] = useState(false);
   // A text section just added opens for editing once; cleared after that render so it never reopens by itself.
   const [editNext, setEditNext] = useState<string | null>(null);
   const live = useSessions();
@@ -186,7 +188,16 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
       id: 'repos',
       label: 'Repos',
       render: (placed) => (
-        <SectionShell {...shell(placed, 'Repos')}>
+        <SectionShell
+          {...shell(placed, 'Repos')}
+          actions={
+            <button className="link icon-only head-end" aria-label="Add a repo" title="Add a repo" onClick={() => setAddingRepo(true)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                <path d="M8 3v10M3 8h10" />
+              </svg>
+            </button>
+          }
+        >
           <TaskFolders taskId={task.id} repos={task.repos} worktrees={task.worktrees} statuses={folderStatuses} ctx={ctx} onSaveRepos={(repos) => update({ repos })} />
         </SectionShell>
       ),
@@ -394,12 +405,11 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
               onSelect: () => chooseState(s),
             }))}
           />
-          {task.state === 'parked' ? (
+          {/* Parking is in the state menu (Parked…); resuming is a parked task's next step, so it gets a button. */}
+          {task.state === 'parked' && (
             <button className="primary" onClick={() => run(request('tasks.setState', { id, state: 'active' }))}>
               Resume
             </button>
-          ) : (
-            task.state !== 'done' && <button onClick={() => setParking(true)}>Park</button>
           )}
           <button className="link icon-only" aria-label="Open in new window" title="Open in new window" onClick={() => ctx.openInWindow(task.id)}>
             {/* A window with an arrow leaving it: opens elsewhere, rather than two stacked squares, which read as copy. */}
@@ -483,6 +493,14 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         </section>
       )}
 
+      {task.fileProblem && (
+        <div className="review-bar file-problem" role="alert">
+          <span>
+            <strong>This task's file can't be read</strong> ({task.fileProblem}). What's shown is the last version that could be, and changes are refused until the file is fixed in an editor.
+          </span>
+        </div>
+      )}
+
       <LinkSuggestions taskId={task.id} live={live} onOpen={onOpenSession} onError={onError} />
 
       {(task.agentChangedItems.length > 0 || task.agentChangedNotes) && (
@@ -556,6 +574,14 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
           </ul>
         )}
       </Dialog>
+
+      <AddRepoDialog
+        open={addingRepo}
+        repos={task.repos}
+        known={[...new Set(ctx.tasks.filter((t) => t.id !== task.id).flatMap((t) => t.repos))]}
+        onClose={() => setAddingRepo(false)}
+        onAdd={async (path) => setTask(await request('tasks.update', { id, title: null, repos: [...task.repos, path] }))}
+      />
 
       {/* Outside the Agents block, which can sit anywhere on the page or nowhere. */}
       <StartAgentDialog

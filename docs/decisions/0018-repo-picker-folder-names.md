@@ -20,6 +20,8 @@ Three ways were offered (2026-11-27): completion plus Browse…, only the repos 
 
 **Nothing is added until the user picks.** Adding still goes through `tasks.update`, which checks the path as before.
 
+**The picker is a dialog** ("Add a repo"), opened from a + at the top right of the Repos card, as creates are (`docs/ux-conventions.md`). A refusal shows under the path box, which keeps its text and focus.
+
 ## Consequences
 
 - The renderer can learn the names of folders anywhere on the machine, one folder at a time. It still can't read a file, see a file's name, or list a folder without asking for that exact path. ADR 0015's rule for files is unchanged.

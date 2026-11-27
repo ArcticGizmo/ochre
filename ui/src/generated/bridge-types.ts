@@ -808,6 +808,7 @@ export interface TaskDetail {
   agentChangedItems: string[];
   agentChangedNotes: boolean;
   parkingWaitingFor: string[];
+  fileProblem: string | null;
 }
 
 export interface TaskIdRequest {

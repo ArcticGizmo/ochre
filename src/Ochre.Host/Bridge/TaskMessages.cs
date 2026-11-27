@@ -35,6 +35,7 @@ public sealed record TaskListItem(
     IReadOnlyList<string> Repos,
     IReadOnlyList<WorktreeDto> Worktrees);
 
+/// <param name="Id">The step's id (<c>p3</c>); for a step typed into the file without one yet, its place among the plan's steps (<c>@2</c>), which the host turns into an id when the step is changed.</param>
 public sealed record PlanItemDto(string Id, string Text, bool Done, IReadOnlyList<PlanItemDto> Children);
 
 public sealed record LinkDto(string Id, string Kind, string Ref, string? Title, string? Summary);
@@ -72,6 +73,7 @@ public sealed record TaskSectionDto(string Name, string? Id, IReadOnlyList<strin
 
 /// <param name="Sections">The body's sections in file order; the plan's steps are in <see cref="Plan"/>.</param>
 /// <param name="AgentChangedNotes">An agent added to the section called Notes since the user last reviewed.</param>
+/// <param name="FileProblem">Why the file on disk can't be read right now (broken in an editor); the rest is the last version that could be. Null when it's fine.</param>
 public sealed record TaskDetail(
     string Id,
     string Title,
@@ -89,7 +91,8 @@ public sealed record TaskDetail(
     IReadOnlyList<string> Log,
     IReadOnlyList<string> AgentChangedItems,
     bool AgentChangedNotes,
-    IReadOnlyList<string> ParkingWaitingFor);
+    IReadOnlyList<string> ParkingWaitingFor,
+    string? FileProblem);
 
 /// <param name="Note">Your own note; the agents' notes are added below it, one line each.</param>
 public sealed record ParkTaskRequest(string Id, string? Note);

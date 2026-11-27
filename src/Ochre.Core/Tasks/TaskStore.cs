@@ -20,6 +20,8 @@ public sealed partial class TaskStore : IDisposable
     private readonly ConcurrentDictionary<string, Entry> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, Timer> _pendingReloads = new(StringComparer.OrdinalIgnoreCase);
+    // Why a task's file on disk can't be read, while it can't; the cache keeps the last version that could.
+    private readonly ConcurrentDictionary<string, string> _problems = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _createGate = new(1, 1);
     private FileSystemWatcher? _watcher;
 
@@ -67,6 +69,12 @@ public sealed partial class TaskStore : IDisposable
         _cache.Select(kv => kv.Value.Document.ToSummary(kv.Key)).OrderBy(s => s.Id, StringComparer.OrdinalIgnoreCase).ToList();
 
     public TaskDocument? Get(string id) => _cache.TryGetValue(id, out var e) ? TaskDocument.Parse(e.Text) : null;
+
+    /// <summary>
+    /// Why the task's file on disk can't be read (it was broken in an editor), or null when it can. While it can't,
+    /// <see cref="Get"/> returns the last version that could, and every change is refused.
+    /// </summary>
+    public string? FileProblem(string id) => _problems.TryGetValue(id, out var p) ? p : null;
 
     /// <summary>Where deleted tasks go. Kept so a delete can be undone by moving the file back.</summary>
     public string TrashFolder => Path.Combine(_folder, ".trash");
@@ -142,6 +150,7 @@ public sealed partial class TaskStore : IDisposable
 
             await WriteAtomicAsync(path, text, ct).ConfigureAwait(false);
             _cache[id] = new Entry(doc, text);
+            _problems.TryRemove(id, out _);
             _log.Info($"task {id} updated by {author}");
             Changed?.Invoke(id);
             return doc;
@@ -171,6 +180,7 @@ public sealed partial class TaskStore : IDisposable
                 target = Path.Combine(TrashFolder, $"{id.ToUpperInvariant()}.{_clock.GetUtcNow():yyyyMMddTHHmmssZ}.md");
             File.Move(path, target);
             _cache.TryRemove(id, out _);
+            _problems.TryRemove(id, out _);
             _log.Info($"task {id} deleted by {author} (moved to trash)");
             Changed?.Invoke(id);
         }
@@ -255,7 +265,8 @@ public sealed partial class TaskStore : IDisposable
             {
                 if (!File.Exists(path))
                 {
-                    if (_cache.TryRemove(id, out _) && raise)
+                    var hadProblem = _problems.TryRemove(id, out _);
+                    if ((_cache.TryRemove(id, out _) || hadProblem) && raise)
                     {
                         _log.Info($"task {id} removed on disk");
                         Changed?.Invoke(id);
@@ -263,9 +274,15 @@ public sealed partial class TaskStore : IDisposable
                     return;
                 }
                 var text = ReadSharedAsync(path, CancellationToken.None).GetAwaiter().GetResult();
-                // Our own writes come back through the watcher; they're already cached.
-                if (_cache.TryGetValue(id, out var existing) && existing.Text == text) return;
+                // Our own writes come back through the watcher; they're already cached. A file put back exactly as it
+                // was before it broke is fixed all the same.
+                if (_cache.TryGetValue(id, out var existing) && existing.Text == text)
+                {
+                    if (_problems.TryRemove(id, out _) && raise) Changed?.Invoke(id);
+                    return;
+                }
                 _cache[id] = new Entry(TaskDocument.Parse(text), text);
+                _problems.TryRemove(id, out _);
                 if (raise)
                 {
                     _log.Info($"task {id} changed on disk");
@@ -284,8 +301,12 @@ public sealed partial class TaskStore : IDisposable
             }
             catch (TaskFormatException ex)
             {
-                // Probably mid-edit; keep the last good version and try again on the next change.
+                // Probably mid-edit; keep the last good version and try again on the next change. The page is told,
+                // so it can say why its changes would be refused rather than look as if nothing were wrong.
                 _log.Warn($"task {id} is not valid: {ex.Message}");
+                var before = FileProblem(id);
+                _problems[id] = ex.Message;
+                if (raise && before != ex.Message) Changed?.Invoke(id);
                 return;
             }
         }

@@ -2,6 +2,78 @@
 
 ADR 0016: a task's body is an ordered list of sections, with reserved `{#…}` markers for the plan, the log and live blocks. ADR 0017 adds the description and moves the log into the task's ⋯ menu (the last section below). This doc grows a slice at a time; the plan is in `docs/implementation-plan.md`, "Task sections".
 
+## Hand run: three real tasks on ochre-test
+
+The three jobs in `../ochre-test/docs/todo.txt`, done for real, in order: each one leaves a change in the repo you can run, so you can see the work move as well as the page. Every check from ADR 0016 and ADR 0017 that needs a person is in here somewhere. The slice tables further down are the record of what each slice changed.
+
+**Before you start**
+
+- `git -C ..\ochre-test status` should be clean. If an earlier run left changes: `git -C ..\ochre-test checkout -- .` then `git -C ..\ochre-test clean -fd` (it's a throwaway repo).
+- Start the dev build with `.\run.cmd` (on screen this time). To keep these tasks out of your usual dev list, set `$env:OCHRE_PROFILE='handrun'` first; task files are then in `%APPDATA%\Ochre-handrun\tasks`, otherwise `%APPDATA%\Ochre-dev\tasks`.
+- Keep the task's `.md` open in a text editor beside Ochre; most steps say what the file should show.
+
+### Task A: Add Spanish to the greetings
+
+Today `GET /greeting?lang=es` answers in English. By the end, an agent has added Spanish and you've checked it.
+
+| # | Do | You should see |
+|---|---|---|
+| A1 | **+** (New task). Title: `Add Spanish to the greetings`. Description: `` `GET /greeting?lang=es` should answer in Spanish. Today it falls back to English. ``. Repos: the full path of your `ochre-test` checkout. Create | The task opens. Cards, top to bottom: **Description** (your text, with `lang=es` as code), **Plan** (empty, "Add a step"), **Repos**, **Agents**, **Terminals**. No Notes card, no Log card |
+| A2 | Look at the file | `## Description {#description}` with your text, `## Plan {#plan}`, `## Log {#log}`. No `## Notes` |
+| A3 | In Add a step, type each and press Enter: `Add es: 'Hola' to greetings in api/greeting.js`, then `Check /greeting?name=Ana&lang=es answers "Hola, Ana!"`, then `Mention Spanish in docs/notes.md` | Three unticked steps. The sidebar row says `0/3` and "Next: Add es: 'Hola'…" |
+| A4 | **+ Add section** at the bottom | The dialog has Kind, Name, the line "It goes at the end of the page…" and Start folded. There's no list of places |
+| A5 | Kind **Checklist**, Name `Acceptance`, Add section | An Acceptance card appears last, under Terminals, open in the editor |
+| A6 | Type the three lines below, then Ctrl+S: <br>`- [ ] lang=es answers "Hola, …!"` <br>`- [ ] An unknown lang still answers in English` <br>`- [ ] No other language changed` | Three ☐ boxes and a "checklist" chip. In the file: `## Acceptance {.checklist}` and the three lines, just above `## Log {#log}` |
+| A7 | **+ Add section**, Kind **Text**, Name `Research`, tick Start folded, Add. Type: <br>``Greetings live in a map in `api/greeting.js`; `greet()` falls back to `greetings.en` for an unknown `lang`.`` <br>`### Open question` <br>`- Should es-MX fall back to es? Out of scope for now.` <br>Ctrl+S | Research is the last card. After saving it folds to its heading with ▸ and a "folded" chip; ▸ opens it, and "Open question" is a normal heading inside the card |
+| A8 | Research ⋯ | Rename…, Edit, Move up, Move down (off: it's last), Start folded (ticked), Checklist, Remove… |
+| A9 | Research ⋯ → Move up | Research swaps with Acceptance. In the file only those two sections swapped |
+| A10 | Edit Research. On a new line at the end type `## Risks`, and under it `Two agents editing greeting.js at once.` | A bar: "A # or ## line starts a new section", with **Split into a new section, "Risks"** and **Make it a ### heading**. Save is off |
+| A11 | Split into a new section, "Risks" | A Risks card straight after Research with that one line |
+| A12 | Rename… on Risks, type `Description`, Enter | The box stays open with: "Description" is the name of the task's own description; pick another. Esc |
+| A13 | Description ⋯, then Plan ⋯ | Description: Rename…, Edit, Start folded. Plan: Rename…, Move up, Move down, Start folded. Neither has Remove |
+| A14 | Agents → **Start agent**. First message: `Do the plan on this task. Tick each step with ochre task check as you finish it, and when you're done add one note with ochre task note saying what you changed.` Start | The thread opens. The agent runs `task show` (its output starts with the title, then "Description:" and your text), edits `api/greeting.js` and `docs/notes.md`, and ticks p1 to p3 |
+| A15 | Back to the task while it works | Steps tick one at a time with an "agent" tag; the sidebar goes `1/3`, `2/3`, `3/3`. When it adds its note, a **Notes** card appears last with the "agent" tag. A bar: "Agents changed 3 plan items and the notes since you last looked." |
+| A16 | Check the work: `git -C ..\ochre-test diff` and `node -e "console.log(require('../ochre-test/api/greeting').greet('Ana','es'))"` | `es: 'Hola',` in the map, a line about Spanish in `docs/notes.md`, and `Hola, Ana!`. Try `greet('Ana','xx')` too: `Hello, Ana!` |
+| A17 | Tick the three Acceptance boxes you've just checked | Each becomes ☑. In the file, only that `[ ]` became `[x]` each time |
+| A18 | Mark reviewed | The bar and the "agent" tags go |
+| A19 | Task ⋯ (top right) | **Log** with a count, a line, then Delete task… |
+| A20 | Log | A dialog, newest first: the agent's `session … checked p3` and `added a note` lines, your `ticked item … in Acceptance`, `added section Research`, `reviewed agent changes`. Close |
+| A21 | Risks ⋯ → Remove… → Remove section | The confirmation names "(1 line)". Risks goes; nothing else in the file changes but a log line |
+| A22 | State → Done…, Mark done | The task leaves the open list. A is finished |
+
+### Task B: Show the language on the page
+
+The page at `web/` shows a greeting but never says which language it asked for. This one is mostly about placing Ochre's blocks.
+
+| # | Do | You should see |
+|---|---|---|
+| B1 | New task. Title: `Show the language on the page`. Description: `web/index.html always asks for the default language. Add a picker for en, fr, de and es, and show the language next to the greeting.` Repos: your `ochre-test` path | Description, Plan, Repos, Agents, Terminals |
+| B2 | **+ Add section**, Kind **Ochre block** | Plan is off (already on the page as “Plan”); Repos, Agents, Terminals (and Links, and Apps with sprig on) say "now in its default place" |
+| B3 | Pick Agents. The name fills in as Agents; change it to `Who's on it`. Add section | The Agents card leaves its place after the plan; a **Who's on it** card with an "agents" chip is now last. The file gained `## Who's on it {#agents}` above the log |
+| B4 | Who's on it ⋯ | Rename…, Move up, Move down (off), Start folded. No Remove and no "Return to default place" |
+| B5 | Move up | Who's on it goes above the plan: Description, Who's on it, Plan, Repos, Terminals |
+| B6 | Start agent from Who's on it. First message: `Do this task. Before you start, add a plan step for each change with ochre task add-step, then tick them as you go.` | Steps appear in the Plan card as the agent adds them, then tick. The new steps get an "agent" tag |
+| B7 | Run it: `node ..\ochre-test\api\server.js` in one terminal and `node ..\ochre-test\web\server.js` in another (or run both in a sprig slot if the sprig module is on), then open http://127.0.0.1:4200 | A picker; choosing es shows "Hola, Ochre!" with the language beside it (es only works because Task A added it) |
+| B8 | Mark reviewed, then Done | |
+
+### Task C: Log each request in the api
+
+A task in the file shape from before markers and descriptions, to check old files still open and nothing is rewritten.
+
+| # | Do | You should see |
+|---|---|---|
+| C1 | New task with the title `Log each request in the api` and nothing else. In the text editor, replace everything from `## Description {#description}` down to (not including) the `## Log {#log}` line with the four lines below, then change `## Log {#log}` to plain `## Log`. Save the file. <br>`## Plan` <br>`- [ ] Print method, path and status for each request in api/server.js {#p1}` <br>`## Notes` <br>`Use console.log, one line per request.` | Ochre picks the change up. Cards: an empty **Description** ("Nothing here yet." with Edit) at the top, Plan with the one step, Repos, Agents, Terminals, then **Notes** last |
+| C2 | Edit on Description, type `Each request to the api prints one line: method, path, status.`, Ctrl+S | In the file, `## Description {#description}` and your line are added at the top. `## Plan`, `## Notes` and `## Log` keep no markers, and their lines are unchanged |
+| C3 | Description ⋯ → Rename…, `Background`, Enter | The card is now called Background and is still first; the file says `## Background {#description}` |
+| C4 | Repos: add your `ochre-test` path. Start agent: `Do the plan step, tick it, and add a note with what you changed.` | p1 ticks. The agent's note is added under your line in the existing Notes card, not in Background |
+| C5 | `node ..\ochre-test\api\server.js`, then open http://127.0.0.1:4100/greeting?name=Ana | The api's console prints a line like `GET /greeting?name=Ana 200` |
+
+### Across all three
+
+- Light theme (☀ in the title bar): the cards, chips and the log dialog stay readable, and code in a card has its own background.
+- Two windows on the same task (the window button beside ⋯): ticking, adding and moving a section in one shows in the other.
+- At the end, `git -C ..\ochre-test diff --stat` should list `api/greeting.js`, `docs/notes.md`, `web/index.html` and `api/server.js`. Reset the repo when you're done.
+
 ## Slice 1: sections in Core
 
 Nothing on the page changes yet. What changes is what the file holds, what notes accept, and what agents see.

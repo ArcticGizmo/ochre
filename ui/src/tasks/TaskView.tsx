@@ -47,6 +47,8 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   const [removingSection, setRemovingSection] = useState<TaskSectionDto | null>(null);
   const [showingLog, setShowingLog] = useState(false);
   const [addingRepo, setAddingRepo] = useState(false);
+  // Why the task's file can't be read, when it never could be since Ochre started (so there's no task to show).
+  const [unreadable, setUnreadable] = useState<string | null>(null);
   // A text section just added opens for editing once; cleared after that render so it never reopens by itself.
   const [editNext, setEditNext] = useState<string | null>(null);
   const live = useSessions();
@@ -62,11 +64,16 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
       .then((t) => {
         setTask(t);
         setGone(false);
+        setUnreadable(null);
       })
       .catch((e: Error) => {
-        // Deleted elsewhere (another window, or the file removed on disk) isn't an error worth a banner.
+        // Deleted elsewhere (another window, or the file removed on disk) isn't an error worth a banner, and a file
+        // that can't be read gets the page's own explanation, with a way to mend it.
         if (e.message === 'no such task') setGone(true);
-        else onError(e.message);
+        else if (e.message.startsWith(unreadableStart)) {
+          setTask(null);
+          setUnreadable(e.message);
+        } else onError(e.message);
       });
   }, [id, onError]);
 
@@ -98,7 +105,25 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     }
   }
 
+  const listed = ctx.tasks.find((t) => t.id === id);
+  // Opens the task's own file in the Files view, as text, to mend it (ADR 0019); there only with the editor module on.
+  const openOwnFile = listed && ctx.openFile ? () => ctx.openFile!(id, listed.file) : undefined;
+
   if (gone) return <p className="empty">This task no longer exists.</p>;
+  if (!task && unreadable)
+    return (
+      <article className="task">
+        <header className="task-header">
+          <div className="task-heading">
+            <h1 className="unreadable-title">{listed?.title ?? id}</h1>
+            <div className="task-id">
+              <code>{id}</code>
+            </div>
+          </div>
+        </header>
+        <FileProblem problem={listed?.fileProblem ?? unreadable} file={listed?.file} onOpen={openOwnFile} never />
+      </article>
+    );
   if (!task) return <p className="empty">Loading...</p>;
   if (openSession)
     return <SessionView key={openSession} id={openSession} backLabel={task.id} parkNote={task.park?.note ?? null} onBack={() => onOpenSession(null)} onError={onError} />;
@@ -493,13 +518,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         </section>
       )}
 
-      {task.fileProblem && (
-        <div className="review-bar file-problem" role="alert">
-          <span>
-            <strong>This task's file can't be read</strong> ({task.fileProblem}). What's shown is the last version that could be, and changes are refused until the file is fixed in an editor.
-          </span>
-        </div>
-      )}
+      {task.fileProblem && <FileProblem problem={task.fileProblem} file={listed?.file} onOpen={openOwnFile} />}
 
       <LinkSuggestions taskId={task.id} live={live} onOpen={onOpenSession} onError={onError} />
 
@@ -597,6 +616,29 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         }}
       />
     </article>
+  );
+}
+
+// The host's refusal for a task file it can't read; its opening words (TaskApi.UnreadableStart).
+const unreadableStart = "the task file can't be read";
+
+/**
+ * The task's file is broken on disk. `never`: it hasn't been readable since Ochre started, so there's no last good
+ * version to show either.
+ */
+function FileProblem({ problem, file, onOpen, never }: { problem: string; file?: string; onOpen?: () => void; never?: boolean }) {
+  return (
+    <div className="review-bar file-problem" role="alert">
+      <span>
+        <strong>This task's file can't be read</strong> ({problem.startsWith(unreadableStart) ? problem.slice(unreadableStart.length).replace(/^\s*\(|\);.*$/g, '') : problem}).{' '}
+        {never
+          ? "Nothing of it can be shown until it's fixed."
+          : "What's shown is the last version that could be, and changes are refused until it's fixed."}{' '}
+        {file && <span className="muted">{onOpen ? 'Fix it here, or in any editor: ' : 'Fix it in an editor: '}</span>}
+        {file && <PathText path={file} />}
+      </span>
+      {onOpen && <button onClick={onOpen}>Open in Files</button>}
+    </div>
   );
 }
 

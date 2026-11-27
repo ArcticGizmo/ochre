@@ -56,6 +56,11 @@ public sealed record TaskSummary(
 
 public sealed class TaskFormatException(string message) : Exception(message);
 
+/// <summary>A task whose file can't be read and never could be since Ochre started (see <see cref="TaskStore.Unreadable"/>).</summary>
+/// <param name="Title">Picked out of the file's <c>title:</c> line, if it has one.</param>
+/// <param name="State">From its <c>state:</c> line, else Backlog.</param>
+public sealed record UnreadableTask(string Id, string Problem, string? Title, TaskState State);
+
 /// <summary>An edit the task file can't take as asked; the message says why, in words fit to show the user.</summary>
 public sealed class TaskEditException(string message) : Exception(message);
 

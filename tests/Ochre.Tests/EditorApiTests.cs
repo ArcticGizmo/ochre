@@ -92,6 +92,37 @@ public sealed class EditorApiTests : IDisposable
     }
 
     [Fact]
+    public async Task A_tasks_own_file_opens_as_text_and_nothing_else_in_the_task_folder_does()
+    {
+        var task = await Task();
+        var other = await Task();
+        var folder = _store.Folder;
+        var file = Path.Combine(folder, TaskStore.FileName(task));
+        // Broken in an editor: it can't be read as a task, but it can still be opened to mend it.
+        var broken = File.ReadAllText(file).Replace("title:", "title: [unclosed", StringComparison.Ordinal);
+        File.WriteAllText(file, broken);
+
+        var read = await Call("editor.read", new { taskId = task, folder, path = TaskStore.FileName(task) });
+        Assert.True(read.Ok);
+        Assert.Equal(broken, read.Result.GetProperty("text").GetString());
+
+        Assert.Equal("only the task's own file can be opened there", (await Call("editor.read", new { taskId = task, folder, path = TaskStore.FileName(other) })).Error);
+        Assert.False((await Call("editor.read", new { taskId = task, folder, path = "../" + TaskStore.FileName(other) })).Ok);
+        Assert.False((await Call("editor.read", new { taskId = task, folder, path = ".trash/" + TaskStore.FileName(task) })).Ok);
+        Assert.False((await Call("editor.read", new { taskId = "T-9999", folder, path = "T-9999.md" })).Ok);
+        Assert.False((await Call("editor.head", new { taskId = task, folder, path = TaskStore.FileName(task) })).Ok);
+
+        var list = await Call("editor.list", new { taskId = task, folder });
+        Assert.Equal([TaskStore.FileName(task)], list.Result.GetProperty("paths").EnumerateArray().Select(p => p.GetString()));
+
+        var mended = broken.Replace("title: [unclosed", "title:", StringComparison.Ordinal);
+        var version = read.Result.GetProperty("version").GetString();
+        var saved = await Call("editor.write", new { taskId = task, folder, path = TaskStore.FileName(task), text = mended, version });
+        Assert.True(saved.Result.GetProperty("saved").GetBoolean());
+        Assert.Equal(mended, File.ReadAllText(file));
+    }
+
+    [Fact]
     public async Task A_save_names_the_version_it_edited()
     {
         if (_git is null) return;

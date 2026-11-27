@@ -20,8 +20,11 @@ public sealed partial class TaskStore : IDisposable
     private readonly ConcurrentDictionary<string, Entry> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, Timer> _pendingReloads = new(StringComparer.OrdinalIgnoreCase);
-    // Why a task's file on disk can't be read, while it can't; the cache keeps the last version that could.
-    private readonly ConcurrentDictionary<string, string> _problems = new(StringComparer.OrdinalIgnoreCase);
+    // Why a task's file on disk can't be read, and its text, while it can't. The cache keeps the last version that
+    // could; a file broken since before Ochre started has none, and is listed from here.
+    private readonly ConcurrentDictionary<string, Broken> _broken = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed record Broken(string Problem, string Text);
     private readonly SemaphoreSlim _createGate = new(1, 1);
     private FileSystemWatcher? _watcher;
 
@@ -74,7 +77,64 @@ public sealed partial class TaskStore : IDisposable
     /// Why the task's file on disk can't be read (it was broken in an editor), or null when it can. While it can't,
     /// <see cref="Get"/> returns the last version that could, and every change is refused.
     /// </summary>
-    public string? FileProblem(string id) => _problems.TryGetValue(id, out var p) ? p : null;
+    public string? FileProblem(string id) => _broken.TryGetValue(id, out var b) ? b.Problem : null;
+
+    /// <summary>
+    /// The tasks whose files have never been readable since Ochre started, so they aren't in <see cref="List"/>. The
+    /// title and state are picked out of the text where they can be, so the task can still be recognised.
+    /// </summary>
+    public IReadOnlyList<UnreadableTask> Unreadable() =>
+        _broken
+            .Where(kv => !_cache.ContainsKey(kv.Key))
+            .Select(kv => new UnreadableTask(
+                kv.Key.ToUpperInvariant(),
+                kv.Value.Problem,
+                FrontLine(kv.Value.Text, "title"),
+                Enum.TryParse<TaskState>(FrontLine(kv.Value.Text, "state"), ignoreCase: true, out var s) ? s : TaskState.Backlog))
+            .OrderBy(t => t.Id, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    [GeneratedRegex(@"^(?<key>[a-z]+):[ \t]*(?<value>.*?)[ \t]*$", RegexOptions.Multiline)]
+    private static partial Regex FrontField();
+
+    private static string? FrontLine(string text, string key)
+    {
+        var value = FrontField().Matches(text).FirstOrDefault(m => m.Groups["key"].Value == key)?.Groups["value"].Value.Trim('"', '\'');
+        return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+
+    /// <summary>The folder holding the task files.</summary>
+    public string Folder => _folder;
+
+    /// <summary>The task's file name in <see cref="Folder"/>, e.g. <c>T-0002.md</c>.</summary>
+    public static string FileName(string id) => id.ToUpperInvariant() + ".md";
+
+    /// <summary>Whether the task has a file, readable or not.</summary>
+    public bool Exists(string id) => IsTaskId(id) && (_cache.ContainsKey(id) || _broken.ContainsKey(id));
+
+    /// <summary>
+    /// Runs <paramref name="edit"/> on the task's file under the task's lock, for the file edited as text (the editor,
+    /// mending a broken file). Nothing else writes it meanwhile; the change is picked up from disk like an editor's,
+    /// with no log line, since a broken file can't take one.
+    /// </summary>
+    public async Task<T> EditFileAsync<T>(string id, Func<string, T> edit, CancellationToken ct = default)
+    {
+        if (!IsTaskId(id)) throw new KeyNotFoundException($"no task '{id}'");
+        var gate = _gates.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var path = PathFor(id);
+            if (!File.Exists(path)) throw new KeyNotFoundException($"no task '{id}'");
+            var result = edit(path);
+            _log.Info($"task {id} edited as text");
+            return result;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
 
     /// <summary>Where deleted tasks go. Kept so a delete can be undone by moving the file back.</summary>
     public string TrashFolder => Path.Combine(_folder, ".trash");
@@ -150,7 +210,7 @@ public sealed partial class TaskStore : IDisposable
 
             await WriteAtomicAsync(path, text, ct).ConfigureAwait(false);
             _cache[id] = new Entry(doc, text);
-            _problems.TryRemove(id, out _);
+            _broken.TryRemove(id, out _);
             _log.Info($"task {id} updated by {author}");
             Changed?.Invoke(id);
             return doc;
@@ -180,7 +240,7 @@ public sealed partial class TaskStore : IDisposable
                 target = Path.Combine(TrashFolder, $"{id.ToUpperInvariant()}.{_clock.GetUtcNow():yyyyMMddTHHmmssZ}.md");
             File.Move(path, target);
             _cache.TryRemove(id, out _);
-            _problems.TryRemove(id, out _);
+            _broken.TryRemove(id, out _);
             _log.Info($"task {id} deleted by {author} (moved to trash)");
             Changed?.Invoke(id);
         }
@@ -261,11 +321,12 @@ public sealed partial class TaskStore : IDisposable
         var path = PathFor(id);
         for (var attempt = 1; attempt <= 3; attempt++)
         {
+            var text = "";
             try
             {
                 if (!File.Exists(path))
                 {
-                    var hadProblem = _problems.TryRemove(id, out _);
+                    var hadProblem = _broken.TryRemove(id, out _);
                     if ((_cache.TryRemove(id, out _) || hadProblem) && raise)
                     {
                         _log.Info($"task {id} removed on disk");
@@ -273,16 +334,16 @@ public sealed partial class TaskStore : IDisposable
                     }
                     return;
                 }
-                var text = ReadSharedAsync(path, CancellationToken.None).GetAwaiter().GetResult();
+                text = ReadSharedAsync(path, CancellationToken.None).GetAwaiter().GetResult();
                 // Our own writes come back through the watcher; they're already cached. A file put back exactly as it
                 // was before it broke is fixed all the same.
                 if (_cache.TryGetValue(id, out var existing) && existing.Text == text)
                 {
-                    if (_problems.TryRemove(id, out _) && raise) Changed?.Invoke(id);
+                    if (_broken.TryRemove(id, out _) && raise) Changed?.Invoke(id);
                     return;
                 }
                 _cache[id] = new Entry(TaskDocument.Parse(text), text);
-                _problems.TryRemove(id, out _);
+                _broken.TryRemove(id, out _);
                 if (raise)
                 {
                     _log.Info($"task {id} changed on disk");
@@ -305,7 +366,7 @@ public sealed partial class TaskStore : IDisposable
                 // so it can say why its changes would be refused rather than look as if nothing were wrong.
                 _log.Warn($"task {id} is not valid: {ex.Message}");
                 var before = FileProblem(id);
-                _problems[id] = ex.Message;
+                _broken[id] = new Broken(ex.Message, text);
                 if (raise && before != ex.Message) Changed?.Invoke(id);
                 return;
             }

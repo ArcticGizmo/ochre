@@ -37,8 +37,18 @@ function Links({ taskId, path, ctx }: { taskId: string; path: string; ctx: AppCo
   );
 }
 
-/** An absolute path (from an agent's tool call) opened in this window's Files view, if the host finds it in a task folder. */
+/**
+ * An absolute path (from an agent's tool call) opened in this window's Files view, if the host finds it in a task
+ * folder. The task's own file opens too, as text (ADR 0019): it's how a file broken in an editor is mended, and it
+ * opens in a tab, not the tree, since its folder holds every task's file.
+ */
 function openFile(ctx: AppContext, taskId: string, path: string, at: OpenFileAt = {}) {
+  const own = ctx.tasks.find((t) => t.id === taskId)?.file;
+  if (own && own.toLowerCase() === path.toLowerCase()) {
+    const cut = own.lastIndexOf('\\');
+    ctx.showView('files', filesParam({ task: taskId, folder: own.slice(0, cut), path: own.slice(cut + 1), line: at.line, find: at.find, at: Date.now() }));
+    return;
+  }
   request('editor.locate', { taskId, path })
     .then((r) => {
       if (r.folder === null || r.path === null) {

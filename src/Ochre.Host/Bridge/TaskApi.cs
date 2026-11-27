@@ -36,16 +36,20 @@ internal static class TaskApi
             }
             catch (TaskFormatException ex)
             {
-                throw new BridgeRejectException($"the task file can't be read ({ex.Message}); fix it in an editor and try again");
+                throw new BridgeRejectException(Unreadable(ex.Message));
             }
             return new Ack();
         });
 
+        // Tasks whose files can't be read are listed too, so a mangled file never just disappears from the list.
         bridge.Handle("tasks.list", j.Empty, j.IReadOnlyListTaskListItem, _ =>
-            (IReadOnlyList<TaskListItem>)store.List().Select(ToListItem).ToList());
+            (IReadOnlyList<TaskListItem>)store.List().Select(s => ToListItem(s, store))
+                .Concat(store.Unreadable().Select(u => Unreadable(u, store)))
+                .OrderBy(t => t.Id, StringComparer.OrdinalIgnoreCase)
+                .ToList());
 
         bridge.Handle("tasks.get", j.TaskIdRequest, j.TaskDetail, r =>
-            Detail(r.Id, store.Get(ValidId(r.Id)) ?? throw new BridgeRejectException("no such task")));
+            Detail(r.Id, store.Get(ValidId(r.Id)) ?? throw new BridgeRejectException(store.FileProblem(r.Id) is { } problem ? Unreadable(problem) : "no such task")));
 
         bridge.Handle("tasks.create", j.CreateTaskRequest, j.TaskDetail, async r =>
         {
@@ -196,7 +200,7 @@ internal static class TaskApi
         }
         catch (TaskFormatException ex)
         {
-            throw new BridgeRejectException($"the task file can't be read ({ex.Message}); fix it in an editor and try again");
+            throw new BridgeRejectException(Unreadable(ex.Message));
         }
         catch (TaskEditException ex)
         {
@@ -264,9 +268,17 @@ internal static class TaskApi
 
     private static string? Iso(DateTimeOffset? t) => t?.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static TaskListItem ToListItem(TaskSummary s) =>
+    private static TaskListItem ToListItem(TaskSummary s, TaskStore store) =>
         new(s.Id, s.Title, ToDto(s.State), Iso(s.Updated), s.PlanDone, s.PlanTotal, s.NextStep, s.ParkNote, Iso(s.ParkedAt), s.Links.Select(ToDto).ToList(), s.Sessions.Select(ToDto).ToList(),
-            s.Repos, s.Worktrees.Select(WorktreeApi.ToDto).ToList());
+            s.Repos, s.Worktrees.Select(WorktreeApi.ToDto).ToList(), store.FileProblem(s.Id), Path.Combine(store.Folder, TaskStore.FileName(s.Id)));
+
+    private static TaskListItem Unreadable(UnreadableTask u, TaskStore store) =>
+        new(u.Id, u.Title ?? u.Id, ToDto(u.State), null, 0, 0, null, null, null, [], [], [], [], u.Problem, Path.Combine(store.Folder, TaskStore.FileName(u.Id)));
+
+    // The page recognises this refusal by its opening words (ui/src/tasks/TaskView.tsx) and offers to open the file.
+    internal const string UnreadableStart = "the task file can't be read";
+
+    private static string Unreadable(string problem) => $"{UnreadableStart} ({problem}); fix it in an editor and try again";
 
     private static LinkDto ToDto(TaskLink l) => new(l.Id, l.Kind, l.Ref, l.Title, l.Summary);
 

@@ -20,4 +20,15 @@ From the Tasks section of the hand checklist (2026-11-27): a broken task file ga
 
 Checked by Claude 2026-11-27 in a headless host on a throwaway profile (`OCHRE_PROFILE=cards`), driven with `cli dev eval` and captured: the bar appearing when the frontmatter was broken and going when it was fixed; ticking a hand-typed step (it became `{#p2}`, logged "checked p2"); no Park button on an active task; Add a repo refusing `repo` under the box with the text and focus kept, then adding `ochre-test` from the list. `TaskStoreTests` covers the broken file being reported, kept and cleared. Not checked: the sub-step under a hand-typed step, Browse… (the folder picker isn't shown in a headless run), and anything on a real screen.
 
-Known gap: a file that's already broken when Ochre starts never loads, so its task is missing from the list (with only a log line) until the file is fixed.
+## A file broken before Ochre starts (ADR 0019)
+
+| Try | Before | After |
+|---|---|---|
+| Quit Ochre. Delete the closing `---` of a task's frontmatter, save, start Ochre | The task was missing from the list; only the log knew | It's listed with its title and state and a red "can't be read" tag (the reason on hover), and a reddish border |
+| Click it | | The title and id, and a bar: the reason, "Nothing of it can be shown until it's fixed", the file's path, and Open in Files |
+| Open in Files | | The Files view on that task with `T-00NN.md` open in a tab (not in the tree), its text as it is on disk |
+| Put the `---` back in the tab and press Ctrl+S | | "Saved". Within a second the tag and the bar go, and the task page shows the task again |
+| With the editor module off (Settings), open the broken task | | The same bar with the path, and no Open in Files |
+| Break a task that's open, then Open in Files on its bar | | The same tab; the page behind keeps the last good version until it's fixed |
+
+Checked by Claude 2026-11-27 in the same headless host: a file broken before start listed as unreadable with its title and state; its page with the reason, the path and Open in Files (captured); Open in Files opened `T-0002.md` in a tab (captured); a save through the editor's bridge calls (Monaco can't be typed into from a script) mended it and the list and page recovered; reading another task's file the same way was refused. `EditorApiTests` and `TaskStoreTests` cover the file rules and the unreadable list. Not checked: typing and Ctrl+S in the tab by hand, the editor module off, and the title's alignment after its last CSS change (not re-captured).

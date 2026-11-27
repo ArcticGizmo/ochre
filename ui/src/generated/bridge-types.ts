@@ -829,6 +829,8 @@ export interface TaskListItem {
   sessions: SessionRefDto[];
   repos: string[];
   worktrees: WorktreeDto[];
+  fileProblem: string | null;
+  file: string;
 }
 
 export interface TaskSectionDto {

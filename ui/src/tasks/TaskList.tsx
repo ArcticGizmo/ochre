@@ -85,7 +85,7 @@ export function TaskList({ tasks, live, selected, openSession, search, onSelect,
           return (
             <li
               key={t.id}
-              className={t.id === selected && !openSession ? 'selected' : ''}
+              className={[t.id === selected && !openSession ? 'selected' : '', t.fileProblem ? 'unreadable' : ''].filter(Boolean).join(' ')}
               onClick={() => onSelect(t.id)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -95,6 +95,11 @@ export function TaskList({ tasks, live, selected, openSession, search, onSelect,
               <div className="row">
                 <StatePill state={t.state} small />
                 <span className="title">{t.title}</span>
+                {t.fileProblem && (
+                  <span className="unreadable-tag" title={`The file can't be read: ${t.fileProblem}`}>
+                    can't be read
+                  </span>
+                )}
                 {t.sessions.length > 0 && (
                   <button
                     className="link expander"

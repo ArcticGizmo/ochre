@@ -109,7 +109,8 @@ export function FilesView({ param, setParam, ctx }: { param: string | null; setP
       if (target.folder) setScrollTo({ folder: target.folder, at: Date.now() });
     } else if (target.folder && !target.path) revealInTree(target.task, target.folder);
     if (target.folder && target.path) {
-      revealInTree(target.task, target.folder, target.path);
+      // The task's own file opens in a tab only: its folder isn't one of the tree's (it holds every task's file).
+      if (folders.some((f) => sameFolder(f.path, target.folder!))) revealInTree(target.task, target.folder, target.path);
       openFile(target.task, target.folder, target.path, { line: target.line, find: target.find, diff: target.diff });
     }
   }, [param, target]);

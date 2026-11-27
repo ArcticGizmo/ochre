@@ -20,6 +20,8 @@ public enum TaskStateDto
     Done,
 }
 
+/// <param name="FileProblem">Why the task's file can't be read right now, or null. A task whose file has never been readable since Ochre started is listed with what could be picked out of it (its id, and its title and state where they can be found) and nothing else.</param>
+/// <param name="File">The task's file, for opening it as text (the editor's task-file folder is its directory).</param>
 public sealed record TaskListItem(
     string Id,
     string Title,
@@ -33,7 +35,9 @@ public sealed record TaskListItem(
     IReadOnlyList<LinkDto> Links,
     IReadOnlyList<SessionRefDto> Sessions,
     IReadOnlyList<string> Repos,
-    IReadOnlyList<WorktreeDto> Worktrees);
+    IReadOnlyList<WorktreeDto> Worktrees,
+    string? FileProblem,
+    string File);
 
 /// <param name="Id">The step's id (<c>p3</c>); for a step typed into the file without one yet, its place among the plan's steps (<c>@2</c>), which the host turns into an id when the step is changed.</param>
 public sealed record PlanItemDto(string Id, string Text, bool Done, IReadOnlyList<PlanItemDto> Children);

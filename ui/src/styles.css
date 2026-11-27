@@ -709,6 +709,34 @@ button.link.more {
   border-left-color: var(--danger);
 }
 
+.review-bar.file-problem .path {
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+/* A task whose file can't be read, in the list: still there, so it's never just missing. */
+.task-list > li.unreadable:not(.selected) {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+}
+
+.unreadable-tag {
+  flex: none;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  color: var(--danger);
+}
+
+/* Read-only, so no box: lined up with the id under it, where the editable title's box would sit. */
+.unreadable-title {
+  margin: 0;
+  padding: 4px 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
 .repo-group {
   padding: 6px 8px 2px;
   font-size: 11px;

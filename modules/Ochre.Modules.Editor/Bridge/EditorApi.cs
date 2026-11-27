@@ -22,6 +22,7 @@ internal static class EditorApi
         bridge.Handle("editor.list", j.EditorFolderRequest, j.EditorFileListDto, async r =>
         {
             var folder = Folder(tasks, r.TaskId, r.Folder);
+            if (IsTaskFileFolder(tasks, folder)) return new EditorFileListDto(folder, [TaskStore.FileName(r.TaskId)], false, false);
             var files = await Task.Run(() => ProjectFileScan.Scan(folder)).ConfigureAwait(false);
             return new EditorFileListDto(folder, files.RelativePaths, files.Git, files.Truncated);
         });
@@ -29,19 +30,19 @@ internal static class EditorApi
         bridge.Handle("editor.read", j.EditorFileRequest, j.EditorFileDto, async r =>
         {
             var folder = Folder(tasks, r.TaskId, r.Folder);
-            var full = Resolve(folder, r.Path);
+            var full = Resolve(tasks, r.TaskId, folder, r.Path);
             return Dto(folder, r.Path, await Task.Run(() => TextFiles.Read(full)).ConfigureAwait(false));
         });
 
         bridge.Handle("editor.write", j.EditorWriteRequest, j.EditorWriteDto, async r =>
         {
             var folder = Folder(tasks, r.TaskId, r.Folder);
-            var full = Resolve(folder, r.Path);
-            var result = await Task.Run(() =>
+            var full = Resolve(tasks, r.TaskId, folder, r.Path);
+            TextFileWrite Write(string path)
             {
                 try
                 {
-                    return TextFiles.Write(full, r.Text, r.Version);
+                    return TextFiles.Write(path, r.Text, r.Version);
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -51,7 +52,21 @@ internal static class EditorApi
                 {
                     throw new BridgeRejectException("couldn't save: " + ex.Message);
                 }
-            }).ConfigureAwait(false);
+            }
+            TextFileWrite result;
+            if (IsTaskFileFolder(tasks, folder))
+            {
+                // Under the task's lock, so Ochre doesn't write the file between this save's version check and its write.
+                try
+                {
+                    result = await tasks.EditFileAsync(r.TaskId, Write).ConfigureAwait(false);
+                }
+                catch (KeyNotFoundException)
+                {
+                    throw new BridgeRejectException("no such task");
+                }
+            }
+            else result = await Task.Run(() => Write(full)).ConfigureAwait(false);
             if (result.Saved) changes.Forget(folder);
             return new EditorWriteDto(result.Saved, result.Version);
         });
@@ -59,7 +74,8 @@ internal static class EditorApi
         bridge.Handle("editor.head", j.EditorFileRequest, j.EditorFileDto, async r =>
         {
             var folder = Folder(tasks, r.TaskId, r.Folder);
-            Resolve(folder, r.Path);
+            if (IsTaskFileFolder(tasks, folder)) throw new BridgeRejectException("the task's file isn't in git");
+            Resolve(tasks, r.TaskId, folder, r.Path);
             var read = await Task.Run(() =>
             {
                 // Recent enough unless the file only just changed; then ask git again before refusing.
@@ -96,7 +112,7 @@ internal static class EditorApi
             var files = r.Files.Select(f =>
             {
                 var folder = Folder(tasks, f.TaskId, f.Folder);
-                return new WatchedFile(f.TaskId, folder, f.Path, Resolve(folder, f.Path));
+                return new WatchedFile(f.TaskId, folder, f.Path, Resolve(tasks, f.TaskId, folder, f.Path));
             }).ToList();
             watches.Set(bridge, files);
             return new Ack();
@@ -109,11 +125,29 @@ internal static class EditorApi
         return tasks.Get(taskId) ?? throw new BridgeRejectException("no such task");
     }
 
-    private static string Folder(TaskStore tasks, string taskId, string folder) =>
-        TaskPaths.FolderOf(TaskDoc(tasks, taskId), folder) ?? throw new BridgeRejectException("not one of the task's folders");
+    /// <summary>
+    /// One of the task's folders, or the folder of task files, where the task's own file can be opened as text to mend
+    /// it (ADR 0019). That needs only the file to exist, since a broken file can't be read as a task.
+    /// </summary>
+    private static string Folder(TaskStore tasks, string taskId, string folder)
+    {
+        if (IsTaskFileFolder(tasks, folder))
+            return tasks.Exists(taskId) ? tasks.Folder : throw new BridgeRejectException("no such task");
+        return TaskPaths.FolderOf(TaskDoc(tasks, taskId), folder) ?? throw new BridgeRejectException("not one of the task's folders");
+    }
 
-    private static string Resolve(string folder, string path) =>
-        TaskPaths.TryResolve(folder, path, out var full, out var error) ? full : throw new BridgeRejectException(error);
+    private static bool IsTaskFileFolder(TaskStore tasks, string folder) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(folder), Path.TrimEndingDirectorySeparator(tasks.Folder), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>In the folder of task files only the task's own file is reachable: not another task's, nor anything else there.</summary>
+    private static string Resolve(TaskStore tasks, string taskId, string folder, string path)
+    {
+        if (IsTaskFileFolder(tasks, folder))
+            return string.Equals(path, TaskStore.FileName(taskId), StringComparison.OrdinalIgnoreCase)
+                ? Path.Combine(tasks.Folder, TaskStore.FileName(taskId))
+                : throw new BridgeRejectException("only the task's own file can be opened there");
+        return TaskPaths.TryResolve(folder, path, out var full, out var error) ? full : throw new BridgeRejectException(error);
+    }
 
     private static GitFolderChange? Find(GitFolderChangeList? list, string path) =>
         list?.Changes.FirstOrDefault(c => string.Equals(c.Path, path, StringComparison.Ordinal));

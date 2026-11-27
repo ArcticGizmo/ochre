@@ -66,6 +66,29 @@ public sealed class TaskStoreTests : IDisposable
         Assert.True(await Eventually(() => _store.FileProblem(id) is null));
     }
 
+    [Fact]
+    public async Task A_file_broken_before_Ochre_starts_is_listed_as_unreadable_until_it_is_fixed()
+    {
+        var id = await _store.CreateAsync("Mangled", "user", d => d.State = TaskState.Active);
+        var path = Path.Combine(_root, "tasks", id + ".md");
+        var good = await File.ReadAllTextAsync(path);
+        await File.WriteAllTextAsync(path, good.Replace("---\n\n## Description", "\n## Description", StringComparison.Ordinal));
+
+        using var restarted = new TaskStore(Path.Combine(_root, "tasks"), _log);
+        restarted.Start();
+
+        Assert.Empty(restarted.List());
+        var unreadable = Assert.Single(restarted.Unreadable());
+        Assert.Equal((id, "Mangled", TaskState.Active), (unreadable.Id, unreadable.Title, unreadable.State));
+        Assert.Contains("frontmatter", unreadable.Problem, StringComparison.Ordinal);
+        Assert.True(restarted.Exists(id));
+        Assert.Null(restarted.Get(id));
+
+        await File.WriteAllTextAsync(path, good);
+        Assert.True(await Eventually(() => restarted.List().Count == 1));
+        Assert.Empty(restarted.Unreadable());
+    }
+
     private static async Task<bool> Eventually(Func<bool> condition)
     {
         for (var i = 0; i < 50; i++)

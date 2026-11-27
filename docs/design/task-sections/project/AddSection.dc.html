@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add a section</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{min-height:900px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5;position:relative}
+.muted{color:#a39d96}
+.h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600;margin:0}
+.behind{max-width:880px;margin:0 auto;padding:28px 24px;display:flex;flex-direction:column;gap:18px;opacity:.35}
+.scrim{position:absolute;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:flex-start;justify-content:center;padding:80px 16px}
+.dlg{width:560px;max-width:100%;background:#222120;border:1px solid #3a3836;border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.5);display:flex;flex-direction:column}
+.dlg h2{margin:0;font-size:17px;font-weight:600}
+.body{padding:18px 20px;display:flex;flex-direction:column;gap:16px}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kind{display:flex;flex-direction:column;gap:2px;border:1px solid #3a3836;border-radius:8px;padding:10px 12px;cursor:pointer}
+.kind.on{border-color:#e8974a;background:rgba(232,151,74,.10)}
+.kind input{accent-color:#e8974a;margin:0 0 4px}
+.blocks{display:flex;flex-direction:column;gap:2px;border:1px solid #3a3836;border-radius:8px;padding:6px}
+.blk{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px}
+.blk.on{background:#2e2c2a}
+.blk input{accent-color:#e8974a;margin:0}
+.blk.off{color:#8f8983}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.input{font:inherit;color:#e8e4df;background:#1b1a19;border:1px solid #3a3836;border-radius:6px;padding:6px 10px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid #3a3836}
+.btn{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:6px 14px;cursor:pointer}
+.primary{background:#e8974a;border-color:#e8974a;color:#1b1a19;font-weight:600}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px}
+</style>
+</helmet>
+<div class="app">
+  <div class="behind" aria-hidden="true">
+    <h1 style="margin: 0; font-size: 22px; font-weight: 600">Fix the login redirect</h1>
+    <div class="h3">Context</div><div style="height: 60px"></div>
+    <div class="h3">Steps</div><div style="height: 90px"></div>
+    <div class="h3">Acceptance criteria</div><div style="height: 70px"></div>
+  </div>
+  <div class="scrim">
+    <div style="display: flex; flex-direction: column; gap: 10px; align-items: center; max-width: 100%">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="add-title">
+        <div style="padding: 16px 20px 0"><h2 id="add-title">Add a section</h2></div>
+        <div class="body">
+          <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+            <legend class="h3" style="margin-bottom: 8px">Kind</legend>
+            <div class="kinds">
+              <label class="kind"><input type="radio" name="kind"><strong>Text</strong><span class="muted" style="font-size: 12px">Your own markdown</span></label>
+              <label class="kind"><input type="radio" name="kind"><strong>Checklist</strong><span class="muted" style="font-size: 12px">Items you tick in place</span></label>
+              <label class="kind on"><input type="radio" name="kind" checked><strong>Ochre block</strong><span class="muted" style="font-size: 12px">Place a live block here</span></label>
+            </div>
+          </fieldset>
+
+          <fieldset style="border: 0; margin: 0; padding: 0" aria-label="Block">
+            <div class="blocks">
+              <label class="blk on"><input type="radio" name="blk" checked><span style="font-weight: 600">Repos</span><span class="muted" style="font-size: 12px; margin-left: auto">now in its default place</span></label>
+              <label class="blk"><input type="radio" name="blk"><span style="font-weight: 600">Terminals</span><span class="muted" style="font-size: 12px; margin-left: auto">now in its default place</span></label>
+              <label class="blk"><input type="radio" name="blk"><span style="font-weight: 600">Apps</span><span class="muted" style="font-size: 12px; margin-left: auto">sprig</span></label>
+              <label class="blk"><input type="radio" name="blk"><span style="font-weight: 600">Links</span></label>
+              <label class="blk off"><input type="radio" name="blk" disabled><span>Plan</span><span style="font-size: 12px; margin-left: auto">already placed as “Steps”</span></label>
+              <label class="blk off"><input type="radio" name="blk" disabled><span>Agents</span><span style="font-size: 12px; margin-left: auto">already placed</span></label>
+              <label class="blk off"><input type="radio" name="blk" disabled><span>Log</span><span style="font-size: 12px; margin-left: auto">already placed</span></label>
+            </div>
+          </fieldset>
+
+          <div class="row">
+            <label class="f" style="flex: 1 1 200px">Name<input class="input" value="Repos"></label>
+            <label class="f" style="flex: 1 1 200px">Place it
+              <select class="input"><option>After “Steps”</option></select>
+            </label>
+          </div>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px"><input type="checkbox" style="accent-color: #e8974a; margin: 0">Start folded</label>
+        </div>
+        <div class="foot"><button class="btn">Cancel</button><button class="btn primary">Add section</button></div>
+      </div>
+      <span class="ann" style="max-width: 560px">Writes <code>## Repos {#repos}</code> after Steps; the block moves there from its default place. Text and Checklist take a name and write <code>## Name</code> or <code>## Name {.checklist}</code>, then open the new section for editing. A block that's already placed can't be added twice; modules that are off aren't listed.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

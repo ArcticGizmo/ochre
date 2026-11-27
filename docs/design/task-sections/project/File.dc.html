@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The task file and its markers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{min-height:1500px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.muted{color:#a39d96}
+.h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600;margin:0}
+.file{margin:0;background:#222120;border:1px solid #3a3836;border-radius:8px;padding:16px 18px;font-family:'Cascadia Mono',Consolas,ui-monospace,monospace;font-size:12.5px;line-height:1.6;color:#d6d1cb;white-space:pre-wrap;overflow-x:auto}
+.fm{color:#8f8983}
+.sec{color:#e8e4df;font-weight:600}
+.mk{color:#1b1a19;background:#e8974a;border-radius:3px;padding:0 3px;font-weight:600}
+.cl{color:#1b1a19;background:#7fb0d9;border-radius:3px;padding:0 3px;font-weight:600}
+.id{color:#a39d96}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid #3a3836;vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600}
+code{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;background:#2e2c2a;border-radius:4px;padding:0 4px}
+</style>
+</helmet>
+<div class="app">
+  <main style="max-width: 1280px; margin: 0 auto; padding: 32px 24px 64px; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 style="margin: 0; font-size: 22px; font-weight: 600">The file behind the page</h1>
+      <p class="muted" style="margin: 0">T-0042.md as the page on the left draws it, and a file from before markers, which opens unchanged.</p>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 10px" aria-label="New file">
+        <h2 class="h3">T-0042.md, with markers</h2>
+<pre class="file"><span class="fm">---
+id: T-0042
+title: Fix the login redirect
+state: active
+repos: [C:\git\auth-service, C:\git\web-portal]
+sessions: [...]
+---</span>
+
+<span class="sec">## Context</span>
+After signing in from a deep link, users land on the
+home page instead of the page they asked for.
+
+### Repro
+- Open `/reports/42` signed out
+- Sign in: you land on `/`
+
+<span class="sec">## Steps</span> <span class="mk">{#plan}</span>
+- [x] Reproduce with the e2e fixture <span class="id">{#p1}</span>
+- [x] Carry returnUrl through the login form <span class="id">{#p2}</span>
+- [ ] Keep the return URL through MFA <span class="id">{#p3}</span>
+  - [ ] Reject off-site return URLs <span class="id">{#p3a}</span>
+
+<span class="sec">## Acceptance criteria</span> <span class="cl">{.checklist}</span>
+- [x] Deep links survive sign-in
+- [ ] Deep links survive MFA
+- [ ] An external returnUrl goes to home
+
+<span class="sec">## Agents</span> <span class="mk">{#agents}</span>
+
+<span class="sec">## Research</span> <span class="cl">{.collapsed}</span>
+The redirect is decided in two places...
+
+<span class="sec">## Open questions</span>
+- Does the admin app use the same login form?
+- Should a returnUrl expire?
+
+<span class="sec">## Log</span> <span class="mk">{#log}</span>
+- 2026-11-27T09:12Z user created
+- 2026-11-27T09:40Z session 4a7cc5b2 checked p2</pre>
+        <span class="ann">No Repos or Terminals heading, so both show in their default place before the log. Adding <code>## Repos {#repos}</code> anywhere moves the block there.</span>
+      </section>
+
+      <section style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px" aria-label="Old file">
+        <h2 class="h3">T-0007.md, from before markers</h2>
+<pre class="file"><span class="fm">---
+id: T-0007
+title: Usage readout
+state: parked
+---</span>
+
+<span class="sec">## Plan</span>
+- [x] Reproduce <span class="id">{#p1}</span>
+- [ ] Per-account bar <span class="id">{#p2}</span>
+
+<span class="sec">## Notes</span>
+Parser fix done.
+
+<span class="sec">## Log</span>
+- 2026-11-20T15:10Z user created</pre>
+        <span class="ann">Plan and Log are found by name, as today. Notes is a free section. Ochre never rewrites this file just to add markers; a new task gets <code>{#plan}</code> and <code>{#log}</code> from the start.</span>
+
+        <h2 class="h3" style="margin-top: 12px">Markers</h2>
+        <table>
+          <thead><tr><th>In the heading</th><th>Means</th></tr></thead>
+          <tbody>
+            <tr><td><code>{#plan}</code></td><td>The plan; steps keep their ids</td></tr>
+            <tr><td><code>{#log}</code></td><td>The log; only the host appends</td></tr>
+            <tr><td><code>{#repos}</code> <code>{#agents}</code> <code>{#links}</code></td><td>Place that live block here</td></tr>
+            <tr><td><code>{#terminals}</code> <code>{#apps}</code> …</td><td>Place a module's block here</td></tr>
+            <tr><td><code>{.checklist}</code></td><td>Tick its items in place</td></tr>
+            <tr><td><code>{.collapsed}</code></td><td>Shown folded</td></tr>
+            <tr><td>Nothing</td><td>A free section, shown as written</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

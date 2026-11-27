@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Task page built from sections</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{min-height:1500px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.bar{display:flex;align-items:center;gap:6px 14px;padding:8px 16px;border-bottom:1px solid #3a3836}
+.brand{font-weight:600;color:#e8974a}
+.nav{color:#a39d96;text-decoration:none;padding:5px 12px;border-radius:6px}
+.nav.on{color:#e8e4df;background:#2e2c2a}
+.muted{color:#a39d96}
+.mono{font-family:'Cascadia Mono',Consolas,ui-monospace,monospace;font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;border:1px solid rgba(232,151,74,.4);background:rgba(232,151,74,.12);color:#e8974a}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;display:inline-block}
+.sec{display:flex;flex-direction:column;gap:8px;padding:6px 8px;margin:0 -8px;border-radius:8px}
+.sec.hover{background:#222120}
+.head{display:flex;align-items:center;gap:10px;min-height:28px}
+.h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600;margin:0}
+.chip{font-size:11px;color:#a39d96;border:1px solid #3a3836;border-radius:4px;padding:0 6px;line-height:18px}
+.tools{margin-left:auto;display:flex;align-items:center;gap:4px}
+.ghost{font:inherit;font-size:13px;color:#e8974a;background:none;border:0;padding:4px 8px;border-radius:6px;cursor:pointer}
+.icon{font:inherit;color:#a39d96;background:none;border:1px solid transparent;border-radius:6px;width:30px;height:28px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.icon.on{border-color:#3a3836;background:#2e2c2a;color:#e8e4df}
+.md p{margin:0 0 8px}.md h4{margin:10px 0 4px;font-size:15px;font-weight:600}.md ul{margin:0 0 8px;padding-left:20px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.steps li{display:flex;align-items:center;gap:10px}
+.steps li.sub{padding-left:28px}
+.done{color:#a39d96;text-decoration:line-through}
+.cb{width:16px;height:16px;accent-color:#e8974a;margin:0}
+.btn{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:5px 12px;cursor:pointer}
+.add{font:inherit;color:#a39d96;background:none;border:1px dashed #3a3836;border-radius:8px;padding:10px;width:100%;cursor:pointer;text-align:left}
+.branch{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;color:#d6d1cb;border:1px solid #3a3836;border-radius:4px;padding:0 6px}
+.new{outline:1.5px dashed #d9b44a;outline-offset:4px;border-radius:6px}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px;max-width:760px}
+.side{position:absolute;left:calc(100% + 24px);top:0;width:260px}
+</style>
+</helmet>
+<div class="app">
+  <header class="bar">
+    <span class="brand">Ochre</span>
+    <nav style="display: flex; gap: 4px; margin-left: 8px" aria-label="Main">
+      <a href="#today" class="nav">Today</a>
+      <a href="Main.dc.html" class="nav on" aria-current="page">Tasks</a>
+      <a href="#inbox" class="nav">Inbox</a>
+      <a href="#git" class="nav">Git</a>
+      <a href="#files" class="nav">Files</a>
+    </nav>
+  </header>
+  <main style="max-width: 880px; margin: 0 auto; padding: 28px 24px 64px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; align-items: flex-start; gap: 12px">
+      <div style="flex: 1">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 600">Fix the login redirect</h1>
+        <div class="mono muted">T-0042 · updated 4 min ago</div>
+      </div>
+      <span class="pill"><span class="dot"></span>Active</span>
+    </div>
+
+    <span class="ann">Every block below is a section of the task file, in file order. Free sections are the user's markdown; a marker (the small chip) gives a section a meaning or places a live block. Drawn here in the order the user chose, not today's fixed order.</span>
+
+    <section class="sec" aria-label="Context">
+      <div class="head">
+        <h2 class="h3">Context</h2>
+        <div class="tools"><button class="ghost">Edit</button><button class="icon" aria-label="Section options for Context">⋯</button></div>
+      </div>
+      <div class="md">
+        <p>After signing in from a deep link, users land on the home page instead of the page they asked for. Reported on the web portal and the admin app.</p>
+        <h4>Repro</h4>
+        <ul><li>Open <code class="mono">/reports/42</code> signed out</li><li>Sign in: you land on <code class="mono">/</code></li></ul>
+      </div>
+    </section>
+
+    <section class="sec" aria-label="Steps">
+      <div class="head">
+        <h2 class="h3">Steps</h2><span class="chip">plan</span><span class="muted" style="font-size: 12px">2/4 · Next: Keep the return URL through MFA</span>
+        <div class="tools"><button class="icon" aria-label="Section options for Steps">⋯</button></div>
+      </div>
+      <ul class="steps">
+        <li><input type="checkbox" class="cb" checked aria-label="Done"><span class="done">Reproduce with the e2e fixture</span></li>
+        <li><input type="checkbox" class="cb" checked aria-label="Done"><span class="done">Carry returnUrl through the login form</span></li>
+        <li><input type="checkbox" class="cb" aria-label="Not done"><span>Keep the return URL through MFA</span></li>
+        <li class="sub"><input type="checkbox" class="cb" aria-label="Not done"><span>Reject off-site return URLs</span></li>
+      </ul>
+      <span class="ann">The user renamed Plan to Steps; <code>{#plan}</code> keeps it the plan, so agents' <code>task check p3</code> still lands here.</span>
+    </section>
+
+    <section class="sec new" aria-label="Acceptance criteria">
+      <div class="head">
+        <h2 class="h3">Acceptance criteria</h2><span class="chip">checklist</span><span class="muted" style="font-size: 12px">1/3</span>
+        <div class="tools"><button class="ghost">Edit</button><button class="icon" aria-label="Section options for Acceptance criteria">⋯</button></div>
+      </div>
+      <ul class="steps">
+        <li><input type="checkbox" class="cb" checked aria-label="Done"><span class="done">Deep links survive sign-in</span></li>
+        <li><input type="checkbox" class="cb" aria-label="Not done"><span>Deep links survive MFA</span></li>
+        <li><input type="checkbox" class="cb" aria-label="Not done"><span>An external returnUrl goes to home</span></li>
+      </ul>
+      <span class="ann">A free section with <code>{.checklist}</code>: tick in place, but these aren't plan steps and don't count towards 2/4.</span>
+    </section>
+
+    <section class="sec new" aria-label="Agents">
+      <div class="head">
+        <h2 class="h3">Agents (2)</h2><span class="chip">agents</span>
+        <div class="tools"><button class="ghost">Grid</button><button class="icon" aria-label="Section options for Agents">⋯</button></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px"><span class="dot" style="color: #e8974a"></span><span style="font-size: 12px; color: #e8974a">working</span><span style="font-weight: 600">builder</span><span class="mono muted">auth-service</span><a href="#open" style="margin-left: auto">Open</a></div>
+      <div style="display: flex; align-items: center; gap: 10px"><span class="dot" style="background: transparent; border: 1.5px solid #a39d96; box-sizing: border-box"></span><span class="muted" style="font-size: 12px">dormant</span><span style="font-weight: 600">reviewer</span><span class="mono muted">auth-service</span><a href="#open" style="margin-left: auto">Open</a></div>
+      <div><button class="btn">Start agent</button></div>
+      <span class="ann">A live block placed by an empty <code>## Agents {#agents}</code> heading. The user moved it up, under the plan. No Edit: its content comes from the host.</span>
+    </section>
+
+    <section class="sec new" aria-label="Research">
+      <div class="head">
+        <button class="icon" aria-label="Expand Research" aria-expanded="false" style="width: 22px">▸</button>
+        <h2 class="h3">Research</h2><span class="chip">folded</span><span class="muted" style="font-size: 12px">4 paragraphs</span>
+        <div class="tools"><button class="ghost">Edit</button><button class="icon" aria-label="Section options for Research">⋯</button></div>
+      </div>
+    </section>
+
+    <section class="sec hover" aria-label="Open questions">
+      <div class="head">
+        <h2 class="h3">Open questions</h2>
+        <div class="tools"><button class="ghost">Edit</button><button class="icon" aria-label="Section options for Open questions">⋯</button></div>
+      </div>
+      <div class="md"><ul><li>Does the admin app use the same login form?</li><li>Should a returnUrl expire?</li></ul></div>
+      <span class="ann">Edit and the ⋯ menu are always there for a free section (drawn brighter here on hover). A placed or marked section has the menu but no Edit.</span>
+    </section>
+
+    <section class="sec" aria-label="Repos">
+      <div class="head"><h2 class="h3">Repos (2)</h2></div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><span style="font-weight: 600">auth-service</span><span class="branch">fix-login</span><span class="muted" style="font-size: 12px">↑2 · 3 changed</span><span style="margin-left: auto; display: flex; gap: 12px; font-size: 13px"><a href="#graph">Graph</a><a href="#files">Files</a></span></div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><span style="font-weight: 600">web-portal</span><span class="branch">main</span><span style="font-size: 12px; color: #86b572">clean</span><span style="margin-left: auto; display: flex; gap: 12px; font-size: 13px"><a href="#graph">Graph</a><a href="#files">Files</a></span></div>
+    </section>
+
+    <section class="sec" aria-label="Terminals">
+      <div class="head"><h2 class="h3">Terminals (1)</h2></div>
+      <div style="display: flex; align-items: center; gap: 10px"><span class="dot" style="color: #86b572"></span><span style="font-size: 12px; color: #86b572">running</span><span class="mono">npm run dev</span><a href="#open" style="margin-left: auto">Open</a></div>
+      <span class="ann">Repos and Terminals have no marker in this file, so they sit in their default place, in today's order, just before the log. No chip and no menu until they're placed; "Place on page…" lives in Add section.</span>
+    </section>
+
+    <section class="sec" aria-label="Log">
+      <div class="head"><button class="icon" aria-label="Expand Log" aria-expanded="false" style="width: 22px">▸</button><h2 class="h3">Log (6)</h2><span class="chip">log</span></div>
+    </section>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <button class="add new">+ Add section</button>
+      <span class="ann">Opens the Add section dialog (a create, so a dialog, per the UX conventions). Sections also get added by splitting one while editing.</span>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

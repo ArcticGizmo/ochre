@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Editing a free section</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{min-height:900px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.bar{display:flex;align-items:center;gap:6px 14px;padding:8px 16px;border-bottom:1px solid #3a3836}
+.brand{font-weight:600;color:#e8974a}
+.nav{color:#a39d96;text-decoration:none;padding:5px 12px;border-radius:6px}
+.nav.on{color:#e8e4df;background:#2e2c2a}
+.muted{color:#a39d96}
+.mono{font-family:'Cascadia Mono',Consolas,ui-monospace,monospace;font-size:12.5px}
+.h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600;margin:0}
+.edit{border:1px solid #e8974a;border-radius:8px;background:#222120;display:flex;flex-direction:column}
+.tb{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:6px 8px;border-bottom:1px solid #3a3836}
+.tb button{font:inherit;font-size:13px;color:#d6d1cb;background:none;border:1px solid transparent;border-radius:6px;min-width:32px;height:30px;padding:0 8px;cursor:pointer}
+.tb .sep{width:1px;height:18px;background:#3a3836;margin:0 6px}
+.lines{padding:12px 16px;display:flex;flex-direction:column;gap:2px;position:relative}
+.ln{min-height:24px;display:flex;align-items:center;gap:8px}
+.cur{background:#2a2826;border-radius:4px;margin:0 -6px;padding:0 6px}
+.raw{font-family:'Cascadia Mono',Consolas,monospace;font-size:13px;color:#e8e4df}
+.syn{color:#8f8983}
+.caret{display:inline-block;width:1.5px;height:17px;background:#e8974a;margin-left:1px}
+.pop{position:absolute;left:16px;top:150px;width:430px;background:#2e2c2a;border:1px solid #3a3836;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.btn{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:5px 12px;cursor:pointer}
+.primary{background:#e8974a;border-color:#e8974a;color:#1b1a19;font-weight:600}
+.foot{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid #3a3836;font-size:12px}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px;max-width:760px}
+</style>
+</helmet>
+<div class="app">
+  <header class="bar">
+    <span class="brand">Ochre</span>
+    <nav style="display: flex; gap: 4px; margin-left: 8px" aria-label="Main">
+      <a href="#today" class="nav">Today</a>
+      <a href="Main.dc.html" class="nav on" aria-current="page">Tasks</a>
+      <a href="#inbox" class="nav">Inbox</a>
+    </nav>
+  </header>
+  <main style="max-width: 880px; margin: 0 auto; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px">
+    <div>
+      <h1 style="margin: 0; font-size: 22px; font-weight: 600">Fix the login redirect</h1>
+      <div class="mono muted" style="font-size: 12px">T-0042</div>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 8px" aria-label="Open questions, editing">
+      <h2 class="h3">Open questions</h2>
+      <div class="edit">
+        <div class="tb" role="toolbar" aria-label="Formatting">
+          <button aria-label="Heading 3">H3</button><button aria-label="Heading 4">H4</button>
+          <span class="sep"></span>
+          <button aria-label="Bold" style="font-weight: 700">B</button><button aria-label="Italic" style="font-style: italic">I</button><button aria-label="Code" class="mono">&lt;/&gt;</button><button aria-label="Link">Link</button>
+          <span class="sep"></span>
+          <button aria-label="Bulleted list">• List</button><button aria-label="Checklist">☐ Checklist</button>
+        </div>
+        <div class="lines">
+          <div class="ln">• Does the admin app use the same login form?</div>
+          <div class="ln">• Should a returnUrl expire? <strong>Product</strong> to decide.</div>
+          <div class="ln"></div>
+          <div class="ln" style="font-size: 16px; font-weight: 600">Admin app</div>
+          <div class="ln">It has its own <span class="mono">LoginController</span>; checked with the builder agent.</div>
+          <div class="ln"></div>
+          <div class="ln cur"><span class="raw"><span class="syn">## </span>Risks</span><span class="caret"></span></div>
+          <div class="pop" role="dialog" aria-label="A ## heading starts a new section">
+            <div><strong>## starts a new section.</strong> <span class="muted">Inside a section, headings are ### or smaller.</span></div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <button class="btn primary">Split into a new section, “Risks”</button>
+              <button class="btn">Make it a ### heading</button>
+            </div>
+            <div class="muted" style="font-size: 12px">Enter splits · Esc keeps typing</div>
+          </div>
+          <div class="ln" style="margin-top: 92px"></div>
+        </div>
+        <div class="foot">
+          <span style="color: #e8974a">● Unsaved</span>
+          <span class="muted">Ctrl+S saves · Esc cancels</span>
+          <span style="margin-left: auto; display: flex; gap: 8px"><button class="btn">Cancel</button><button class="btn primary">Save</button></span>
+        </div>
+      </div>
+      <span class="ann">CodeMirror 6, live preview: lines are drawn rendered (bullets, bold, the ### heading “Admin app”); only the line with the cursor shows its markdown. What's saved is exactly what was typed.</span>
+      <span class="ann">The toolbar offers H3 and H4 only. Typing ## or # at the start of a line asks: split here (the text below moves into a new section, placed right after this one) or demote to ###. Ochre never writes a # or ## inside a body.</span>
+      <span class="ann">One section edits at a time, inline (a single field, so no dialog). If an agent or a hand edit changes this section while it's open, saving asks, as the file editor does (ADR 0015).</span>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

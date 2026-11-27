@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Section menu, rename and remove</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{min-height:900px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.muted{color:#a39d96}
+.h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600;margin:0}
+.chip{font-size:11px;color:#a39d96;border:1px solid #3a3836;border-radius:4px;padding:0 6px;line-height:18px}
+.head{display:flex;align-items:center;gap:10px;min-height:28px;position:relative}
+.tools{margin-left:auto;display:flex;align-items:center;gap:4px}
+.ghost{font:inherit;font-size:13px;color:#e8974a;background:none;border:0;padding:4px 8px;border-radius:6px;cursor:pointer}
+.icon{font:inherit;color:#a39d96;background:none;border:1px solid transparent;border-radius:6px;width:30px;height:28px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.icon.on{border-color:#3a3836;background:#2e2c2a;color:#e8e4df}
+.menu{position:absolute;right:0;top:34px;width:240px;background:#2e2c2a;border:1px solid #3a3836;border-radius:8px;padding:4px;display:flex;flex-direction:column;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:2}
+.mi{font:inherit;font-size:13px;color:#e8e4df;background:none;border:0;border-radius:6px;padding:6px 10px;text-align:left;display:flex;align-items:center;gap:8px;cursor:pointer}
+.mi.hi{background:#3a3836}
+.mi.dis{color:#8f8983;cursor:default}
+.mi.danger{color:#e8877d}
+.hr{height:1px;background:#3a3836;margin:4px 2px}
+.card{background:#222120;border:1px solid #3a3836;border-radius:12px;display:flex;flex-direction:column;box-shadow:0 16px 48px rgba(0,0,0,.5)}
+.btn{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:6px 14px;cursor:pointer}
+.danger-btn{background:#b3453a;border-color:#b3453a;color:#fff;font-weight:600}
+.input{font:inherit;color:#e8e4df;background:#1b1a19;border:1px solid #e8974a;border-radius:6px;padding:2px 8px;font-size:13px}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px}
+code{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;background:#2e2c2a;border-radius:4px;padding:0 4px}
+</style>
+</helmet>
+<div class="app">
+  <main style="max-width: 1280px; margin: 0 auto; padding: 32px 24px 64px; display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+    <div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 26px">
+      <h1 style="margin: 0; font-size: 20px; font-weight: 600">The ⋯ menu on each kind of section</h1>
+
+      <section style="display: flex; flex-direction: column; gap: 8px" aria-label="Free section menu">
+        <div class="head">
+          <h2 class="h3">Research</h2><span class="chip">folded</span>
+          <div class="tools"><button class="ghost">Edit</button><button class="icon on" aria-label="Section options for Research" aria-expanded="true">⋯</button></div>
+          <div class="menu" role="menu" aria-label="Research">
+            <button class="mi" role="menuitem">Edit</button>
+            <button class="mi hi" role="menuitem">Rename…</button>
+            <button class="mi" role="menuitem">Move up</button>
+            <button class="mi" role="menuitem">Move down</button>
+            <div class="hr"></div>
+            <button class="mi" role="menuitemcheckbox" aria-checked="true">✓ Start folded</button>
+            <button class="mi" role="menuitemcheckbox" aria-checked="false"><span style="width: 10px"></span> Checklist</button>
+            <div class="hr"></div>
+            <button class="mi danger" role="menuitem">Remove…</button>
+          </div>
+        </div>
+        <div style="height: 270px"></div>
+        <span class="ann">A free section. Start folded and Checklist set <code>{.collapsed}</code> and <code>{.checklist}</code> on its heading. Moving is by menu for now; drag handles could come later.</span>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 8px" aria-label="Plan menu">
+        <div class="head">
+          <h2 class="h3">Steps</h2><span class="chip">plan</span>
+          <div class="tools"><button class="icon on" aria-label="Section options for Steps" aria-expanded="true">⋯</button></div>
+          <div class="menu" role="menu" aria-label="Steps">
+            <button class="mi" role="menuitem">Rename…</button>
+            <button class="mi" role="menuitem">Move up</button>
+            <button class="mi" role="menuitem">Move down</button>
+            <div class="hr"></div>
+            <button class="mi" role="menuitemcheckbox" aria-checked="false"><span style="width: 10px"></span> Start folded</button>
+            <div class="hr"></div>
+            <button class="mi dis" role="menuitem" aria-disabled="true" title="The plan holds the steps agents check; it can be renamed or moved, not removed">Remove (the plan stays)</button>
+          </div>
+        </div>
+        <div style="height: 200px"></div>
+        <span class="ann">The plan and the log can be renamed, moved and folded, never removed. A placed block (Agents) has “Return to default place” instead of Remove: it takes the marker heading out, nothing else.</span>
+      </section>
+    </div>
+
+    <div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 26px">
+      <section style="display: flex; flex-direction: column; gap: 8px" aria-label="Rename in place">
+        <h2 class="h3" style="color: #e8e4df">Rename…</h2>
+        <div class="head" style="gap: 8px">
+          <input class="input" value="Research notes" aria-label="Section name" style="width: 220px">
+          <span class="muted" style="font-size: 12px">Enter saves · Esc cancels</span>
+        </div>
+        <span class="ann">A rename is one reversible field, so it's inline. The marker stays: <code>## Steps {#plan}</code> renamed is still the plan. Names must be unique on the task and can't be empty.</span>
+      </section>
+
+      <div class="card" role="dialog" aria-modal="true" aria-labelledby="rm-title">
+        <div style="padding: 16px 20px 0"><h2 id="rm-title" style="margin: 0; font-size: 17px; font-weight: 600">Remove “Research”?</h2></div>
+        <div style="padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 8px">
+          <p style="margin: 0">The section and its text (4 paragraphs) are deleted from the task file. The log records the removal, not the text.</p>
+          <p class="muted" style="margin: 0; font-size: 13px">To keep the text, move it into another section first.</p>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #3a3836"><button class="btn">Cancel</button><button class="btn danger-btn">Remove section</button></div>
+      </div>
+      <span class="ann">Removing text is destructive, so it's confirmed and the dialog says what goes. Open choice: keep removed sections in a trash like deleted tasks, so they can be restored.</span>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

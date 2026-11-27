@@ -1,0 +1,20 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-11-27T05:00:00Z" },
+  "title": "Ochre task sections",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 1500, "title": "Task page, built from the file's sections", "expand": "fill" },
+    "File.dc.html": { "x": 1520, "y": 0, "w": 1440, "h": 1500, "title": "The file behind it, and an old file that still works", "expand": "fill" },
+    "Edit.dc.html": { "x": 0, "y": 1620, "w": 1440, "h": 900, "title": "Editing a free section: live preview, ## splits", "expand": "fill" },
+    "AddSection.dc.html": { "x": 1520, "y": 1620, "w": 1440, "h": 900, "title": "Add a section", "expand": "fill" },
+    "Manage.dc.html": { "x": 0, "y": 2640, "w": 1440, "h": 900, "title": "Section menu, rename and remove", "expand": "fill" },
+    "Edges.dc.html": { "x": 1520, "y": 2640, "w": 1440, "h": 900, "title": "Hand-edited files: lenient reads", "expand": "fill" }
+  },
+  "order": ["Main.dc.html", "File.dc.html", "Edit.dc.html", "AddSection.dc.html", "Manage.dc.html", "Edges.dc.html"],
+  "notes": {
+    "title": { "x": 0, "y": -300, "text": "Ochre: task sections and markers (ADR 0016)", "kind": "title1", "maxW": 2960 }
+  },
+  "designSystems": []
+}

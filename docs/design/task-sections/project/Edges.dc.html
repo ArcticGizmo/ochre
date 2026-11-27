@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hand-edited files</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{min-height:900px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.muted{color:#a39d96}
+.h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600;margin:0}
+.case{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;padding:14px 0;border-top:1px solid #3a3836}
+.file{margin:0;background:#222120;border:1px solid #3a3836;border-radius:8px;padding:10px 12px;font-family:'Cascadia Mono',Consolas,ui-monospace,monospace;font-size:12px;line-height:1.55;color:#d6d1cb;white-space:pre-wrap}
+.mk{color:#1b1a19;background:#e8974a;border-radius:3px;padding:0 3px;font-weight:600}
+.page{display:flex;flex-direction:column;gap:6px}
+.chip{font-size:11px;color:#a39d96;border:1px solid #3a3836;border-radius:4px;padding:0 6px;line-height:18px}
+.warn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:#e3c467;background:rgba(217,180,74,.10);border:1px solid rgba(217,180,74,.3);border-radius:6px;padding:4px 8px}
+.link{font:inherit;font-size:12.5px;color:#e8974a;background:none;border:0;padding:0;cursor:pointer}
+.btn{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:5px 12px;cursor:pointer}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px}
+code{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;background:#2e2c2a;border-radius:4px;padding:0 4px}
+@media (max-width: 720px){.case{grid-template-columns:minmax(0,1fr)}}
+</style>
+</helmet>
+<div class="app">
+  <main style="max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; display: flex; flex-direction: column; gap: 8px">
+    <h1 style="margin: 0; font-size: 20px; font-weight: 600">Files edited by hand still open</h1>
+    <p class="muted" style="margin: 0 0 10px">Left: what someone wrote in a text editor. Right: what the page shows. Nothing written is hidden; Ochre suggests a fix and never makes one by itself.</p>
+
+    <div class="case">
+      <pre class="file">## Steps <span class="mk">{#plan}</span>
+- [ ] Keep the return URL {#p3}
+
+## Old plan <span class="mk">{#plan}</span>
+- [ ] Try a cookie</pre>
+      <div class="page">
+        <div style="display: flex; gap: 8px; align-items: center"><h2 class="h3">Old plan</h2></div>
+        <div class="warn">A second plan marker: only “Steps” is the plan, so this shows as text. <button class="link">Remove this marker</button></div>
+        <div>• [ ] Try a cookie</div>
+        <span class="ann">The first marker wins. The fix writes only this heading, as <code>## Old plan</code>.</span>
+      </div>
+    </div>
+
+    <div class="case">
+      <pre class="file">## Apps <span class="mk">{#apps}</span>
+Web on 5173, api on 4000.</pre>
+      <div class="page">
+        <div style="display: flex; gap: 8px; align-items: center"><h2 class="h3">Apps</h2></div>
+        <div class="warn">The Sprig module is off, so its Apps block isn't here.</div>
+        <div>Web on 5173, api on 4000.</div>
+        <span class="ann">Text under a live-block marker is kept and shown under the block (or alone, as here). An empty marker heading for a module that's off shows nothing.</span>
+      </div>
+    </div>
+
+    <div class="case">
+      <pre class="file">Picked up from the standup thread.
+
+## Plan
+- [ ] Reproduce {#p1}</pre>
+      <div class="page">
+        <div style="display: flex; gap: 8px; align-items: center"><span class="muted" style="font-size: 12px">Untitled</span><button class="link" style="margin-left: auto">Give it a name…</button></div>
+        <div>Picked up from the standup thread.</div>
+        <span class="ann">Text before the first heading is an untitled block at the top. Naming it writes a <code>##</code> heading above it.</span>
+      </div>
+    </div>
+
+    <div class="case">
+      <pre class="file">## Notes
+Fixed in auth-service.
+# Follow-up
+Check the admin app too.</pre>
+      <div class="page">
+        <h2 class="h3">Notes</h2><div>Fixed in auth-service.</div>
+        <h2 class="h3" style="margin-top: 8px">Follow-up</h2><div>Check the admin app too.</div>
+        <span class="ann">A <code>#</code> line starts a section, like <code>##</code>. Shown as two sections; the file is left as it is.</span>
+      </div>
+    </div>
+
+    <div class="case">
+      <pre class="file">## Notes
+Just notes, no plan.</pre>
+      <div class="page">
+        <h2 class="h3">Notes</h2><div>Just notes, no plan.</div>
+        <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px"><span class="muted">No plan on this task.</span><button class="btn">Add a plan</button></div>
+        <span class="ann">No plan section: an agent's <code>ochre task add-step</code>, or Add a plan, writes <code>## Plan {#plan}</code> at the top. Unknown ids and classes (<code>{.wide}</code>) are ignored and kept.</span>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

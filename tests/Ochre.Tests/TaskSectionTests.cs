@@ -18,32 +18,32 @@ public class TaskSectionTests
 
         Picked up from the standup thread.
 
-        ## Context
+        # Context
         After signing in from a deep link, users land on home.
 
-        ### Repro
+        ## Repro
         - Open /reports/42 signed out
 
-        ## Steps {#plan .collapsed}
+        # Steps {#plan .collapsed}
         Prose above the steps.
         - [x] Reproduce {#p1}
         - [ ] Keep the return URL {#p2}
 
-        ## Acceptance criteria {.checklist .wide}
+        # Acceptance criteria {.checklist .wide}
         - [ ] Deep links survive sign-in
 
-        ## Agents {#agents}
+        # Agents {#agents}
 
-        ## Old plan {#plan}
+        # Old plan {#plan}
         - [ ] Try a cookie
 
-        ## Agents again {#agents}
+        # Agents again {#agents}
 
-        ## Braces {in the name}
+        # Braces {in the name}
         Kept.
         \## An escaped line from before markers
 
-        ## Log {#log}
+        # Log {#log}
         - 2026-11-27T09:12Z user created
 
         """;
@@ -55,14 +55,14 @@ public class TaskSectionTests
         state: parked
         ---
 
-        ## Plan
+        # Plan
         - [x] Reproduce {#p1}
         - [ ] Per-account bar {#p2}
 
-        ## Notes
+        # Notes
         Parser fix done.
 
-        ## Log
+        # Log
         - 2026-11-20T15:10Z user created
 
         """;
@@ -94,7 +94,7 @@ public class TaskSectionTests
         Assert.Equal([false, false, false, false, false, true, true, false, false], sections.Select(s => s.Duplicate));
 
         Assert.Equal("Picked up from the standup thread.", sections[0].Body);
-        Assert.Equal("After signing in from a deep link, users land on home.\n\n### Repro\n- Open /reports/42 signed out", sections[1].Body);
+        Assert.Equal("After signing in from a deep link, users land on home.\n\n## Repro\n- Open /reports/42 signed out", sections[1].Body);
         Assert.Equal(["collapsed"], sections[2].Classes);
         Assert.Equal(["checklist", "wide"], sections[3].Classes);
         Assert.Equal("agents", sections[4].Id);
@@ -126,7 +126,7 @@ public class TaskSectionTests
     [Fact]
     public void A_marker_beats_a_section_named_plan()
     {
-        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\n## Plan\n- [ ] a {#p1}\n\n## Real {#plan}\n- [ ] b {#p2}\n");
+        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\n# Plan\n- [ ] a {#p1}\n\n# Real {#plan}\n- [ ] b {#p2}\n");
 
         Assert.Equal("b", Assert.Single(doc.Plan).Text);
         Assert.Equal(TaskSectionKind.Free, doc.Sections.Single(s => s.Name == "Plan").Kind);
@@ -138,11 +138,11 @@ public class TaskSectionTests
         var before = Lf(Marked);
         var doc = TaskDocument.Parse(before);
 
-        doc.SetSectionBody("context", "New context.\n\n### Still a heading inside it");
+        doc.SetSectionBody("context", "New context.\n\n## Still a heading inside it");
         var after = doc.Serialize();
 
-        AssertSameOutside(before, after, "## Context", "## Steps {#plan .collapsed}");
-        Assert.Contains("## Context\nNew context.\n\n### Still a heading inside it\n\n## Steps", after, StringComparison.Ordinal);
+        AssertSameOutside(before, after, "# Context", "# Steps {#plan .collapsed}");
+        Assert.Contains("# Context\nNew context.\n\n## Still a heading inside it\n\n# Steps", after, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -152,14 +152,14 @@ public class TaskSectionTests
 
         doc.SetSectionBody("", "A new intro.");
 
-        Assert.Contains("---\n\nA new intro.\n\n## Context\n", doc.Serialize(), StringComparison.Ordinal);
+        Assert.Contains("---\n\nA new intro.\n\n# Context\n", doc.Serialize(), StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("# A title")]
-    [InlineData("Text\n## Something")]
-    [InlineData("##")]
+    [InlineData("Text\n# Something")]
     [InlineData("#")]
+    [InlineData("```\ncode\n```\n# After the code")]
     public void A_heading_that_would_start_a_section_is_refused_and_nothing_changes(string body)
     {
         var before = Lf(Marked);
@@ -176,8 +176,32 @@ public class TaskSectionTests
         // What the M6 hand run typed: it used to be saved as "\## Something" and shown with a literal ##.
         var doc = Doc(Legacy);
 
-        var ex = Assert.Throws<TaskEditException>(() => doc.SetNotes("## Something\n- \n\n## something else"));
-        Assert.Contains("###", ex.Message, StringComparison.Ordinal);
+        var ex = Assert.Throws<TaskEditException>(() => doc.SetNotes("# Something\n- \n\n# something else"));
+        Assert.Contains("##", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Two_hashes_are_a_heading_inside_the_section()
+    {
+        var doc = Doc(Marked);
+
+        doc.SetSectionBody("Context", "Intro.\n\n## Repro\n- step\n\n### Detail");
+        var reparsed = TaskDocument.Parse(doc.Serialize());
+
+        Assert.Equal("Intro.\n\n## Repro\n- step\n\n### Detail", reparsed.Sections.Single(s => s.Name == "Context").Body);
+        Assert.DoesNotContain(reparsed.Sections, s => s.Name == "Repro");
+    }
+
+    [Fact]
+    public void A_hash_line_in_a_code_block_stays_in_its_section()
+    {
+        var doc = Doc(Marked);
+
+        doc.SetSectionBody("Context", "Run it:\n\n```sh\n# install first\nnpm install\n```");
+        var reparsed = TaskDocument.Parse(doc.Serialize());
+
+        Assert.Equal("Run it:\n\n```sh\n# install first\nnpm install\n```", reparsed.Sections.Single(s => s.Name == "Context").Body);
+        Assert.DoesNotContain(reparsed.Sections, s => s.Name == "install first");
     }
 
     [Theory]
@@ -204,21 +228,21 @@ public class TaskSectionTests
         doc.AddSection("Repos", id: "repos", after: "Steps");
         var text = doc.Serialize();
 
-        Assert.Contains("- Open /reports/42 signed out\n\n## Risks\nCookies expire.\n\n## Steps {#plan .collapsed}", text, StringComparison.Ordinal);
-        Assert.Contains("\\## An escaped line from before markers\n\n## Follow-up\n\n## Log {#log}", text, StringComparison.Ordinal);
-        Assert.Contains("Picked up from the standup thread.\n\n## Top\n\n## Context", text, StringComparison.Ordinal);
-        Assert.Contains("- [ ] Keep the return URL {#p2}\n\n## Repos {#repos}\n\n## Acceptance criteria", text, StringComparison.Ordinal);
+        Assert.Contains("- Open /reports/42 signed out\n\n# Risks\nCookies expire.\n\n# Steps {#plan .collapsed}", text, StringComparison.Ordinal);
+        Assert.Contains("\\## An escaped line from before markers\n\n# Follow-up\n\n# Log {#log}", text, StringComparison.Ordinal);
+        Assert.Contains("Picked up from the standup thread.\n\n# Top\n\n# Context", text, StringComparison.Ordinal);
+        Assert.Contains("- [ ] Keep the return URL {#p2}\n\n# Repos {#repos}\n\n# Acceptance criteria", text, StringComparison.Ordinal);
         Assert.Equal(TaskSectionKind.Block, TaskDocument.Parse(text).Sections.Single(s => s.Name == "Repos").Kind);
     }
 
     [Fact]
     public void A_section_added_at_the_end_keeps_the_final_newline()
     {
-        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\n## Notes\nA.\n");
+        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\n# Notes\nA.\n");
 
         doc.AddSection("More", body: "B.");
 
-        Assert.Equal("---\nid: T-1\n---\n\n## Notes\nA.\n\n## More\nB.\n", doc.Serialize());
+        Assert.Equal("---\nid: T-1\n---\n\n# Notes\nA.\n\n# More\nB.\n", doc.Serialize());
     }
 
     public static TheoryData<string, string?, string> RefusedAdds => new()
@@ -290,9 +314,9 @@ public class TaskSectionTests
         doc.RenameSection("Acceptance criteria", "Done when");
         var after = doc.Serialize();
 
-        Assert.Equal(before.Replace("## Acceptance criteria {.checklist .wide}", "## Done when {.checklist .wide}", StringComparison.Ordinal), after);
+        Assert.Equal(before.Replace("# Acceptance criteria {.checklist .wide}", "# Done when {.checklist .wide}", StringComparison.Ordinal), after);
         doc.RenameSection("Agents", "Who's on it");
-        Assert.Contains("## Who's on it {#agents}", doc.Serialize(), StringComparison.Ordinal);
+        Assert.Contains("# Who's on it {#agents}", doc.Serialize(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -330,7 +354,7 @@ public class TaskSectionTests
 
         doc.RenameSection("", "Intro");
 
-        Assert.Contains("---\n\n## Intro\nPicked up from the standup thread.\n\n## Context", doc.Serialize(), StringComparison.Ordinal);
+        Assert.Contains("---\n\n# Intro\nPicked up from the standup thread.\n\n# Context", doc.Serialize(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -340,7 +364,7 @@ public class TaskSectionTests
         var doc = TaskDocument.Parse(before);
 
         Assert.True(doc.SetSectionClass("Acceptance criteria", "collapsed", true));
-        Assert.Contains("## Acceptance criteria {.checklist .wide .collapsed}\n", doc.Serialize(), StringComparison.Ordinal);
+        Assert.Contains("# Acceptance criteria {.checklist .wide .collapsed}\n", doc.Serialize(), StringComparison.Ordinal);
         Assert.True(doc.SetSectionClass("Acceptance criteria", "collapsed", false));
         Assert.Equal(before, doc.Serialize());
 
@@ -358,21 +382,21 @@ public class TaskSectionTests
         doc.RemoveSection("Agents");
 
         var text = doc.Serialize();
-        Assert.Contains("## Agents again {#agents}\n\n## Log {#log}\n", text, StringComparison.Ordinal);
-        Assert.Contains("- [ ] Deep links survive sign-in\n\n## Old plan {#plan}", text, StringComparison.Ordinal);
+        Assert.Contains("# Agents again {#agents}\n\n# Log {#log}\n", text, StringComparison.Ordinal);
+        Assert.Contains("- [ ] Deep links survive sign-in\n\n# Old plan {#plan}", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Kept.", text, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("---\nid: T-1\n---\n\n## Notes\nA.\n\n## More\nB.\n")]
-    [InlineData("---\nid: T-1\n---\n\n## Notes\nA.\n## More\nB.\n")]
+    [InlineData("---\nid: T-1\n---\n\n# Notes\nA.\n\n# More\nB.\n")]
+    [InlineData("---\nid: T-1\n---\n\n# Notes\nA.\n# More\nB.\n")]
     public void Removing_the_last_section_keeps_the_final_newline(string text)
     {
         var doc = TaskDocument.Parse(text);
 
         doc.RemoveSection("More");
 
-        Assert.EndsWith("## Notes\nA.\n", doc.Serialize(), StringComparison.Ordinal);
+        Assert.EndsWith("# Notes\nA.\n", doc.Serialize(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -380,7 +404,7 @@ public class TaskSectionTests
     {
         var before = Lf(Marked);
         var doc = TaskDocument.Parse(before);
-        var withText = TaskDocument.Parse("---\nid: T-1\n---\n\n## Agents {#agents}\nA note under it.\n");
+        var withText = TaskDocument.Parse("---\nid: T-1\n---\n\n# Agents {#agents}\nA note under it.\n");
 
         Assert.Throws<TaskEditException>(() => doc.RemoveSection("Steps"));
         Assert.Throws<TaskEditException>(() => doc.RemoveSection("Log"));
@@ -392,32 +416,32 @@ public class TaskSectionTests
     [Fact]
     public void A_step_added_to_a_task_with_no_plan_creates_one_at_the_top()
     {
-        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\nIntro.\n\n## Notes\nA.\n");
+        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\nIntro.\n\n# Notes\nA.\n");
 
         doc.AddItem("Step");
 
-        Assert.Equal("---\nid: T-1\n---\n\nIntro.\n\n## Plan {#plan}\n- [ ] Step {#p1}\n\n## Notes\nA.\n", doc.Serialize());
+        Assert.Equal("---\nid: T-1\n---\n\nIntro.\n\n# Plan {#plan}\n- [ ] Step {#p1}\n\n# Notes\nA.\n", doc.Serialize());
     }
 
     [Fact]
     public void Notes_on_a_task_without_them_go_before_the_log()
     {
-        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\n## Plan {#plan}\n\n## Log {#log}\n- x\n");
+        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\n# Plan {#plan}\n\n# Log {#log}\n- x\n");
 
         doc.SetNotes("Hi");
 
-        Assert.Equal("---\nid: T-1\n---\n\n## Plan {#plan}\n\n## Notes\nHi\n\n## Log {#log}\n- x\n", doc.Serialize());
+        Assert.Equal("---\nid: T-1\n---\n\n# Plan {#plan}\n\n# Notes\nHi\n\n# Log {#log}\n- x\n", doc.Serialize());
     }
 
     [Fact]
     public void The_description_is_found_by_its_marker_or_its_name_and_a_second_marker_is_text()
     {
-        var marked = TaskDocument.Parse("---\nid: T-1\n---\n\n## Plan {#plan}\n\n## About {#description}\nWhat.\n\n## Again {#description}\nMore.\n");
+        var marked = TaskDocument.Parse("---\nid: T-1\n---\n\n# Plan {#plan}\n\n# About {#description}\nWhat.\n\n# Again {#description}\nMore.\n");
         Assert.Equal("What.", marked.Description);
         Assert.Equal(TaskSectionKind.Description, marked.Sections.Single(s => s.Name == "About").Kind);
         Assert.True(marked.Sections.Single(s => s.Name == "Again").Duplicate);
 
-        var byName = TaskDocument.Parse("---\nid: T-1\n---\n\n## Description\nWhy.\n\n## Notes\nA.\n");
+        var byName = TaskDocument.Parse("---\nid: T-1\n---\n\n# Description\nWhy.\n\n# Notes\nA.\n");
         Assert.Equal("Why.", byName.Description);
         Assert.Equal(TaskSectionKind.Free, byName.Sections.Single(s => s.Name == "Notes").Kind);
     }
@@ -425,17 +449,17 @@ public class TaskSectionTests
     [Fact]
     public void A_description_set_on_a_task_without_one_goes_at_the_top_and_touches_nothing_else()
     {
-        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\nIntro.\n\n## Plan {#plan}\n- [ ] a {#p1}\n\n## Notes\nA.\n");
+        var doc = TaskDocument.Parse("---\nid: T-1\n---\n\nIntro.\n\n# Plan {#plan}\n- [ ] a {#p1}\n\n# Notes\nA.\n");
 
         doc.SetDescription("What it's for.");
 
-        Assert.Equal("---\nid: T-1\n---\n\nIntro.\n\n## Description {#description}\nWhat it's for.\n\n## Plan {#plan}\n- [ ] a {#p1}\n\n## Notes\nA.\n", doc.Serialize());
+        Assert.Equal("---\nid: T-1\n---\n\nIntro.\n\n# Description {#description}\nWhat it's for.\n\n# Plan {#plan}\n- [ ] a {#p1}\n\n# Notes\nA.\n", doc.Serialize());
     }
 
     [Fact]
     public void The_description_stays_and_its_name_is_reserved()
     {
-        var before = "---\nid: T-1\n---\n\n## Description\nWhy.\n\n## Notes\nA.\n";
+        var before = "---\nid: T-1\n---\n\n# Description\nWhy.\n\n# Notes\nA.\n";
         var doc = TaskDocument.Parse(before);
 
         Assert.Throws<TaskEditException>(() => doc.RemoveSection("Description"));
@@ -451,7 +475,7 @@ public class TaskSectionTests
         id: T-1
         ---
 
-        ## Criteria {.checklist}
+        # Criteria {.checklist}
         - [ ] First
         ```
         - [ ] Not an item: inside code
@@ -462,7 +486,7 @@ public class TaskSectionTests
         - [ ]no space, so not an item
         - Plain bullet
 
-        ## Log {#log}
+        # Log {#log}
 
         """;
 
@@ -506,7 +530,7 @@ public class TaskSectionTests
 
         doc.RemoveDuplicateMarker("Old plan");
 
-        Assert.Equal(before.Replace("## Old plan {#plan}\n", "## Old plan\n", StringComparison.Ordinal), doc.Serialize());
+        Assert.Equal(before.Replace("# Old plan {#plan}\n", "# Old plan\n", StringComparison.Ordinal), doc.Serialize());
         Assert.Throws<TaskEditException>(() => doc.RemoveDuplicateMarker("Steps"));
         Assert.Throws<TaskEditException>(() => doc.RemoveDuplicateMarker("Context"));
     }

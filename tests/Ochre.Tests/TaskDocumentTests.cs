@@ -39,17 +39,17 @@ public class TaskDocumentTests
             Parser fix done and tested. Next: wire the per-account bar.
         ---
 
-        ## Plan
+        # Plan
         - [x] Reproduce with the two-org fixture {#p1}
         - [x] Fix the spend parser unit {#p2}
         - [ ] Per-account bar {#p3}
           - [ ] Colour by pace {#p3a}
         - [ ] Manual test doc {#p4}
 
-        ## Notes
+        # Notes
         Free-form notes, decisions, gotchas.
 
-        ## Log
+        # Log
         - 2026-11-24T15:10Z session 4a7cc5b2 checked p2
         - 2026-11-24T17:55Z parked by user
 
@@ -65,13 +65,13 @@ public class TaskDocumentTests
 
         Some intro text the user wrote.
 
-        ## Plan
+        # Plan
         - [ ] First thing
         - [ ] Second thing {#p1}
           * [X] Nested with a star bullet
         - [ ] Duplicate id {#p1}
 
-        ## Extra section
+        # Extra section
         Kept verbatim.
         """;
 
@@ -156,7 +156,7 @@ public class TaskDocumentTests
         Assert.Contains("colour: teal", doc.Serialize(), StringComparison.Ordinal);
         Assert.Equal(now, reparsed.Updated);
         Assert.Contains("Some intro text the user wrote.", doc.Serialize(), StringComparison.Ordinal);
-        Assert.Contains("## Extra section\nKept verbatim.", doc.Serialize(), StringComparison.Ordinal);
+        Assert.Contains("# Extra section\nKept verbatim.", doc.Serialize(), StringComparison.Ordinal);
         Assert.Equal("2026-11-25T10:00Z user edited", Assert.Single(reparsed.Log).Text);
     }
 
@@ -185,7 +185,7 @@ public class TaskDocumentTests
         Assert.Equal("p6", top);
         Assert.Equal(["p3a", "p5"], doc.FindItem("p3")!.Children.Select(c => c.Id));
         Assert.Equal("p6", doc.Plan[^1].Id);
-        Assert.Contains("  - [ ] Pick colours {#p5}\n- [ ] Manual test doc {#p4}\n- [ ] Ship it {#p6}\n\n## Notes", doc.Serialize(), StringComparison.Ordinal);
+        Assert.Contains("  - [ ] Pick colours {#p5}\n- [ ] Manual test doc {#p4}\n- [ ] Ship it {#p6}\n\n# Notes", doc.Serialize(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public class TaskDocumentTests
         var now = new DateTimeOffset(2026, 11, 25, 9, 0, 0, TimeSpan.Zero);
         var doc = TaskDocument.CreateNew("T-0001", "First: a task", now);
         doc.AddItem("Do the thing");
-        doc.SetNotes("Line one\n### A heading inside the notes");
+        doc.SetNotes("Line one\n## A heading inside the notes");
         doc.Park = new ParkNote(now, "State.\nNext step.");
         doc.AppendLog(now, "user", "created");
         var text = doc.Serialize();
@@ -202,7 +202,7 @@ public class TaskDocumentTests
         var reparsed = TaskDocument.Parse(text);
         Assert.Equal("First: a task", reparsed.Title);
         Assert.Equal("State.\nNext step.", reparsed.Park?.Note);
-        Assert.Equal("Line one\n### A heading inside the notes", reparsed.Notes);
+        Assert.Equal("Line one\n## A heading inside the notes", reparsed.Notes);
         Assert.Equal("Do the thing", Assert.Single(reparsed.Plan).Text);
 
         reparsed.Updated = now.AddMinutes(1);
@@ -224,14 +224,14 @@ public class TaskDocumentTests
         var body = doc.Serialize().Split("---\n")[2];
 
         Assert.Equal(
-            "\n## Description {#description}\nWhat it's for.\n\n## Plan {#plan}\n- [ ] First {#p1}\n- [ ] Second {#p2}\n\n## Notes\nA note.\n\n## Log {#log}\n- 2026-11-25T09:00Z user created\n",
+            "\n# Description {#description}\nWhat it's for.\n\n# Plan {#plan}\n- [ ] First {#p1}\n- [ ] Second {#p2}\n\n# Notes\nA note.\n\n# Log {#log}\n- 2026-11-25T09:00Z user created\n",
             body);
     }
 
     [Fact]
     public void Hand_typed_plan_lines_are_never_hidden()
     {
-        var doc = TaskDocument.Parse("---\nid: T-0004\n---\n\n## Plan\nsomething something something\n- bare step\n* [x] starred and done\n\n## Notes\n");
+        var doc = TaskDocument.Parse("---\nid: T-0004\n---\n\n# Plan\nsomething something something\n- bare step\n* [x] starred and done\n\n# Notes\n");
 
         Assert.Equal("something something something", doc.PlanText);
         Assert.Equal(["bare step", "starred and done"], doc.Plan.Select(p => p.Text));
@@ -265,11 +265,11 @@ public class TaskDocumentTests
           - note: hand-written, no path
         ---
 
-        ## Plan
+        # Plan
 
-        ## Notes
+        # Notes
 
-        ## Log
+        # Log
 
         """;
 

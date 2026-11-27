@@ -38,7 +38,7 @@ New tasks are written as `## Description {#description}`, `## Plan {#plan}` and 
 
 ## Update, 2026-11-27
 
-After a second look, the description is edited by clicking its text (no Edit button), shows no marker chip, and can't be renamed: the host refuses it. A file that calls it Description by name keeps that name; one with `{#description}` on another heading keeps that heading's name too.
+After a second look, the description is edited by clicking its text (no Edit button), shows no marker chip, and can't be renamed: the host refuses it. A file that calls it Description by name keeps that name; one with `{#description}` on another heading keeps that heading's name too. (ADR 0020 later made a single `#` the only section start, so the shift below became one level.)
 
 The plan follows the description (hand checks, 2026-11-27): it has no Rename in its menu and no "plan" chip, and the host refuses to rename it. It's on every task, so a fixed name reads the same everywhere and the chip says nothing. A plan already given another name in the file (`## Steps {#plan}`) keeps it, and `ochre task show` still calls it "Steps (the plan)".
 

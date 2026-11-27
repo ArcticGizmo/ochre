@@ -105,7 +105,7 @@ internal static class TaskApi
             return changes.Count == 0 ? null : string.Join(", ", changes);
         }));
 
-        // Section edits (ADR 0016). The rules (no # or ## in a body, one plan, unique names) live in TaskDocument and
+        // Section edits (ADR 0016). The rules (no single # line in a body, one plan, unique names) live in TaskDocument and
         // come back as TaskEditException, which Update turns into a refusal the page shows as it is.
         bridge.Handle("tasks.setSectionText", j.SectionTextRequest, j.TaskDetail, r => Update(store, Detail, r.Id, doc =>
         {

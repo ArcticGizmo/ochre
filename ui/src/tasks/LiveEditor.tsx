@@ -61,7 +61,7 @@ function decorate(view: EditorView): DecorationSet {
   const hide = (from: number, to: number) => {
     if (to > from) out.push(Decoration.replace({}).range(from, to));
   };
-  // The space after a mark goes with it, so "### Risks" reads as "Risks".
+  // The space after a mark goes with it, so "## Risks" reads as "Risks".
   const withSpace = (to: number) => (state.doc.sliceString(to, to + 1) === ' ' ? to + 1 : to);
 
   for (const { from, to } of view.visibleRanges) {
@@ -142,8 +142,8 @@ export type Format = 'heading' | 'subheading' | 'bold' | 'italic' | 'code' | 'li
 const wraps: Partial<Record<Format, [string, string]>> = { bold: ['**', '**'], italic: ['*', '*'], code: ['`', '`'], link: ['[', '](https://)'] };
 const prefixes: Partial<Record<Format, string>> = { list: '- ', check: '- [ ] ' };
 
-/** A section's headings start at ###; with its levels shifted down, the editor's start at # instead. */
-const headingLevel = (format: Format, shift: number) => (format === 'heading' ? 3 : 4) - shift;
+/** A section's headings start at ##; with its levels shifted down, the editor's start at # instead. */
+const headingLevel = (format: Format, shift: number) => (format === 'heading' ? 2 : 3) - shift;
 // Any heading or list prefix a line already has, so switching kinds replaces it rather than stacking.
 const anyPrefix = /^(#{1,6} |[-*+] \[[ xX]\] |[-*+] )/;
 

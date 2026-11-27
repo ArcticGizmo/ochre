@@ -3,8 +3,8 @@ const heading = /^#{1,6}(?=[ \t]|$)/;
 
 /**
  * Moves every markdown heading `by` levels, clamped to 1..6, leaving code blocks alone (a `# comment` in a shell
- * snippet isn't a heading). Lets an editor show a section's `###` headings as `#`, since inside a section the
- * file's own `#` and `##` are taken by section headings (ADR 0016).
+ * snippet isn't a heading). Lets the description's editor show its `##` headings as `#`, since in the file a
+ * single `#` starts a section (ADR 0020).
  */
 export function shiftHeadings(text: string, by: number): string {
   if (by === 0) return text;

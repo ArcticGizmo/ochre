@@ -61,7 +61,7 @@ public sealed partial class TaskDocument
 
     public static TaskDocument CreateNew(string id, string title, DateTimeOffset now)
     {
-        var doc = new TaskDocument(new YamlMappingNode(), "", ["", "## Description {#description}", "", "## Plan {#plan}", "", "## Log {#log}", ""], "\n");
+        var doc = new TaskDocument(new YamlMappingNode(), "", ["", "# Description {#description}", "", "# Plan {#plan}", "", "# Log {#log}", ""], "\n");
         // Each section is a heading followed by one blank line until content arrives.
         doc.Id = id;
         doc.Title = title;
@@ -312,7 +312,7 @@ public sealed partial class TaskDocument
         }
 
         // A task without a plan gets one at the top, above everything but the untitled text.
-        var plan = FindKind(TaskSectionKind.Plan) ?? SpanAt(InsertSection(Spans().Skip(1).FirstOrDefault()?.Start ?? _body.Count, "## Plan {#plan}", []));
+        var plan = FindKind(TaskSectionKind.Plan) ?? SpanAt(InsertSection(Spans().Skip(1).FirstOrDefault()?.Start ?? _body.Count, "# Plan {#plan}", []));
         var items = AllPlanItems().ToList();
         var line = $"- [ ] {text} {{#{id}}}";
         if (items.Count > 0) _body.Insert(items.Max(p => p.Line) + 1, line);
@@ -370,23 +370,23 @@ public sealed partial class TaskDocument
 
     /// <summary>
     /// Sets the description, adding it at the top (under any untitled text) when the task has none. Throws
-    /// <see cref="TaskEditException"/> for a # or ## line.
+    /// <see cref="TaskEditException"/> for a single # line.
     /// </summary>
     public void SetDescription(string text)
     {
         var lines = BodyLines(text);
-        var span = FindKind(TaskSectionKind.Description) ?? SpanAt(InsertSection(Spans().Skip(1).FirstOrDefault()?.Start ?? _body.Count, "## Description {#description}", []));
+        var span = FindKind(TaskSectionKind.Description) ?? SpanAt(InsertSection(Spans().Skip(1).FirstOrDefault()?.Start ?? _body.Count, "# Description {#description}", []));
         ReplaceContent(span, lines);
     }
 
     /// <summary>The text of the free section called Notes, where agents' notes go.</summary>
     public string Notes => NotesSpan() is { } notes ? BodyOf(notes) : "";
 
-    /// <summary>Throws <see cref="TaskEditException"/> for a # or ## line, which would start a section of its own.</summary>
+    /// <summary>Throws <see cref="TaskEditException"/> for a single # line, which would start a section of its own.</summary>
     public void SetNotes(string notes)
     {
         var lines = BodyLines(notes);
-        var span = NotesSpan() ?? SpanAt(InsertSection(PositionBeforeLog(Spans()), "## Notes", []));
+        var span = NotesSpan() ?? SpanAt(InsertSection(PositionBeforeLog(Spans()), "# Notes", []));
         ReplaceContent(span, lines);
     }
 
@@ -410,7 +410,7 @@ public sealed partial class TaskDocument
 
     public void AppendLog(DateTimeOffset at, string author, string message)
     {
-        var log = FindKind(TaskSectionKind.Log) ?? SpanAt(InsertSection(_body.Count, "## Log {#log}", []));
+        var log = FindKind(TaskSectionKind.Log) ?? SpanAt(InsertSection(_body.Count, "# Log {#log}", []));
         var line = $"- {at.UtcDateTime.ToString("yyyy-MM-ddTHH:mmZ", CultureInfo.InvariantCulture)} {SingleLine(author)} {SingleLine(message)}";
         InsertInSection(log.Start, log.End, [line]);
     }

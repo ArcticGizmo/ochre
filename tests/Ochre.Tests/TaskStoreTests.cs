@@ -51,7 +51,7 @@ public sealed class TaskStoreTests : IDisposable
         _store.Changed += _ => Interlocked.Increment(ref changes);
 
         // The closing --- of the frontmatter deleted in an editor.
-        var broken = good.Replace("---\n\n## Description", "\n## Description", StringComparison.Ordinal);
+        var broken = good.Replace("---\n\n# Description", "\n# Description", StringComparison.Ordinal);
         Assert.NotEqual(good, broken);
         await File.WriteAllTextAsync(path, broken);
         Assert.True(await Eventually(() => _store.FileProblem(id) is not null));
@@ -72,7 +72,7 @@ public sealed class TaskStoreTests : IDisposable
         var id = await _store.CreateAsync("Mangled", "user", d => d.State = TaskState.Active);
         var path = Path.Combine(_root, "tasks", id + ".md");
         var good = await File.ReadAllTextAsync(path);
-        await File.WriteAllTextAsync(path, good.Replace("---\n\n## Description", "\n## Description", StringComparison.Ordinal));
+        await File.WriteAllTextAsync(path, good.Replace("---\n\n# Description", "\n# Description", StringComparison.Ordinal));
 
         using var restarted = new TaskStore(Path.Combine(_root, "tasks"), _log);
         restarted.Start();
@@ -111,7 +111,7 @@ public sealed class TaskStoreTests : IDisposable
 
         // Someone edits the file directly, then an agent writes before the watcher has caught up.
         var path = Path.Combine(_root, "tasks", id + ".md");
-        await File.WriteAllTextAsync(path, (await File.ReadAllTextAsync(path)).Replace("## Description {#description}\n", "## Description {#description}\nTyped in an editor.\n", StringComparison.Ordinal));
+        await File.WriteAllTextAsync(path, (await File.ReadAllTextAsync(path)).Replace("# Description {#description}\n", "# Description {#description}\nTyped in an editor.\n", StringComparison.Ordinal));
         await _store.UpdateAsync(id, "session abc", d => d.SetItemDone("p1", true) ? "checked p1" : null);
 
         var doc = TaskDocument.Parse(await File.ReadAllTextAsync(path));

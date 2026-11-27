@@ -145,7 +145,7 @@ export function DuplicateNote({ section, onRemove }: { section: TaskSectionDto; 
   );
 }
 
-/** A new section split off while editing: a `#` or `##` line and the text under it. */
+/** A new section split off while editing: a `#` line and the text under it. */
 export interface SplitPart {
   name: string;
   text: string;
@@ -175,8 +175,8 @@ interface FreeProps {
   /** Clicking the text opens the editor, with no Edit button; says what to click when there's no text yet. */
   editOnClick?: { emptyLabel: string };
   /**
-   * Shows the text's headings this many levels up while editing (2: `###` is typed as `#`) and puts them back on
-   * save, so a heading is quick to type and can never start a new section.
+   * Shows the text's headings this many levels up while editing (1: `##` is typed as `#`) and puts them back on
+   * save, so a heading in the description is quick to type and can never start a new section.
    */
   headingShift?: number;
 }
@@ -186,15 +186,26 @@ const LiveEditor = lazy(() => import('./LiveEditor'));
 // The host's refusal when the section changed under the edit; its opening words (TaskApi.SectionConflict).
 const conflictStart = 'This section changed while you were editing it';
 
-/** A `#` or `##` line would start a section of its own (ADR 0016). */
-const sectionHeading = /^#{1,2}(?:[ \t]|$)/;
+/** A single `#` line would start a section of its own (ADR 0020). */
+const sectionHeading = /^#(?:[ \t]|$)/;
+const fence = /^ {0,3}(?:```|~~~)/;
+
+/** The lines that would start a section, skipping code blocks, where a `# comment` is just text (as the host reads it). */
+function sectionStarts(lines: string[]): number[] {
+  let fenced = false;
+  return lines.flatMap((l, i) => {
+    if (fence.test(l)) fenced = !fenced;
+    else if (!fenced && sectionHeading.test(l)) return [i];
+    return [];
+  });
+}
 
 function splitDraft(draft: string): { before: string; parts: SplitPart[] } {
   const lines = draft.split('\n');
-  const starts = lines.flatMap((l, i) => (sectionHeading.test(l) ? [i] : []));
+  const starts = sectionStarts(lines);
   return {
     before: lines.slice(0, starts[0]).join('\n'),
-    parts: starts.map((at, k) => ({ name: lines[at].replace(/^#{1,2}\s*/, '').trim(), text: lines.slice(at + 1, starts[k + 1]).join('\n') })),
+    parts: starts.map((at, k) => ({ name: lines[at].replace(/^#\s*/, '').trim(), text: lines.slice(at + 1, starts[k + 1]).join('\n') })),
   };
 }
 
@@ -225,9 +236,7 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
     // Only when asked: the section's text changing must not reopen or reset an editor.
   }, [startEditing]);
   const title = section.name === '' ? null : section.name;
-  const headings = fromEditor(draft)
-    .split('\n')
-    .filter((l) => sectionHeading.test(l));
+  const headings = sectionStarts(fromEditor(draft).split('\n'));
 
   async function act(work: () => Promise<void>) {
     setSaving(true);
@@ -252,7 +261,7 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
 
   const save = (overwrite = false) => {
     const text = current();
-    if (!onSave || text.split('\n').some((l) => sectionHeading.test(l))) return;
+    if (!onSave || sectionStarts(text.split('\n')).length > 0) return;
     void act(() => onSave(text, overwrite ? null : startedFrom));
   };
 
@@ -262,16 +271,12 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
     void act(() => onSplit(before, parts, startedFrom));
   };
 
-  // Turns every # or ## line into a ### heading, as an edit in the editor, so undo brings it back.
+  // Turns every section-starting # line into a ## heading, as an edit in the editor, so undo brings it back.
   const demote = () => {
     const v = view.current;
     if (!v) return;
-    const changes = [];
-    for (let n = 1; n <= v.state.doc.lines; n++) {
-      const line = v.state.doc.line(n);
-      const hashes = /^#{1,2}(?=[ \t]|$)/.exec(line.text)?.[0];
-      if (hashes) changes.push({ from: line.from, to: line.from + hashes.length, insert: '###' });
-    }
+    const doc = v.state.doc;
+    const changes = sectionStarts(doc.toString().split('\n')).map((i) => ({ from: doc.line(i + 1).from, insert: '#' }));
     v.dispatch({ changes });
     v.focus();
   };
@@ -347,8 +352,8 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
           {headings.length > 0 && (
             <div className="split-prompt" role="status">
               <span>
-                <strong>{headings.length === 1 ? 'A # or ## line starts a new section.' : `${headings.length} lines start new sections.`}</strong>{' '}
-                <span className="muted">Inside a section, headings are ### or smaller.</span>
+                <strong>{headings.length === 1 ? 'A # line starts a new section.' : `${headings.length} lines start new sections.`}</strong>{' '}
+                <span className="muted">Inside a section, headings are ## or smaller.</span>
               </span>
               <span className="actions">
                 {onSplit && (
@@ -356,7 +361,7 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
                     {headings.length === 1 ? `Split into a new section, “${splitDraft(fromEditor(draft)).parts[0].name || '…'}”` : `Split into ${headings.length} new sections`}
                   </button>
                 )}
-                <button onClick={demote}>Make {headings.length === 1 ? 'it a ### heading' : 'them ### headings'}</button>
+                <button onClick={demote}>Make {headings.length === 1 ? 'it a ## heading' : 'them ## headings'}</button>
               </span>
             </div>
           )}
@@ -373,7 +378,7 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
               </>
             ) : (
               <>
-                <button disabled={saving || headings.length > 0} title={headings.length > 0 ? 'Split or demote the # and ## lines first' : undefined} onClick={() => save()}>
+                <button disabled={saving || headings.length > 0} title={headings.length > 0 ? 'Split or demote the # lines first' : undefined} onClick={() => save()}>
                   Save
                 </button>
                 <button className="link" onClick={() => setEditing(false)}>

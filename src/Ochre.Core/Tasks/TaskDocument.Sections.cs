@@ -13,9 +13,9 @@ public sealed partial class TaskDocument
 
     private const int MaxSectionName = 100;
 
-    // "#" and "##" lines start a section; "###" and deeper are content inside one, so people can still structure a
-    // section's text.
-    [GeneratedRegex(@"^#{1,2}(?:[ \t]+(?<text>.*?))?[ \t]*$")]
+    // Only a "#" line starts a section (ADR 0020); "##" and deeper are content inside one, so a section's text is
+    // structured the way any markdown is.
+    [GeneratedRegex(@"^#(?:[ \t]+(?<text>.*?))?[ \t]*$")]
     private static partial Regex HeadingLine();
 
     // Markers sit in one {...} at the end of a heading, each "#id" or ".class". Braces holding anything else are
@@ -26,16 +26,16 @@ public sealed partial class TaskDocument
     [GeneratedRegex(@"^[a-z][a-z0-9-]{0,39}$")]
     private static partial Regex SectionId();
 
-    private sealed record Heading(string Hashes, string Name, IReadOnlyList<string> Markers)
+    private sealed record Heading(string Name, IReadOnlyList<string> Markers)
     {
         public string? Id => Markers.FirstOrDefault(m => m[0] == '#')?[1..];
 
         public IReadOnlyList<string> Classes => Markers.Where(m => m[0] == '.').Select(m => m[1..]).ToList();
 
         public string Line =>
-            Markers.Count > 0 ? $"{Hashes} {Name} {{{string.Join(' ', Markers)}}}"
-            : Name.Length > 0 ? $"{Hashes} {Name}"
-            : Hashes;
+            Markers.Count > 0 ? $"# {Name} {{{string.Join(' ', Markers)}}}"
+            : Name.Length > 0 ? $"# {Name}"
+            : "#";
     }
 
     /// <param name="Start">The heading's line, or 0 for the untitled text before the first heading.</param>
@@ -96,7 +96,7 @@ public sealed partial class TaskDocument
         var lines = BodyLines(body);
         var markers = (id is null ? Enumerable.Empty<string>() : ["#" + id]).Concat(cls.Select(c => "." + c)).ToList();
         var at = after is null ? PositionBeforeLog(spans) : Find(after).End;
-        InsertSection(at, new Heading("##", n, markers).Line, lines);
+        InsertSection(at, new Heading(n, markers).Line, lines);
     }
 
     /// <summary>
@@ -114,7 +114,7 @@ public sealed partial class TaskDocument
         {
             var (from, to) = Content(span);
             if (from == to) throw new TaskEditException("There's no untitled text to name.");
-            _body.Insert(from, $"## {n}");
+            _body.Insert(from, $"# {n}");
             return;
         }
         var markers = span.Heading.Markers.ToList();
@@ -173,7 +173,7 @@ public sealed partial class TaskDocument
         var span = Find(name);
         if (span.Heading is null) throw new TaskEditException("Edit the untitled text to clear it.");
         if (span.Kind == TaskSectionKind.Description) throw new TaskEditException("The description stays. Edit it to clear it.");
-        if (span.Kind == TaskSectionKind.Plan) throw new TaskEditException("The plan stays: it holds the steps agents check. It can be renamed or moved.");
+        if (span.Kind == TaskSectionKind.Plan) throw new TaskEditException("The plan stays: it holds the steps agents check. It can be moved.");
         if (span.Kind == TaskSectionKind.Log) throw new TaskEditException("The log stays. It can be renamed or moved.");
         if (span.Kind == TaskSectionKind.Block && BodyOf(span).Length > 0) throw new TaskEditException("There's text under this block's heading; move or delete it first.");
         var endedFile = span.End == _body.Count && _body.Count > 0 && _body[^1].Length == 0;
@@ -230,8 +230,12 @@ public sealed partial class TaskDocument
     private List<Span> Spans()
     {
         var starts = new List<int>();
+        var fenced = false;
         for (var i = 0; i < _body.Count; i++)
-            if (HeadingLine().IsMatch(_body[i])) starts.Add(i);
+        {
+            if (Fence().IsMatch(_body[i])) fenced = !fenced;
+            else if (!fenced && HeadingLine().IsMatch(_body[i])) starts.Add(i);
+        }
 
         var raw = new List<(int Start, int End, Heading? Heading)> { (0, starts.Count > 0 ? starts[0] : _body.Count, null) };
         for (var k = 0; k < starts.Count; k++)
@@ -271,12 +275,11 @@ public sealed partial class TaskDocument
     {
         var m = HeadingLine().Match(line);
         if (!m.Success) return null;
-        var hashes = line.Length > 1 && line[1] == '#' ? "##" : "#";
         var text = m.Groups["text"].Value;
         var markers = HeadingMarkers().Match(text);
         return markers.Success
-            ? new Heading(hashes, markers.Groups["name"].Value, markers.Groups["markers"].Value.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries))
-            : new Heading(hashes, text, []);
+            ? new Heading(markers.Groups["name"].Value, markers.Groups["markers"].Value.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries))
+            : new Heading(text, []);
     }
 
     private Span Find(string name)
@@ -340,8 +343,13 @@ public sealed partial class TaskDocument
         var lines = body.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n').ToList();
         while (lines.Count > 0 && IsBlank(lines[0])) lines.RemoveAt(0);
         while (lines.Count > 0 && IsBlank(lines[^1])) lines.RemoveAt(lines.Count - 1);
-        if (lines.Any(l => HeadingLine().IsMatch(l)))
-            throw new TaskEditException("A line starting with # or ## would start a new section. Inside a section, headings start at ###.");
+        var fenced = false;
+        foreach (var line in lines)
+        {
+            if (Fence().IsMatch(line)) fenced = !fenced;
+            else if (!fenced && HeadingLine().IsMatch(line))
+                throw new TaskEditException("A line starting with a single # would start a new section. Inside a section, headings start at ##.");
+        }
         return lines;
     }
 

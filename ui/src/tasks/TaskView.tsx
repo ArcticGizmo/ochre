@@ -402,9 +402,11 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
             task.state !== 'done' && <button onClick={() => setParking(true)}>Park</button>
           )}
           <button className="link icon-only" aria-label="Open in new window" title="Open in new window" onClick={() => ctx.openInWindow(task.id)}>
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="1.7" y="4.7" width="9.6" height="9.6" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-              <path d="M5 1.7h7.8a1.5 1.5 0 0 1 1.5 1.5V11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            {/* A window with an arrow leaving it: opens elsewhere, rather than two stacked squares, which read as copy. */}
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M7 2.7H3.6a1.6 1.6 0 0 0-1.6 1.6v8.1a1.6 1.6 0 0 0 1.6 1.6h8.1a1.6 1.6 0 0 0 1.6-1.6V9" />
+              <path d="M9.8 2h4.2v4.2" />
+              <path d="M14 2 7.8 8.2" />
             </svg>
           </button>
           <Menu

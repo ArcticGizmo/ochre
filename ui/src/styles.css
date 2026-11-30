@@ -2657,6 +2657,145 @@ button.link.term-close:hover {
   max-width: 360px;
 }
 
+/* Open a terminal (ui/src/modules/terminals/OpenTerminalDialog.tsx): a folder choice, then one tile per shell. */
+.shell-for {
+  margin: -4px 0 12px;
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.segmented-option {
+  font-size: 13px;
+  padding: 4px 10px;
+}
+
+.segmented-option.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.shell-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* The tiles need a little more room than a form dialog. */
+.dialog:has(.shell-grid) {
+  width: min(660px, calc(100vw - 32px));
+}
+
+@media (max-width: 640px) {
+  .shell-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.shell-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 96px;
+  padding: 14px 12px;
+  overflow: hidden;
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.shell-tile:hover,
+.shell-tile:focus-visible {
+  border-color: var(--accent);
+}
+
+.shell-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--raised);
+}
+
+.shell-mark.mark-0 { color: #9cc3f0; }
+.shell-mark.mark-1 { color: #7fa8de; }
+.shell-mark.mark-2 { color: var(--text); }
+.shell-mark.mark-3 { color: #f0a76a; }
+.shell-mark.mark-4 { color: #e59ac8; }
+.shell-mark.mark-5 { color: #a9cf8e; }
+
+.shell-name {
+  font-weight: 600;
+}
+
+.shell-program {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+
+.shell-added,
+.shell-found {
+  font-size: 11px;
+  line-height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+}
+
+.shell-settings-link {
+  margin-right: auto;
+}
+
+/* The Terminals section of Settings (ShellsSettings.tsx). */
+.shell-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.shell-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.shell-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 7px 12px;
+}
+
+.shell-row-name {
+  min-width: 140px;
+  font-weight: 600;
+}
+
+.shell-row .path {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
 .term-keep {
   display: inline-flex;
   align-items: center;

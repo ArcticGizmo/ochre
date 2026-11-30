@@ -20,6 +20,8 @@ export interface AppContext {
   /** Shows a view in the title bar, with a parameter it understands (e.g. which terminal tab). */
   showView: (key: string, param?: string | null) => void;
   onError: (message: string) => void;
+  /** Opens the Settings dialog, where modules' own settings sections are. */
+  openSettings?: () => void;
   /** Opens a file in one of the task's folders, by its absolute path, in this window. Absent when no module edits files. */
   openFile?: (taskId: string, path: string, at?: OpenFileAt) => void;
 }
@@ -72,6 +74,8 @@ export interface ModuleUi {
   FolderStatus?: ComponentType<FolderStatusProps>;
   /** Backs `AppContext.openFile`; the first running module that has it answers. */
   openFile?: (ctx: AppContext, taskId: string, path: string, at?: OpenFileAt) => void;
+  /** A section of the Settings dialog, under its own heading. Its changes apply at once, through the module's own calls. */
+  SettingsSection?: { title: string; Section: ComponentType };
   /** The window's Ctrl+P: find a file in the task's folders. Drawn while open. */
   GoToFile?: ComponentType<{ taskId: string; ctx: AppContext; onClose: () => void }>;
 }

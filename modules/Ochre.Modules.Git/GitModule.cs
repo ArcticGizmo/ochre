@@ -17,7 +17,7 @@ internal sealed class GitModule : IModule
 {
     public string Id => "git";
     public string Name => "Git";
-    public string Description => "Shows each task folder's branch, changes and commits ahead or behind, a commit graph of its repo, and lets agents and terminals start in a new git worktree for the task.";
+    public string Description => "Shows each task folder's branch, changes and commits ahead or behind, a commit graph of its repo, and makes new git worktrees for a task from its Repos card.";
     public bool DefaultEnabled => true;
 
     public IReadOnlyList<RequestContract> Requests { get; } =

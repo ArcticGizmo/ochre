@@ -199,6 +199,7 @@ export function App() {
         if (param !== undefined) setParam(key, param);
       },
       onError: setError,
+      openSettings: () => setSettingsOpen(true),
       openFile: opener ? (taskId, path, at) => ctxRef.current && opener(ctxRef.current, taskId, path, at) : undefined,
     }),
     [tasks, openTask, openThread, reportViewing, openInWindow, setParam, opener],
@@ -432,7 +433,7 @@ export function App() {
         <div className="body">{body}</div>
       </FileLinks.Provider>
       {GoToFile && goTo && <GoToFile taskId={goTo} ctx={ctx} onClose={() => setGoTo(null)} />}
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} sections={modules.flatMap((m) => (m.SettingsSection ? [{ id: m.id, ...m.SettingsSection }] : []))} />
       {openInWindowDialog}
       <CloseGuard />
       <JumpDialog open={jumping} tasks={tasks} onClose={() => setJumping(false)} onOpen={openTask} onOpenInWindow={openInWindow} />

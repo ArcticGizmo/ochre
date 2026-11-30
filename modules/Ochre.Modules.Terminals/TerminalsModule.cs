@@ -16,6 +16,10 @@ internal sealed class TerminalsModule : IModule
     public IReadOnlyList<RequestContract> Requests { get; } =
     [
         new("terminals.profiles", typeof(Empty), typeof(IReadOnlyList<ShellProfileDto>)),
+        new("terminals.shells", typeof(Empty), typeof(ShellSettingsDto)),
+        new("terminals.setShellHidden", typeof(ShellHiddenRequest), typeof(ShellSettingsDto)),
+        new("terminals.saveShell", typeof(SaveShellRequest), typeof(ShellSettingsDto)),
+        new("terminals.removeShell", typeof(ShellIdRequest), typeof(ShellSettingsDto)),
         new("terminals.list", typeof(Empty), typeof(IReadOnlyList<TerminalDto>)),
         new("terminals.open", typeof(OpenTerminalRequest), typeof(TerminalDto)),
         new("terminals.attach", typeof(TerminalIdRequest), typeof(TerminalSnapshot)),
@@ -39,7 +43,8 @@ internal sealed class TerminalsModule : IModule
 
     public IDisposable Start(IModuleContext context)
     {
-        var terminals = new TerminalManager(context.Service<ITerminalPlatform>(), context.Log);
+        var shells = new ShellSettings(context.DataFolder);
+        var terminals = new TerminalManager(context.Service<ITerminalPlatform>(), context.Log, () => shells.Load().Added.Select(ShellSettings.Profile).ToList());
         terminals.Output += (t, data, seq) => context.Broadcast("terminals.output", new TerminalOutputEvent(t.Id, data, seq), TerminalsJson.Default.TerminalOutputEvent);
         terminals.Changed += () => context.Broadcast("terminals.changed", new Empty(), TerminalsJson.Default.Empty);
 
@@ -47,7 +52,7 @@ internal sealed class TerminalsModule : IModule
         var restored = saver.RestoreAll();
         if (restored > 0) context.Log.Info($"restored {restored} terminal tab(s)");
 
-        context.AddBridge(bridge => TerminalApi.Register(bridge, terminals, context.Tasks));
+        context.AddBridge(bridge => TerminalApi.Register(bridge, terminals, shells, context.Tasks));
         // Windows may end the process before the normal quit path runs.
         context.OnSessionEnding(saver.SaveNow);
         return new Stopper(terminals, saver);

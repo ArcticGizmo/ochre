@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 interface DialogProps {
   open: boolean;
@@ -24,12 +25,20 @@ export function Dialog({ open, title, onClose, children, actions, onSubmit }: Di
     if (!open && el.open) el.close();
   }, [open]);
 
-  return (
-    <dialog ref={ref} className="dialog" onClose={onClose} onCancel={(e) => (e.preventDefault(), onClose())}>
+  // In the body, so a dialog opened from inside another (Add a shell, from Settings) never puts a form inside a
+  // form; and its events stop here, as React would otherwise bubble them to the dialog it was opened from.
+  return createPortal(
+    <dialog
+      ref={ref}
+      className="dialog"
+      onClose={(e) => (e.stopPropagation(), onClose())}
+      onCancel={(e) => (e.preventDefault(), e.stopPropagation(), onClose())}
+    >
       <form
         method="dialog"
         onSubmit={(e) => {
           e.preventDefault();
+          e.stopPropagation();
           onSubmit?.();
         }}
       >
@@ -37,7 +46,8 @@ export function Dialog({ open, title, onClose, children, actions, onSubmit }: Di
         <div className="dialog-body">{children}</div>
         <div className="dialog-actions">{actions}</div>
       </form>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 

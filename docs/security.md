@@ -28,7 +28,7 @@ Ochre runs agents that can execute anything, holds Jira/GitHub tokens, persists 
 
 ## Stack-specific notes
 
-- **Web UI:** threat 5 is the defining risk; the mitigations there are not optional. Since M3, script in the page can type into a terminal, so an XSS is directly code execution; the bridge only limits how a terminal starts (a detected shell, an existing folder), not what is typed. With a system WebView, the browser engine is patched by the OS; Electron would make Chromium patching our job.
+- **Web UI:** threat 5 is the defining risk; the mitigations there are not optional. Since M3, script in the page can type into a terminal, so an XSS is directly code execution; the bridge only limits how a terminal starts (a detected shell, an existing folder), not what is typed. Since the terminal picker (2026-11-30) the page can also add a shell in Settings: an absolute path to an existing .exe with one line of arguments, checked on the host (`ShellSettings`, with tests). That adds no power the page lacked, since it could already type the same command into a terminal, and a terminal is still opened only by a shell's id. With a system WebView, the browser engine is patched by the OS; Electron would make Chromium patching our job.
 - **.NET host:** there is no in-process sandbox in modern .NET, so third-party code never loads into the host process. Per-host network egress control for plugins is unsolved (AppContainer breaks realistic plugins); treat any network capability as "can exfiltrate" when asking for consent.
 
 ## Dev builds

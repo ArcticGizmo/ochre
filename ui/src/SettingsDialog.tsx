@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ComponentType } from 'react';
 import { request, type ModuleDto } from './bridge';
 import { Dialog } from './Dialog';
 import { UpdateSettings } from './updates/Updates';
@@ -6,13 +6,15 @@ import { UpdateSettings } from './updates/Updates';
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** The running modules' own sections, each saving its changes as they're made. */
+  sections: { id: string; title: string; Section: ComponentType }[];
 }
 
 /**
  * Modules on and off (ADR 0012), the jump-to-task shortcut, starting at sign-in and updates. A module change applies
  * when Ochre next starts, so after saving one the dialog offers to restart now; the rest apply at once.
  */
-export function SettingsDialog({ open, onClose }: Props) {
+export function SettingsDialog({ open, onClose, sections }: Props) {
   const [modules, setModules] = useState<ModuleDto[]>([]);
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const [hotkey, setHotkey] = useState({ saved: '', draft: '', error: null as string | null });
@@ -109,6 +111,13 @@ export function SettingsDialog({ open, onClose }: Props) {
           </span>
         </label>
       ))}
+      {open &&
+        sections.map(({ id, title, Section }) => (
+          <Fragment key={id}>
+            <h3 className="settings-heading">{title}</h3>
+            <Section />
+          </Fragment>
+        ))}
       <h3 className="settings-heading">Jump to task</h3>
       <p className="muted settings-note">
         A shortcut that works from any app: it brings up an Ochre window on the desktop you're on and asks which task to go to. Inside Ochre, Ctrl+K does the same. Leave it empty to turn it off.

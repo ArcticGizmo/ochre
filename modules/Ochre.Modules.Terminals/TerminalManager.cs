@@ -75,12 +75,15 @@ public sealed class TerminalManager : IDisposable
     private readonly AppLog _log;
     private readonly Lock _gate = new();
     private readonly List<Terminal> _terminals = [];
-    private IReadOnlyList<ShellProfile>? _profiles;
+    private readonly Func<IReadOnlyList<ShellProfile>> _added;
+    private IReadOnlyList<ShellProfile>? _found;
 
-    public TerminalManager(ITerminalPlatform platform, AppLog log)
+    /// <param name="added">The shells the user added in Settings, read each time so a change applies at once.</param>
+    public TerminalManager(ITerminalPlatform platform, AppLog log, Func<IReadOnlyList<ShellProfile>>? added = null)
     {
         _platform = platform;
         _log = log;
+        _added = added ?? (() => []);
     }
 
     /// <summary>A flushed chunk of a terminal's output and its sequence number. Raised under the terminal's gate, so in order.</summary>
@@ -89,13 +92,17 @@ public sealed class TerminalManager : IDisposable
     /// <summary>A terminal opened, closed, exited, or changed its title, folder or task.</summary>
     public event Action? Changed;
 
-    public IReadOnlyList<ShellProfile> Profiles
+    /// <summary>The shells found on this machine when the module started.</summary>
+    public IReadOnlyList<ShellProfile> Found
     {
         get
         {
-            lock (_gate) return _profiles ??= _platform.DetectShells();
+            lock (_gate) return _found ??= _platform.DetectShells();
         }
     }
+
+    /// <summary>Every shell a terminal may open or be restored with: those found, then those added.</summary>
+    public IReadOnlyList<ShellProfile> Profiles => [.. Found, .. _added()];
 
     public IReadOnlyList<Terminal> All
     {

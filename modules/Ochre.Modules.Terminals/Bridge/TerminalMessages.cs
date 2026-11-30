@@ -21,12 +21,32 @@ namespace Ochre.Modules.Terminals.Bridge;
 [JsonSerializable(typeof(TerminalKeepScrollbackRequest))]
 [JsonSerializable(typeof(TerminalSnapshot))]
 [JsonSerializable(typeof(TerminalOutputEvent))]
+[JsonSerializable(typeof(ShellSettingsDto))]
+[JsonSerializable(typeof(ShellHiddenRequest))]
+[JsonSerializable(typeof(SaveShellRequest))]
+[JsonSerializable(typeof(ShellIdRequest))]
 internal sealed partial class TerminalsJson : JsonSerializerContext;
 
 // Bridge shapes for terminal tabs (ADR 0011). Output is broadcast to every window with a sequence number; a window
 // joining a terminal takes its scrollback with terminals.attach and applies only chunks numbered after it.
 
-public sealed record ShellProfileDto(string Id, string Name);
+/// <param name="Program">The program it starts, for display.</param>
+/// <param name="Added">Added in Settings rather than found on this machine.</param>
+public sealed record ShellProfileDto(string Id, string Name, string Program, bool Added);
+
+/// <summary>The Settings list: shells found (with whether the picker leaves each out) and shells added.</summary>
+public sealed record ShellSettingsDto(IReadOnlyList<FoundShellDto> Found, IReadOnlyList<AddedShellDto> Added);
+
+public sealed record FoundShellDto(string Id, string Name, string Program, bool Hidden);
+
+public sealed record AddedShellDto(string Id, string Name, string Program, string Arguments, bool Hidden);
+
+public sealed record ShellHiddenRequest(string Id, bool Hidden);
+
+/// <param name="Id">The added shell to change; null adds one.</param>
+public sealed record SaveShellRequest(string? Id, string Name, string Program, string Arguments);
+
+public sealed record ShellIdRequest(string Id);
 
 /// <param name="Folder">Where it opened, or the last folder the shell reported.</param>
 /// <param name="Title">The title the program set; display only.</param>

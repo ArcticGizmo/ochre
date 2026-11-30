@@ -13,12 +13,48 @@ internal static class TerminalApi
     private const int MaxInput = 200_000;
     private const int MaxCommand = 1000;
 
-    public static void Register(BridgeDispatcher bridge, TerminalManager terminals, TaskStore tasks)
+    public static void Register(BridgeDispatcher bridge, TerminalManager terminals, ShellSettings shells, TaskStore tasks)
     {
         var j = TerminalsJson.Default;
 
+        // The picker's shells: those found and those added, less the ones hidden in Settings.
         bridge.Handle("terminals.profiles", j.Empty, j.IReadOnlyListShellProfileDto, _ =>
-            (IReadOnlyList<ShellProfileDto>)terminals.Profiles.Select(p => new ShellProfileDto(p.Id, p.Name)).ToList());
+        {
+            var hidden = shells.Load().Hidden;
+            return (IReadOnlyList<ShellProfileDto>)terminals.Profiles
+                .Where(p => !hidden.Contains(p.Id))
+                .Select(p => new ShellProfileDto(p.Id, p.Name, p.Executable, ShellSettings.AddedId().IsMatch(p.Id)))
+                .ToList();
+        });
+
+        // Adding a shell gives the window no power it lacks: it can already type any command into a terminal.
+        bridge.Handle("terminals.shells", j.Empty, j.ShellSettingsDto, _ => Shells(terminals, shells));
+
+        bridge.Handle("terminals.setShellHidden", j.ShellHiddenRequest, j.ShellSettingsDto, r =>
+        {
+            if (terminals.Profiles.All(p => p.Id != r.Id)) throw new BridgeRejectException("unknown shell");
+            shells.SetHidden(r.Id, r.Hidden);
+            return Shells(terminals, shells);
+        });
+
+        bridge.Handle("terminals.saveShell", j.SaveShellRequest, j.ShellSettingsDto, r =>
+        {
+            try
+            {
+                shells.Save(r.Id, r.Name, r.Program, r.Arguments);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new BridgeRejectException(ex.Message);
+            }
+            return Shells(terminals, shells);
+        });
+
+        bridge.Handle("terminals.removeShell", j.ShellIdRequest, j.ShellSettingsDto, r =>
+        {
+            shells.Remove(r.Id);
+            return Shells(terminals, shells);
+        });
 
         bridge.Handle("terminals.list", j.Empty, j.IReadOnlyListTerminalDto, _ =>
             (IReadOnlyList<TerminalDto>)terminals.All.Select(Dto).ToList());
@@ -144,6 +180,14 @@ internal static class TerminalApi
         {
             throw new BridgeRejectException(ex.Message);
         }
+    }
+
+    private static ShellSettingsDto Shells(TerminalManager terminals, ShellSettings shells)
+    {
+        var (hidden, added) = shells.Load();
+        return new ShellSettingsDto(
+            terminals.Found.Select(p => new FoundShellDto(p.Id, p.Name, p.Executable, hidden.Contains(p.Id))).ToList(),
+            added.Select(s => new AddedShellDto(s.Id, s.Name, s.Program, s.Arguments, hidden.Contains(s.Id))).ToList());
     }
 
     private static Terminal Find(TerminalManager terminals, string id) =>

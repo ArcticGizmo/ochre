@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { PathText } from '../../PathText';
 import { SectionShell } from '../../tasks/sections';
 import type { ModuleUi, TaskSectionProps } from '../types';
-import { NewTerminalDialog } from './NewTerminalDialog';
+import { OpenTerminalDialog } from './OpenTerminalDialog';
+import { ShellsSettings } from './ShellsSettings';
 import { TerminalsView } from './TerminalsView';
 import { terminalName, useTerminals } from './useTerminals';
 
@@ -41,10 +42,10 @@ function TaskTerminals({ task, ctx }: TaskSectionProps) {
       <button className="start-agent" onClick={() => setOpening(true)}>
         Open terminal
       </button>
-      <NewTerminalDialog
+      <OpenTerminalDialog
         open={opening}
-        taskId={task.id}
-        tasks={ctx.tasks}
+        task={task}
+        ctx={ctx}
         onClose={() => setOpening(false)}
         onOpened={(id) => {
           setOpening(false);
@@ -64,4 +65,5 @@ export const terminalsUi: ModuleUi = {
     render: ({ param, setParam, ctx }) => <TerminalsView selected={param} onSelect={setParam} ctx={ctx} />,
   },
   TaskSection: TaskTerminals,
+  SettingsSection: { title: 'Terminals', Section: ShellsSettings },
 };

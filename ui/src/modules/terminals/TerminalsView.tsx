@@ -4,7 +4,7 @@ import { ConfirmDialog, Dialog } from '../../Dialog';
 import { Menu, type MenuItem } from '../../Menu';
 import { PathText } from '../../PathText';
 import type { AppContext } from '../types';
-import { NewTerminalDialog } from './NewTerminalDialog';
+import { OpenTerminalDialog } from './OpenTerminalDialog';
 import { folderLeaf, terminalName, useTerminals } from './useTerminals';
 
 // xterm.js is only fetched once a terminal is shown, keeping it off the window-open path.
@@ -35,10 +35,10 @@ export function TerminalsView({ selected, onSelect, ctx }: Props) {
   };
   const onNew = () => setCreating(true);
   const newDialog = (
-    <NewTerminalDialog
+    <OpenTerminalDialog
       open={creating}
-      taskId={null}
-      tasks={tasks}
+      task={null}
+      ctx={ctx}
       onClose={() => setCreating(false)}
       onOpened={(id) => {
         setCreating(false);

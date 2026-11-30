@@ -52,6 +52,14 @@ export interface AddSectionRequest {
   text: string | null;
 }
 
+export interface AddedShellDto {
+  id: string;
+  name: string;
+  program: string;
+  arguments: string;
+  hidden: boolean;
+}
+
 export interface AppInfo {
   version: string;
   profile: string;
@@ -241,6 +249,13 @@ export interface FolderSuggestionDto {
   path: string;
   name: string;
   isRepo: boolean;
+}
+
+export interface FoundShellDto {
+  id: string;
+  name: string;
+  program: string;
+  hidden: boolean;
 }
 
 export interface GitChangedEvent {
@@ -576,6 +591,13 @@ export interface RoostZoomRequest {
   regionId: number | null;
 }
 
+export interface SaveShellRequest {
+  id: string | null;
+  name: string;
+  program: string;
+  arguments: string;
+}
+
 export interface SectionClassRequest {
   id: string;
   name: string;
@@ -700,9 +722,25 @@ export interface SettingsUpdateRequest {
   startAtSignIn: boolean | null;
 }
 
+export interface ShellHiddenRequest {
+  id: string;
+  hidden: boolean;
+}
+
+export interface ShellIdRequest {
+  id: string;
+}
+
 export interface ShellProfileDto {
   id: string;
   name: string;
+  program: string;
+  added: boolean;
+}
+
+export interface ShellSettingsDto {
+  found: FoundShellDto[];
+  added: AddedShellDto[];
 }
 
 export interface SprigActRequest {
@@ -1051,6 +1089,10 @@ export interface Requests {
   'sprig.log': { req: SprigLogRequest; res: SprigLogDto };
   'sprig.open': { req: SprigWorkspaceRequest; res: SprigActResult };
   'terminals.profiles': { req: Empty; res: ShellProfileDto[] };
+  'terminals.shells': { req: Empty; res: ShellSettingsDto };
+  'terminals.setShellHidden': { req: ShellHiddenRequest; res: ShellSettingsDto };
+  'terminals.saveShell': { req: SaveShellRequest; res: ShellSettingsDto };
+  'terminals.removeShell': { req: ShellIdRequest; res: ShellSettingsDto };
   'terminals.list': { req: Empty; res: TerminalDto[] };
   'terminals.open': { req: OpenTerminalRequest; res: TerminalDto };
   'terminals.attach': { req: TerminalIdRequest; res: TerminalSnapshot };

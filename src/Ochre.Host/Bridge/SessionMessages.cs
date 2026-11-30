@@ -187,6 +187,9 @@ public sealed record SetModelRequest(string Id, string Model);
 /// <param name="Effort">"auto" or one of the CLI's levels (low, medium, high, xhigh, max).</param>
 public sealed record SetEffortRequest(string Id, string Effort);
 
+/// <param name="Mode">default, acceptEdits, plan or auto.</param>
+public sealed record SetPermissionModeRequest(string Id, string Mode);
+
 /// <summary>Links a session started outside Ochre to a task (binding: confirmed).</summary>
 public sealed record BindSessionRequest(string Id, string TaskId);
 

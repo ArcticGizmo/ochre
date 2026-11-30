@@ -677,6 +677,11 @@ export interface SetModelRequest {
   model: string;
 }
 
+export interface SetPermissionModeRequest {
+  id: string;
+  mode: string;
+}
+
 export interface SetStateRequest {
   id: string;
   state: TaskStateDto;
@@ -1014,6 +1019,7 @@ export interface Requests {
   'sessions.respond': { req: RespondRequest; res: Ack };
   'sessions.setModel': { req: SetModelRequest; res: Ack };
   'sessions.setEffort': { req: SetEffortRequest; res: Ack };
+  'sessions.setPermissionMode': { req: SetPermissionModeRequest; res: Ack };
   'sessions.bind': { req: BindSessionRequest; res: Ack };
   'sessions.unbind': { req: SessionIdRequest; res: Ack };
   'attention.list': { req: Empty; res: AttentionSnapshot };

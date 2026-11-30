@@ -14,6 +14,8 @@ interface Options {
   /** An empty "another folder" is allowed (a terminal opens in the home folder). */
   otherMayBeEmpty?: boolean;
   otherPlaceholder: string;
+  /** Offer to make a new worktree as one of the choices. */
+  offerNew?: boolean;
 }
 
 /**
@@ -21,7 +23,7 @@ interface Options {
  * module offers one), or any folder. A new worktree is made only when the dialog submits, and only once, so a
  * retry (after the trust question, or a failed start) reuses it.
  */
-export function useFolderChoice({ taskId, title, repos, worktrees, otherMayBeEmpty, otherPlaceholder }: Options) {
+export function useFolderChoice({ taskId, title, repos, worktrees, otherMayBeEmpty, otherPlaceholder, offerNew = true }: Options) {
   const providers = useWorktreeProviders();
   const [folder, setFolder] = useState(OTHER);
   const [other, setOther] = useState('');
@@ -30,7 +32,7 @@ export function useFolderChoice({ taskId, title, repos, worktrees, otherMayBeEmp
   const [newWorktree, setNewWorktree] = useState<NewWorktree>({ repo: '', provider: '', branch: '' });
 
   const existing = worktrees.filter((w) => w.exists);
-  const canMake = taskId !== null && providers.length > 0 && repos.length > 0;
+  const canMake = offerNew && taskId !== null && providers.length > 0 && repos.length > 0;
   // The task remembers its last choice by what it made last; providers arrive after the dialog opens, so this is
   // worked out on each render until the user picks.
   const latest = [...worktrees].sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''))[0]?.provider;

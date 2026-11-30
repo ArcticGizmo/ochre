@@ -47,6 +47,7 @@ public static class BridgeContract
         new("sessions.respond", typeof(RespondRequest), typeof(Ack)),
         new("sessions.setModel", typeof(SetModelRequest), typeof(Ack)),
         new("sessions.setEffort", typeof(SetEffortRequest), typeof(Ack)),
+        new("sessions.setPermissionMode", typeof(SetPermissionModeRequest), typeof(Ack)),
         new("sessions.bind", typeof(BindSessionRequest), typeof(Ack)),
         new("sessions.unbind", typeof(SessionIdRequest), typeof(Ack)),
         new("attention.list", typeof(Empty), typeof(AttentionSnapshot)),

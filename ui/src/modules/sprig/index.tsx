@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { request, type SprigActResult, type SprigAppDto, type SprigWorkspaceDto } from '../../bridge';
+import { SectionShell } from '../../tasks/sections';
 import type { FolderStatusProps, ModuleUi, TaskSectionProps } from '../types';
 import { SprigLogDialog } from './SprigLogDialog';
 import { useSprigStatus } from './useSprigStatus';
@@ -71,8 +72,7 @@ function SprigApps({ task, ctx }: TaskSectionProps) {
   }
 
   return (
-    <section>
-      <h3>Apps</h3>
+    <SectionShell title="Apps">
       {status.feed !== 'live' && (
         <p className="muted">
           {status.feed === 'notInstalled' ? "Sprig isn't installed." : status.feed === 'reconnecting' ? 'Lost touch with sprig; reconnecting. What shows may be out of date.' : 'Connecting to sprig...'}
@@ -163,7 +163,7 @@ function SprigApps({ task, ctx }: TaskSectionProps) {
         );
       })}
       <SprigLogDialog taskId={task.id} workspaceKey={log?.key ?? ''} app={log?.app ?? null} onClose={() => setLog(null)} />
-    </section>
+    </SectionShell>
   );
 }
 

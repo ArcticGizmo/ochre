@@ -32,7 +32,9 @@ internal sealed class LiveSession
     public string TaskId { get; set; }
     public string Cwd { get; }
     public string? Role { get; }
-    public string? PermissionMode { get; }
+
+    /// <summary>The mode it runs in and resumes with; null leaves Claude's default.</summary>
+    public string? PermissionMode { get; set; }
     public DateTimeOffset StartedAt { get; }
     public ClaudeSessionController Controller { get; }
 
@@ -538,6 +540,24 @@ internal sealed class SessionManager : IDisposable
         _ledger.SetChoices(session.Id, model, effort);
     }
 
+    /// <summary>
+    /// Switches the permission mode now if the agent is running, and for every later resume. The running agent's
+    /// acknowledgement adds the note to the thread; a dormant one gets it here.
+    /// </summary>
+    public void SetPermissionMode(LiveSession session, string mode)
+    {
+        if (session.Observed) throw new InvalidOperationException(ReadOnly);
+        lock (session.Gate)
+        {
+            if ((session.PermissionMode ?? "default") == mode) return;
+            session.PermissionMode = mode;
+            if (session.Dormant) session.Conversation.AddNote($"permission mode → {mode}");
+            else session.Controller.SetPermissionMode(mode);
+            session.HeaderDirty = true;
+        }
+        _ledger.SetPermissionMode(session.Id, mode);
+    }
+
     /// <summary>Answers the pending permission, question or plan approval with id <paramref name="requestId"/>.
     /// False when that prompt is no longer pending (answered elsewhere, or the turn moved on).</summary>
     public bool Respond(LiveSession session, string requestId, bool allow, string? switchMode,
@@ -555,10 +575,19 @@ internal sealed class SessionManager : IDisposable
                 summary = AskUserQuestionInput.Summarise(AskUserQuestionInput.Parse(item.Request.InputJson), answers);
             }
             session.Controller.RespondToPermission(item.Request, allow, allow ? null : denyMessage, updated);
-            if (allow && switchMode is not null) session.Controller.SetPermissionMode(switchMode);
+            var switched = allow && switchMode is not null;
+            if (switched)
+            {
+                session.Controller.SetPermissionMode(switchMode!);
+                // A resume carries on in the mode the user just switched to.
+                session.PermissionMode = switchMode;
+                session.HeaderDirty = true;
+            }
             session.Conversation.ResolvePermission(item, allow, allow ? switchMode : null, summary);
-            return true;
+            if (!switched) return true;
         }
+        _ledger.SetPermissionMode(session.Id, switchMode!);
+        return true;
     }
 
     private LiveSession Create(string id, string taskId, string cwd, string? role, string? permissionMode, string claudeId, DateTimeOffset startedAt,

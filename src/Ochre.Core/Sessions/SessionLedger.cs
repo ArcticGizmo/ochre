@@ -87,6 +87,17 @@ public sealed class SessionLedger(string path)
         }
     }
 
+    /// <summary>The user switched the session's permission mode; later resumes launch in it.</summary>
+    public void SetPermissionMode(string id, string mode)
+    {
+        lock (_gate)
+        {
+            if (!Entries().TryGetValue(id, out var e) || e.PermissionMode == mode) return;
+            Entries()[id] = e with { PermissionMode = mode };
+            Save();
+        }
+    }
+
     /// <summary>A <c>/clear</c> gave the session a new Claude id; resume that one from now on.</summary>
     public void Rebind(string id, string claudeId)
     {

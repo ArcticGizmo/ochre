@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PathText } from '../../PathText';
+import { SectionShell } from '../../tasks/sections';
 import type { ModuleUi, TaskSectionProps } from '../types';
 import { NewTerminalDialog } from './NewTerminalDialog';
 import { TerminalsView } from './TerminalsView';
@@ -14,8 +15,7 @@ function TaskTerminals({ task, ctx }: TaskSectionProps) {
   const terminals = useTerminals().filter((t) => t.taskId === task.id);
   const [opening, setOpening] = useState(false);
   return (
-    <section>
-      <h3>Terminals</h3>
+    <SectionShell title="Terminals">
       {terminals.length === 0 ? (
         <p className="empty">No terminals.</p>
       ) : (
@@ -51,7 +51,7 @@ function TaskTerminals({ task, ctx }: TaskSectionProps) {
           ctx.showView('terminals', id);
         }}
       />
-    </section>
+    </SectionShell>
   );
 }
 

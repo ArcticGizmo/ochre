@@ -18,6 +18,15 @@ const models = [
 
 const efforts = ['auto', 'low', 'medium', 'high', 'xhigh', 'max'];
 
+// The host's permission modes, worded as what the agent will do.
+const modes = [
+  { id: 'default', label: 'Ask before edits and commands', short: 'ask first' },
+  { id: 'acceptEdits', label: 'Accept edits, ask before commands', short: 'accept edits' },
+  { id: 'plan', label: 'Plan first', short: 'plan first' },
+  { id: 'auto', label: 'Auto', short: 'auto' },
+];
+const modeShort = (id: string) => modes.find((m) => m.id === id)?.short ?? id;
+
 export const modelLabel = (id: string) => models.find((m) => m.id === id)?.label ?? (id || 'Default model');
 
 export interface SessionThread {
@@ -217,6 +226,22 @@ export function SessionView({ id, backLabel, parkNote, onBack, onError }: Props)
                 onSelect: () => request('sessions.setEffort', { id, effort: level }).catch((e: Error) => onError(e.message)),
               }))}
             />
+            <Menu
+              ariaLabel={`Permissions: ${modeShort(header.permissionMode)}`}
+              buttonClass="picker"
+              label={
+                <>
+                  {modeShort(header.permissionMode)}
+                  <span className="chevron" aria-hidden="true" />
+                </>
+              }
+              items={modes.map((m) => ({
+                key: m.id,
+                label: <span className="grow">{m.label}</span>,
+                current: m.id === header.permissionMode,
+                onSelect: () => request('sessions.setPermissionMode', { id, mode: m.id }).catch((e: Error) => onError(e.message)),
+              }))}
+            />
           </>
         )}
         {!observed && !dormant && turnActive && <button onClick={() => request('sessions.interrupt', { id }).catch((e: Error) => onError(e.message))}>Interrupt</button>}
@@ -229,7 +254,6 @@ export function SessionView({ id, backLabel, parkNote, onBack, onError }: Props)
       <div className="session-meta">
         <PathText path={header.cwd} />
         {header.branch && <span>{header.branch}</span>}
-        {!observed && <span>{header.permissionMode} mode</span>}
         {header.contextTokens > 0 && (
           <span title={header.costUsd > 0 ? `≈ $${header.costUsd.toFixed(2)} at API prices. On a Pro or Max plan nothing is billed per token.` : undefined}>
             {Math.round(header.contextTokens / 1000)}k context
@@ -250,7 +274,7 @@ export function SessionView({ id, backLabel, parkNote, onBack, onError }: Props)
           Started outside Ochre, so this is read-only: Ochre follows its transcript. Carry on with it where it's running{dormant ? ' (it has closed; resume it there with claude --resume)' : ''}.
         </p>
       ) : (
-        <Composer sessionId={id} queued={header.queuedPrompts} dormant={dormant} autoFocus={dormant || header.status === 'idle'} onError={onError} />
+        <Composer sessionId={id} queued={header.queuedPrompts} dormant={dormant} autoFocus={dormant || header.status === 'idle' || items.length === 0} onError={onError} />
       )}
 
       <ConfirmDialog

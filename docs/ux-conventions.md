@@ -7,6 +7,7 @@ How Ochre's UI should behave. Follow these when building any view; propose a cha
 - **No inline creates for things that need more than a name.** Creating a task opens a dialog that takes everything you'd naturally say at once (title, description, repos, and later links), then saves in one go. Typing a title and filling the rest in afterwards is the wrong default.
 - **Dialogs mark save boundaries and terminal actions.** Anything destructive or hard to undo (delete, mark done, discard) is confirmed in a modal that names what will happen. Multi-field edits happen in a dialog with explicit Save and Cancel, not as a scatter of fields that each save on blur.
 - Small, single-field, reversible edits (ticking a plan item, renaming a title in place) may stay inline.
+- **Starting something live asks only what Ochre can't work out.** Starting an agent asks where it should work only when the task has more than one folder, then opens its empty thread; its model, effort and permissions are changed there, as for any agent. Nothing is prefilled for the user to send.
 - Esc cancels a dialog or an inline edit; Enter submits a single-line field.
 
 ## Lists and navigation
@@ -22,6 +23,7 @@ How Ochre's UI should behave. Follow these when building any view; propose a cha
 - An agent's status is a dot and a word, the same everywhere: working, ready, needs you, dormant (hollow dot: no process, sending resumes it), ended (can't be opened).
 - A terminal's status is the same dot: running (green), or exited with its code (hollow).
 - Content that isn't full width has a max width and is centred, rather than leaving a wide empty gutter on the right.
+- Every titled section of a page folds and opens by clicking its name.
 
 ## General
 

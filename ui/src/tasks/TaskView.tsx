@@ -7,6 +7,8 @@ import { AddSectionDialog } from './AddSectionDialog';
 import { PathText } from '../PathText';
 import { SessionView } from '../sessions/SessionView';
 import { StartAgentDialog } from '../sessions/StartAgentDialog';
+import { NewWorktreeDialog } from '../worktrees/NewWorktreeDialog';
+import { useWorktreeProviders } from '../worktrees/useWorktreeProviders';
 import { useSessions } from '../sessions/useSessions';
 import { ParkDialog } from './ParkDialog';
 import { LinkSuggestions } from '../sessions/OutsideSessions';
@@ -38,6 +40,8 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [startingAgent, setStartingAgent] = useState(false);
+  const [addingWorktree, setAddingWorktree] = useState(false);
+  const providers = useWorktreeProviders();
   const [parking, setParking] = useState(false);
   const [confirmDone, setConfirmDone] = useState(false);
   const [addingSection, setAddingSection] = useState(false);
@@ -193,11 +197,18 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         <SectionShell
           title="Repos"
           actions={
-            <button className="link icon-only head-end" aria-label="Add a repo" title="Add a repo" onClick={() => setAddingRepo(true)}>
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-                <path d="M8 3v10M3 8h10" />
-              </svg>
-            </button>
+            <span className="head-end">
+              {providers.length > 0 && task.repos.length > 0 && (
+                <button className="link" onClick={() => setAddingWorktree(true)}>
+                  New worktree…
+                </button>
+              )}
+              <button className="link icon-only" aria-label="Add a repo" title="Add a repo" onClick={() => setAddingRepo(true)}>
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                  <path d="M8 3v10M3 8h10" />
+                </svg>
+              </button>
+            </span>
           }
         >
           <TaskFolders taskId={task.id} repos={task.repos} worktrees={task.worktrees} statuses={folderStatuses} ctx={ctx} onSaveRepos={(repos) => update({ repos })} />
@@ -554,6 +565,16 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         known={[...new Set(ctx.tasks.filter((t) => t.id !== task.id).flatMap((t) => t.repos))]}
         onClose={() => setAddingRepo(false)}
         onAdd={async (path) => setTask(await request('tasks.update', { id, title: null, repos: [...task.repos, path] }))}
+      />
+
+      <NewWorktreeDialog
+        open={addingWorktree}
+        taskId={task.id}
+        title={task.title}
+        repos={task.repos}
+        worktrees={task.worktrees}
+        providers={providers}
+        onClose={() => setAddingWorktree(false)}
       />
 
       <StartAgentDialog

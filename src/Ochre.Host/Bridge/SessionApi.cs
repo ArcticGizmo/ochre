@@ -171,6 +171,13 @@ internal static partial class SessionApi
             Refusing(() => sessions.SetEffort(Find(sessions, r.Id), r.Effort));
             return new Ack();
         });
+
+        bridge.Handle("sessions.setPermissionMode", j.SetPermissionModeRequest, j.Ack, r =>
+        {
+            if (!PermissionModes.Contains(r.Mode)) throw new BridgeRejectException("unknown permission mode");
+            Refusing(() => sessions.SetPermissionMode(Find(sessions, r.Id), r.Mode));
+            return new Ack();
+        });
     }
 
     // The manager refuses with InvalidOperationException (e.g. a read-only observed session); the UI gets the reason.
@@ -215,7 +222,9 @@ internal static partial class SessionApi
     private static SessionHeader Header(LiveSession s)
     {
         var c = s.Conversation;
-        return new SessionHeader(s.Id, s.TaskId, s.Cwd, s.Role, Status(s), s.Model ?? c.Model, s.Effort ?? "auto", c.PermissionMode, c.TotalCostUsd,
+        // A dormant agent's thread holds the mode it last ran in; the one it will resume in is the session's.
+        var mode = s.Dormant && s.PermissionMode is { } m ? m : c.PermissionMode;
+        return new SessionHeader(s.Id, s.TaskId, s.Cwd, s.Role, Status(s), s.Model ?? c.Model, s.Effort ?? "auto", mode, c.TotalCostUsd,
             c.ContextTokens, c.QueuedPrompts, Activity(s), Subagents(s), s.Observed, s.Branch);
     }
 

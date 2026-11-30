@@ -53,7 +53,7 @@ function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone: (
 interface HeadingProps {
   title: string;
   chips?: string[];
-  /** The fold toggle of a {.collapsed} section. */
+  /** Clicking the name folds or opens the section. */
   fold?: { open: boolean; toggle: () => void };
   actions?: ReactNode;
   /** The ⋯ menu; Rename… is added at the top when `onRename` is given. */
@@ -66,12 +66,7 @@ export function SectionHeading({ title, chips = [], fold, actions, menu = [], on
   const [renaming, setRenaming] = useState(false);
   const items: MenuItem[] = [...(onRename ? [{ key: 'rename', label: 'Rename…', onSelect: () => setRenaming(true) }] : []), ...menu];
   return (
-    <div className="section-head">
-      {fold && (
-        <button className="link fold" aria-expanded={fold.open} aria-label={`${fold.open ? 'Fold' : 'Unfold'} ${title}`} onClick={fold.toggle}>
-          {fold.open ? '▾' : '▸'}
-        </button>
-      )}
+    <div className={fold && !fold.open ? 'section-head folded' : 'section-head'}>
       {renaming && onRename ? (
         <RenameInput
           initial={title}
@@ -81,6 +76,15 @@ export function SectionHeading({ title, chips = [], fold, actions, menu = [], on
           }}
           onCancel={() => setRenaming(false)}
         />
+      ) : fold ? (
+        <h3>
+          <button className="fold-title" aria-expanded={fold.open} title={fold.open ? 'Fold' : 'Open'} onClick={fold.toggle}>
+            <span className="fold-chevron" aria-hidden="true">
+              {fold.open ? '▾' : '▸'}
+            </span>
+            {title}
+          </button>
+        </h3>
       ) : (
         <h3>{title}</h3>
       )}
@@ -99,7 +103,7 @@ interface ShellProps {
   /** Null for the untitled text at the top, which has no heading. */
   title: string | null;
   chips?: string[];
-  /** Starts folded with a toggle beside the heading ({.collapsed}). */
+  /** Starts folded ({.collapsed}); any section folds and opens from its name either way. */
   collapsed?: boolean;
   actions?: ReactNode;
   menu?: MenuItem[];
@@ -110,16 +114,18 @@ interface ShellProps {
   children: ReactNode;
 }
 
-/** A section of the task page with its heading row; a folded one shows only the heading until opened. */
+/**
+ * A section of the task page with its heading row; a folded one shows only the heading until opened. Folding by
+ * clicking the name lasts while the page is open; Start folded is what the file keeps.
+ */
 export function SectionShell({ title, chips, collapsed = false, actions, menu, onRename, forceOpen, className, children }: ShellProps) {
   const [folded, setFolded] = useState(collapsed);
   useEffect(() => setFolded(collapsed), [collapsed]);
   const open = forceOpen || !folded;
-  const setOpen = (o: boolean) => setFolded(!o);
   return (
     <section className={className}>
       {title !== null && (
-        <SectionHeading title={title} chips={chips} fold={collapsed ? { open, toggle: () => setOpen(!open) } : undefined} actions={actions} menu={menu} onRename={onRename} />
+        <SectionHeading title={title} chips={chips} fold={{ open, toggle: () => setFolded(open) }} actions={actions} menu={menu} onRename={onRename} />
       )}
       {open && children}
     </section>

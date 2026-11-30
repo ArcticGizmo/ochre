@@ -14,54 +14,28 @@ interface Props {
   onStarted: (sessionId: string) => void;
 }
 
-const DEFAULT_PROMPT = 'Read the task, then start on the next unchecked plan item. Tick items as you finish them.';
-
-const modes: { value: string; label: string }[] = [
-  { value: 'default', label: 'Ask before edits and commands' },
-  { value: 'acceptEdits', label: 'Accept edits, ask before commands' },
-  { value: 'plan', label: 'Plan first' },
-  { value: 'auto', label: 'Auto' },
-];
-
-/** Launches a controlled Claude session bound to the task. Asks about folder trust when Claude Code would have. */
+/**
+ * Starts a controlled Claude session bound to the task and hands its thread over, empty, for the first message.
+ * With one folder to work in it starts straight away; otherwise it asks only where. The model, effort and
+ * permissions are chosen in the thread, as for any agent. Asks about folder trust when Claude Code would have.
+ */
 export function StartAgentDialog({ open, taskId, title, repos, worktrees, onClose, onStarted }: Props) {
-  const choice = useFolderChoice({ taskId, title, repos, worktrees, otherPlaceholder: 'C:\\path\\to\\folder' });
-  const [role, setRole] = useState('');
-  const [mode, setMode] = useState('default');
-  const [prompt, setPrompt] = useState(DEFAULT_PROMPT);
+  // A new worktree is made from the Repos card, so this only chooses among the folders the task has.
+  const choice = useFolderChoice({ taskId, title, repos, worktrees, otherPlaceholder: 'C:\\path\\to\\folder', offerNew: false });
+  const folders = [...repos, ...worktrees.filter((w) => w.exists).map((w) => w.path)];
+  const only = folders.length === 1 ? folders[0] : null;
   const [askTrust, setAskTrust] = useState(false);
   const [cwd, setCwd] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Reset only when the dialog opens: the task reloads whenever an agent ticks the plan, and a new repos array then
-  // must not wipe what's being typed.
-  useEffect(() => {
-    if (open) {
-      choice.reset(null);
-      setRole('');
-      setMode('default');
-      setPrompt(DEFAULT_PROMPT);
-      setAskTrust(false);
-      setError(null);
-    }
-  }, [open]);
-
-  async function start(trustFolder: boolean) {
-    if (!choice.ready) return;
+  async function start(trustFolder: boolean, folder?: string) {
     setBusy(true);
     setError(null);
     try {
-      const folder = await choice.resolve();
-      setCwd(folder);
-      const result = await request('sessions.start', {
-        taskId,
-        cwd: folder,
-        role: role.trim() || null,
-        permissionMode: mode,
-        firstPrompt: prompt.trim() || null,
-        trustFolder,
-      });
+      const at = folder ?? (await choice.resolve());
+      setCwd(at);
+      const result = await request('sessions.start', { taskId, cwd: at, role: null, permissionMode: null, firstPrompt: null, trustFolder });
       if (result.needsTrust) setAskTrust(true);
       else if (result.sessionId) onStarted(result.sessionId);
     } catch (e) {
@@ -71,17 +45,28 @@ export function StartAgentDialog({ open, taskId, title, repos, worktrees, onClos
     }
   }
 
+  // Only when it opens: the task reloads whenever an agent ticks the plan, and that must not restart anything.
+  useEffect(() => {
+    if (!open) return;
+    choice.reset(null);
+    setAskTrust(false);
+    setError(null);
+    if (only) void start(false, only);
+  }, [open]);
+
+  if (!open) return null;
+
   if (askTrust) {
     return (
       <Dialog
-        open={open}
+        open
         title="Trust this folder?"
         onClose={onClose}
-        onSubmit={() => start(true)}
+        onSubmit={() => start(true, cwd)}
         actions={
           <>
-            <button type="button" onClick={() => setAskTrust(false)}>
-              Back
+            <button type="button" onClick={onClose}>
+              Cancel
             </button>
             <button type="submit" className="primary" disabled={busy} autoFocus>
               Trust and start
@@ -98,12 +83,37 @@ export function StartAgentDialog({ open, taskId, title, repos, worktrees, onClos
     );
   }
 
+  // Starting in the task's one folder: nothing to ask, so a dialog shows only if the start is refused.
+  if (only) {
+    if (!error) return null;
+    return (
+      <Dialog
+        open
+        title="The agent didn't start"
+        onClose={onClose}
+        onSubmit={() => start(false, only)}
+        actions={
+          <>
+            <button type="button" onClick={onClose}>
+              Close
+            </button>
+            <button type="submit" className="primary" disabled={busy}>
+              Try again
+            </button>
+          </>
+        }
+      >
+        <p className="error">{error}</p>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog
-      open={open}
-      title="Start an agent"
+      open
+      title="Where should the agent work?"
       onClose={onClose}
-      onSubmit={() => start(false)}
+      onSubmit={() => choice.ready && start(false)}
       actions={
         <>
           <button type="button" onClick={onClose}>
@@ -116,24 +126,6 @@ export function StartAgentDialog({ open, taskId, title, repos, worktrees, onClos
       }
     >
       {choice.fields}
-      <label className="field">
-        <span>Role (optional)</span>
-        <input value={role} maxLength={40} onChange={(e) => setRole(e.target.value)} placeholder="e.g. implement, review, tests" />
-      </label>
-      <label className="field">
-        <span>Permissions</span>
-        <select value={mode} onChange={(e) => setMode(e.target.value)}>
-          {modes.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        <span>First message</span>
-        <textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Leave empty to write it in the thread" />
-      </label>
       {error && <p className="error">{error}</p>}
     </Dialog>
   );

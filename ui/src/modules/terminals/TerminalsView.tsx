@@ -69,12 +69,6 @@ export function TerminalsView({ selected, onSelect, ctx }: Props) {
   if (!current.running) {
     menu.push({ key: 'restart', label: 'Restart shell', onSelect: () => void request('terminals.restart', { id: current.id }).catch(fail) });
   }
-  menu.push({
-    key: 'keep',
-    label: 'Keep scrollback when Ochre quits',
-    current: current.keepScrollback,
-    onSelect: () => void request('terminals.setKeepScrollback', { id: current.id, keep: !current.keepScrollback }).catch(fail),
-  });
   menu.push({ key: 'close', label: 'Close terminal…', danger: true, separatorBefore: true, onSelect: () => close(current) });
 
   return (
@@ -117,6 +111,17 @@ export function TerminalsView({ selected, onSelect, ctx }: Props) {
           <span className="muted">Task {current.taskId}</span>
         ) : null}
         <span className="spacer" />
+        <label
+          className="term-keep"
+          title={
+            current.keepScrollback
+              ? 'Saved encrypted for your Windows account, so it comes back after Ochre restarts. Turn off for a tab that will show secrets.'
+              : "Nothing from this tab is saved; what was saved before is deleted. It won't come back after Ochre restarts."
+          }
+        >
+          <input type="checkbox" checked={current.keepScrollback} onChange={(e) => void request('terminals.setKeepScrollback', { id: current.id, keep: e.target.checked }).catch(fail)} />
+          Keep scrollback
+        </label>
         {!current.running && (
           <button className="primary" onClick={() => void request('terminals.restart', { id: current.id }).catch(fail)}>
             Restart shell

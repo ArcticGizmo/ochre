@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings: shells</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{position:relative;min-height:1000px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 16px;border-bottom:1px solid #3a3836}
+.brand{font-weight:600;color:#e8974a;margin-right:4px}
+.navbtn{font:inherit;color:#d6d1cb;background:none;border:1px solid transparent;border-radius:6px;width:30px;height:28px;display:inline-flex;align-items:center;justify-content:center}
+.nav{color:#a39d96;text-decoration:none;padding:5px 12px;border-radius:6px}
+.muted{color:#a39d96}
+.small{font-size:12px}
+.mono{font-family:'Cascadia Mono',Consolas,ui-monospace,monospace;font-size:12px}
+.scrim{position:absolute;left:0;right:0;top:45px;bottom:0;background:rgba(10,9,8,.6);display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:24px;padding:60px 16px}
+.dialog{width:100%;max-width:620px;background:#242322;border:1px solid #3a3836;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:12px;padding:20px 22px;box-sizing:border-box}
+.dialog h2{margin:0;font-size:17px;font-weight:600}
+.sh{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600;margin:6px 0 0}
+.list{display:flex;flex-direction:column;border:1px solid #3a3836;border-radius:8px;overflow:hidden}
+.item{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 12px;border-top:1px solid #2e2c2a}
+.item:first-child{border-top:0}
+.item input{accent-color:#e8974a;margin:0}
+.nm{font-weight:600;min-width:150px}
+.pp{font-family:'Cascadia Mono',Consolas,monospace;font-size:11.5px;color:#a39d96;flex:1 1 200px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.found{font-size:11px;color:#7fb77e;border:1px solid rgba(127,183,126,.4);border-radius:4px;padding:0 6px;line-height:18px}
+.added{font-size:11px;color:#a39d96;border:1px solid #3a3836;border-radius:4px;padding:0 6px;line-height:18px}
+.link{font:inherit;font-size:13px;color:#e8974a;background:none;border:0;padding:2px 6px;border-radius:6px;cursor:pointer}
+.danger{color:#e07a6a}
+.btn{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:6px 12px;cursor:pointer}
+.primary{font:inherit;font-size:13px;font-weight:600;color:#1b1a19;background:#e8974a;border:0;border-radius:6px;padding:7px 14px;cursor:pointer}
+.field{display:flex;flex-direction:column;gap:4px}
+.field span{font-size:12px;color:#a39d96;font-weight:600}
+.input{font:inherit;color:#e8e4df;background:#1b1a19;border:1px solid #3a3836;border-radius:6px;padding:6px 10px;min-width:0}
+.hint{font-size:12px;color:#a39d96}
+.ok{font-size:12px;color:#7fb77e}
+.new{outline:1.5px dashed #d9b44a;outline-offset:4px}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px}
+</style>
+</helmet>
+<div class="app">
+  <header class="bar">
+    <span class="brand">Ochre</span>
+    <span style="display: flex; gap: 2px"><button class="navbtn" aria-label="Back">←</button><button class="navbtn" aria-label="Forward">→</button></span>
+    <nav style="display: flex; flex-wrap: wrap; gap: 2px; margin-left: 6px" aria-label="Main">
+      <a href="#t" class="nav">Today</a><a href="#t" class="nav">Tasks</a><a href="#t" class="nav">Board</a><a href="#t" class="nav">Agents</a><a href="#t" class="nav">Inbox</a><a href="#t" class="nav">Terminals</a>
+    </nav>
+  </header>
+  <div class="scrim">
+    <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 620px">
+      <div class="dialog" role="dialog" aria-label="Settings">
+        <h2>Settings</h2>
+        <p class="sh">Modules</p>
+        <p class="muted small" style="margin: 0">Git, Files, Sprig, Terminals, Grid… (as today)</p>
+        <p class="sh new">Terminals: shells to offer</p>
+        <div class="list">
+          <label class="item"><input type="checkbox" checked=""><span class="nm">PowerShell</span><span class="pp">C:\Program Files\PowerShell\7\pwsh.exe</span><span class="found">found</span></label>
+          <label class="item"><input type="checkbox" checked=""><span class="nm">Windows PowerShell</span><span class="pp">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</span><span class="found">found</span></label>
+          <label class="item"><input type="checkbox"><span class="nm muted">Command Prompt</span><span class="pp">C:\Windows\System32\cmd.exe</span><span class="found">found</span></label>
+          <label class="item"><input type="checkbox" checked=""><span class="nm">Git Bash</span><span class="pp">C:\Program Files\Git\bin\bash.exe</span><span class="found">found</span></label>
+          <label class="item"><input type="checkbox" checked=""><span class="nm">Ubuntu (WSL)</span><span class="pp">wsl.exe -d Ubuntu</span><span class="found">found</span></label>
+          <div class="item"><input type="checkbox" checked="" aria-label="Offer Developer PowerShell"><span class="nm">Developer PowerShell</span><span class="pp">pwsh.exe -NoExit -Command &amp;{Import-Module …DevShell.dll}</span><span class="added">added</span><button class="link">Edit…</button><button class="link danger">Remove…</button></div>
+        </div>
+        <div><button class="btn new">Add a shell…</button></div>
+        <p class="sh">Jump to task</p>
+        <p class="muted small" style="margin: 0">Hotkey (as today)</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px"><button class="btn">Cancel</button><button class="primary">Save</button></div>
+      </div>
+      <span class="ann">Found shells come from looking on this machine at start; untick one to leave it out of the picker. A missing one (uninstalled) drops off the list by itself. Added shells follow, in the order you added them.</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 480px">
+      <form class="dialog new" role="dialog" aria-label="Add a shell">
+        <h2>Add a shell</h2>
+        <label class="field"><span>Name</span><input class="input" value="Developer PowerShell"></label>
+        <div class="field">
+          <span>Program</span>
+          <div style="display: flex; gap: 8px"><input class="input mono" style="flex: 1" value="C:\Program Files\PowerShell\7\pwsh.exe" aria-label="Program"><button type="button" class="btn">Browse…</button></div>
+          <span class="ok">Found.</span>
+        </div>
+        <label class="field"><span>Arguments (optional)</span><input class="input mono" value="-NoExit -Command &amp;{Import-Module …DevShell.dll; Enter-VsDevShell 3f0e…}"></label>
+        <p class="hint" style="margin: 0">Started in the folder you pick when you open it, with no shell in between. Shells found by Ochre also report the folder you cd into; added ones may not.</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px"><button type="button" class="btn">Cancel</button><button class="primary">Add shell</button></div>
+      </form>
+      <span class="ann">A create with more than a name, so a dialog (ux-conventions). The host checks the program exists when it's added and again when a terminal opens; the window only ever asks to open a shell by its id, as today (ADR 0011). Kept in Ochre's settings file: never put a secret in the arguments.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

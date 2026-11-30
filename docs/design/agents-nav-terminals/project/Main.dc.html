@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agents view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{min-height:1100px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 16px;border-bottom:1px solid #3a3836}
+.brand{font-weight:600;color:#e8974a;margin-right:4px}
+.navbtn{font:inherit;color:#d6d1cb;background:none;border:1px solid transparent;border-radius:6px;width:30px;height:28px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.navbtn[disabled]{color:#6b6661;cursor:default}
+.nav{color:#a39d96;text-decoration:none;padding:5px 12px;border-radius:6px}
+.nav.on{color:#e8e4df;background:#2e2c2a}
+.count{font-size:11px;color:#1b1a19;background:#e8974a;border-radius:999px;padding:0 6px;margin-left:4px;font-weight:600}
+.muted{color:#a39d96}
+.small{font-size:12px}
+.mono{font-family:'Cascadia Mono',Consolas,ui-monospace,monospace;font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;display:inline-block}
+.dot.hollow{background:none;border:1.5px solid currentColor;width:7px;height:7px}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;font-weight:600;min-width:86px}
+.working{color:#e8974a}.needs{color:#d9b44a}.ready{color:#7fb77e}.dormant{color:#a39d96}.closed{color:#6b6661}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filter{font:inherit;font-size:13px;color:#d6d1cb;background:none;border:1px solid #3a3836;border-radius:999px;padding:2px 12px;cursor:pointer}
+.filter.on{border-color:#e8974a;color:#e8974a;background:rgba(232,151,74,.1)}
+.search{font:inherit;color:#e8e4df;background:#242322;border:1px solid #3a3836;border-radius:6px;padding:6px 10px;width:240px}
+.primary{font:inherit;font-size:13px;font-weight:600;color:#1b1a19;background:#e8974a;border:0;border-radius:6px;padding:7px 14px;cursor:pointer}
+.btn{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:4px 10px;cursor:pointer}
+.link{font:inherit;font-size:13px;color:#e8974a;background:none;border:0;padding:4px 6px;border-radius:6px;cursor:pointer}
+.group{display:flex;flex-direction:column;background:#242322;border:1px solid #3a3836;border-radius:8px;overflow:hidden}
+.ghead{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #3a3836}
+.gtitle{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600;margin:0}
+.taskid{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;color:#e8974a}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:9px 16px;border-top:1px solid #2e2c2a;text-decoration:none;color:inherit}
+.row:first-of-type{border-top:0}
+.row:hover{background:#2a2928}
+.who{font-weight:600;min-width:110px;color:#e8e4df;text-decoration:none}
+a.who:hover{color:#f0aa66}
+.act{flex:1 1 260px;min-width:0;color:#d6d1cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.path{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;color:#a39d96;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.chip{font-size:11px;color:#a39d96;border:1px solid #3a3836;border-radius:4px;padding:0 6px;line-height:18px}
+.outside{font-size:11px;color:#8fb3d9;border:1px solid rgba(143,179,217,.4);border-radius:4px;padding:0 6px;line-height:18px}
+.new{outline:1.5px dashed #d9b44a;outline-offset:4px}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px;max-width:760px}
+.ann code{font-family:'Cascadia Mono',Consolas,monospace;font-size:11.5px}
+</style>
+</helmet>
+<div class="app">
+  <header class="bar">
+    <span class="brand">Ochre</span>
+    <span style="display: flex; gap: 2px" class="new">
+      <button class="navbtn" aria-label="Back" title="Back to Today (Alt+←)">←</button>
+      <button class="navbtn" aria-label="Forward" title="Forward (Alt+→)" disabled="">→</button>
+    </span>
+    <nav style="display: flex; flex-wrap: wrap; gap: 2px; margin-left: 6px" aria-label="Main">
+      <a href="#today" class="nav">Today</a>
+      <a href="#tasks" class="nav">Tasks</a>
+      <a href="#board" class="nav">Board</a>
+      <a href="Main.dc.html" class="nav on new" aria-current="page">Agents<span class="count">1</span></a>
+      <a href="#inbox" class="nav">Inbox</a>
+      <a href="#git" class="nav">Git</a>
+      <a href="#files" class="nav">Files</a>
+      <a href="#grid" class="nav">Grid</a>
+      <a href="#terminals" class="nav">Terminals</a>
+    </nav>
+  </header>
+
+  <main style="max-width: 1040px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <h1 style="margin: 0; font-size: 22px; font-weight: 600; flex: 1 1 auto">Agents</h1>
+      <input class="search" placeholder="Search agents" aria-label="Search agents">
+      <a href="NewAgent.dc.html" class="primary new" style="text-decoration: none">New agent</a>
+    </div>
+    <div class="filters" role="group" aria-label="Show">
+      <button class="filter on">All 8</button>
+      <button class="filter">Needs you 1</button>
+      <button class="filter">Working 2</button>
+      <button class="filter">Ready 2</button>
+      <button class="filter">Dormant 2</button>
+      <button class="filter">Outside Ochre 2</button>
+    </div>
+    <span class="ann">A kernel view after Board. Every agent this machine knows, in one place: Ochre's, on a task or not, and <code>claude</code> sessions started outside Ochre (they move here from Today). Filters show their counts; the nav badge counts agents needing you.</span>
+
+    <section class="group" aria-label="T-0042 Fix the login redirect">
+      <div class="ghead"><span class="taskid">T-0042</span><span>Fix the login redirect</span><span class="muted small" style="margin-left: auto">2 agents</span></div>
+      <div class="row">
+        <span class="st needs"><span class="dot"></span>needs you</span>
+        <a class="who" href="Thread.dc.html">review</a>
+        <span class="act">Allow Bash: <span class="mono">npm test -- auth</span>?</span>
+        <span class="path">C:\src\portal-web</span>
+        <span class="chip">Opus 5.5</span>
+        <span class="muted small">now</span>
+      </div>
+      <div class="row">
+        <span class="st working"><span class="dot"></span>working</span>
+        <a class="who" href="Thread.dc.html">implement</a>
+        <span class="act">Editing <span class="mono">src/auth/redirect.ts</span></span>
+        <span class="path">C:\src\portal-web-t-0042-fix-login</span>
+        <span class="chip">Sonnet 5.5</span>
+        <span class="muted small">12 s ago</span>
+      </div>
+    </section>
+
+    <section class="group" aria-label="T-0038 Spanish greetings">
+      <div class="ghead"><span class="taskid">T-0038</span><span>Add Spanish to the greetings</span><span class="muted small" style="margin-left: auto">1 agent</span></div>
+      <div class="row">
+        <span class="st dormant"><span class="dot hollow"></span>dormant</span>
+        <a class="who" href="Thread.dc.html">ochre-test</a>
+        <span class="act muted">Ticked p3 and added a note</span>
+        <span class="path">C:\src\ochre-test</span>
+        <span class="chip">Opus 5.5</span>
+        <span class="muted small">yesterday</span>
+      </div>
+    </section>
+
+    <section class="group new" aria-label="No task">
+      <div class="ghead"><h2 class="gtitle">No task</h2><span class="muted small" style="margin-left: auto">2 agents</span></div>
+      <div class="row">
+        <span class="st working"><span class="dot"></span>working</span>
+        <a class="who" href="Thread.dc.html">scratch</a>
+        <span class="act">Reading <span class="mono">docs/architecture.md</span></span>
+        <span class="path">C:\src\ledger-api</span>
+        <span class="chip">Opus 5.5</span>
+        <span class="muted small">40 s ago</span>
+        <button class="link">Link to task…</button>
+      </div>
+      <div class="row">
+        <span class="st ready"><span class="dot"></span>ready</span>
+        <a class="who" href="Thread.dc.html">ochre-test</a>
+        <span class="act muted">Nothing yet</span>
+        <span class="path">C:\src\ochre-test</span>
+        <span class="chip">default</span>
+        <span class="muted small">3 min ago</span>
+        <button class="link">Link to task…</button>
+      </div>
+    </section>
+    <span class="ann">Ochre's own agents with no task: started from New agent. Link to task… binds one, after which it can use the <code>ochre task</code> commands and shows on that task. Clicking a row opens its thread here; the title bar's ← comes back to this list.</span>
+
+    <section class="group" aria-label="Outside Ochre">
+      <div class="ghead"><h2 class="gtitle">Outside Ochre</h2><span class="muted small" style="margin-left: auto">2 sessions</span></div>
+      <div class="row">
+        <span class="st ready"><span class="dot"></span>ready</span>
+        <a class="who" href="Thread.dc.html">ledger-api</a>
+        <span class="act muted">Ran the migrations</span>
+        <span class="path">C:\src\ledger-api</span>
+        <span class="outside">outside Ochre</span>
+        <span class="muted small">8 min ago</span>
+        <button class="link">Link to task…</button>
+      </div>
+      <div class="row">
+        <span class="st closed"><span class="dot hollow"></span>closed</span>
+        <a class="who" href="Thread.dc.html">portal-web</a>
+        <span class="act muted">Linked to T-0042</span>
+        <span class="path">C:\src\portal-web</span>
+        <span class="outside">outside Ochre</span>
+        <span class="muted small">2 h ago</span>
+      </div>
+    </section>
+    <span class="ann">Sessions you ran in a terminal or another tool, read-only as today, with the same Link to task… and its suggestions. Once linked they also appear under their task above.</span>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

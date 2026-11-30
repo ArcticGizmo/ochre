@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Back and forward</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{min-height:1000px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5;padding:32px 24px 64px;box-sizing:border-box}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 16px;border:1px solid #3a3836;border-radius:8px;background:#1b1a19;position:relative}
+.brand{font-weight:600;color:#e8974a;margin-right:4px}
+.navbtn{font:inherit;color:#d6d1cb;background:none;border:1px solid transparent;border-radius:6px;width:30px;height:28px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.navbtn.hover{background:#2e2c2a;border-color:#3a3836}
+.navbtn[disabled]{color:#6b6661;cursor:default}
+.nav{color:#a39d96;text-decoration:none;padding:5px 12px;border-radius:6px}
+.nav.on{color:#e8e4df;background:#2e2c2a}
+.tip{position:absolute;left:96px;top:44px;font-size:12px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:4px 8px;white-space:nowrap}
+.menu{position:absolute;left:84px;top:44px;min-width:340px;background:#242322;border:1px solid #3a3836;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.5);padding:4px;display:flex;flex-direction:column}
+.mi{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:6px;font-size:13px}
+.mi:hover,.mi.on{background:#2e2c2a}
+.kind{font-size:11px;color:#a39d96;min-width:58px}
+.taskid{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;color:#e8974a}
+.muted{color:#a39d96}
+.small{font-size:12px}
+.mono{font-family:'Cascadia Mono',Consolas,ui-monospace,monospace;font-size:12px}
+.cap{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#a39d96;font-weight:600;margin:0 0 6px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:#242322;border:1px solid #3a3836;border-radius:8px;padding:14px 16px}
+.card ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+kbd{font-family:'Cascadia Mono',Consolas,monospace;font-size:11px;border:1px solid #3a3836;border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#2e2c2a}
+.gone{color:#a39d96;text-decoration:line-through}
+.new{outline:1.5px dashed #d9b44a;outline-offset:4px}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px;max-width:760px}
+@media (max-width: 760px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+</helmet>
+<div class="app">
+  <div class="wrap">
+    <div>
+      <p class="cap">Hovering back</p>
+      <header class="bar" style="margin-bottom: 40px">
+        <span class="brand">Ochre</span>
+        <span style="display: flex; gap: 2px" class="new">
+          <button class="navbtn hover" aria-label="Back">←</button>
+          <button class="navbtn" aria-label="Forward">→</button>
+        </span>
+        <nav style="display: flex; flex-wrap: wrap; gap: 2px; margin-left: 6px" aria-label="Main">
+          <a href="#t" class="nav">Today</a><a href="#t" class="nav on">Tasks</a><a href="#t" class="nav">Board</a><a href="#t" class="nav">Agents</a><a href="#t" class="nav">Inbox</a><a href="#t" class="nav">Git</a><a href="#t" class="nav">Files</a>
+        </nav>
+        <span class="tip">Back to <span class="taskid">T-0042</span> review's thread · <kbd>Alt</kbd> <kbd>←</kbd></span>
+      </header>
+    </div>
+    <span class="ann">← and → sit straight after the Ochre mark, like a browser's. The tooltip names where you'll land. Alt+← and Alt+→, and the mouse's back and forward side buttons, do the same. With nowhere to go, the button is greyed.</span>
+
+    <div>
+      <p class="cap">Right-click or hold back: the places behind you</p>
+      <header class="bar" style="margin-bottom: 230px">
+        <span class="brand">Ochre</span>
+        <span style="display: flex; gap: 2px">
+          <button class="navbtn hover" aria-label="Back">←</button>
+          <button class="navbtn" aria-label="Forward">→</button>
+        </span>
+        <nav style="display: flex; flex-wrap: wrap; gap: 2px; margin-left: 6px" aria-label="Main">
+          <a href="#t" class="nav">Today</a><a href="#t" class="nav">Tasks</a><a href="#t" class="nav">Board</a><a href="#t" class="nav">Agents</a><a href="#t" class="nav">Inbox</a><a href="#t" class="nav">Git</a><a href="#t" class="nav on">Files</a>
+        </nav>
+        <div class="menu new" role="menu" aria-label="Back to">
+          <div class="mi on" role="menuitem"><span class="kind">thread</span><span class="taskid">T-0042</span><span>review</span></div>
+          <div class="mi" role="menuitem"><span class="kind">task</span><span class="taskid">T-0042</span><span>Fix the login redirect</span></div>
+          <div class="mi" role="menuitem"><span class="kind">terminal</span><span>pwsh · portal-web</span></div>
+          <div class="mi" role="menuitem"><span class="kind">view</span><span>Agents</span></div>
+          <div class="mi" role="menuitem"><span class="kind">view</span><span>Today</span></div>
+        </div>
+      </header>
+    </div>
+    <span class="ann">Optional, as in a browser: the last places, newest first, to jump several back at once. It could come later; ← alone covers the request.</span>
+
+    <div class="cols">
+      <section class="card">
+        <p class="cap">A step back goes to</p>
+        <ul>
+          <li>the view you were on (Today, Tasks, Board, Agents, Inbox, Git, Files, Grid, Terminals)</li>
+          <li>with what it showed: the task, an agent's thread, the file tab in Files, the terminal tab, the commit in the graph</li>
+          <li>so Inbox → a thread → its task → ← → ← lands back on the Inbox</li>
+        </ul>
+      </section>
+      <section class="card">
+        <p class="cap">Not steps</p>
+        <ul>
+          <li>scrolling, folding a section, a filter or search, opening a dialog or menu</li>
+          <li>a place that's gone (a deleted task, a closed terminal) is skipped</li>
+          <li>a link that opens a new window starts that window afresh</li>
+        </ul>
+      </section>
+      <section class="card">
+        <p class="cap">Each window has its own</p>
+        <ul>
+          <li>two windows on two tasks each go back through their own places</li>
+          <li>kept while the window is open; not saved when Ochre quits</li>
+        </ul>
+      </section>
+      <section class="card">
+        <p class="cap">The links it replaces</p>
+        <ul>
+          <li class="gone">← T-0042 at the top of an agent's thread</li>
+          <li class="gone">← Today on a thread opened from Today</li>
+          <li class="gone">each view's own way back to a list</li>
+        </ul>
+      </section>
+    </div>
+    <span class="ann">One way back everywhere, so a link that jumps to another view (a task id in a terminal tab, a file path in a thread, an inbox item) can always be undone the same way.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

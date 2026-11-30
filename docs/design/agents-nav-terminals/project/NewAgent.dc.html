@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New agent dialog</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{position:relative;min-height:1100px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 16px;border-bottom:1px solid #3a3836}
+.brand{font-weight:600;color:#e8974a;margin-right:4px}
+.navbtn{font:inherit;color:#d6d1cb;background:none;border:1px solid transparent;border-radius:6px;width:30px;height:28px;display:inline-flex;align-items:center;justify-content:center}
+.navbtn[disabled]{color:#6b6661}
+.nav{color:#a39d96;text-decoration:none;padding:5px 12px;border-radius:6px}
+.nav.on{color:#e8e4df;background:#2e2c2a}
+.muted{color:#a39d96}
+.small{font-size:12px}
+.mono{font-family:'Cascadia Mono',Consolas,ui-monospace,monospace;font-size:12px}
+.scrim{position:absolute;left:0;right:0;top:45px;bottom:0;background:rgba(10,9,8,.6);display:flex;justify-content:center;align-items:flex-start;padding:90px 16px}
+.dialog{width:100%;max-width:560px;background:#242322;border:1px solid #3a3836;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:14px;padding:20px 22px}
+.dialog h2{margin:0;font-size:17px;font-weight:600}
+.label{font-size:12px;color:#a39d96;font-weight:600}
+.choices{display:flex;flex-direction:column;border:1px solid #3a3836;border-radius:8px;overflow:hidden}
+.choice{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid #2e2c2a;cursor:pointer}
+.choice:first-child{border-top:0}
+.choice.on{background:rgba(232,151,74,.1)}
+.choice input{accent-color:#e8974a;margin:0}
+.leaf{font-weight:600}
+.path{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;color:#a39d96;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.why{font-size:11px;color:#a39d96;border:1px solid #3a3836;border-radius:4px;padding:0 6px;line-height:18px;white-space:nowrap}
+.input{font:inherit;color:#e8e4df;background:#1b1a19;border:1px solid #3a3836;border-radius:6px;padding:6px 10px;flex:1;min-width:0}
+.select{font:inherit;color:#e8e4df;background:#1b1a19;border:1px solid #3a3836;border-radius:6px;padding:6px 10px;width:100%}
+.btn{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:6px 12px;cursor:pointer}
+.primary{font:inherit;font-size:13px;font-weight:600;color:#1b1a19;background:#e8974a;border:0;border-radius:6px;padding:7px 14px;cursor:pointer;text-decoration:none}
+.new{outline:1.5px dashed #d9b44a;outline-offset:4px}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px;max-width:560px}
+.ann code{font-family:'Cascadia Mono',Consolas,monospace;font-size:11.5px}
+</style>
+</helmet>
+<div class="app">
+  <header class="bar">
+    <span class="brand">Ochre</span>
+    <span style="display: flex; gap: 2px">
+      <button class="navbtn" aria-label="Back">←</button>
+      <button class="navbtn" aria-label="Forward" disabled="">→</button>
+    </span>
+    <nav style="display: flex; flex-wrap: wrap; gap: 2px; margin-left: 6px" aria-label="Main">
+      <a href="#today" class="nav">Today</a>
+      <a href="#tasks" class="nav">Tasks</a>
+      <a href="#board" class="nav">Board</a>
+      <a href="Main.dc.html" class="nav on" aria-current="page">Agents</a>
+      <a href="#inbox" class="nav">Inbox</a>
+      <a href="#git" class="nav">Git</a>
+      <a href="#files" class="nav">Files</a>
+    </nav>
+  </header>
+  <div class="scrim">
+    <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 560px">
+      <form class="dialog" role="dialog" aria-label="New agent">
+        <h2>New agent</h2>
+        <div class="label" id="where">Where should it work?</div>
+        <div class="choices" role="radiogroup" aria-labelledby="where">
+          <label class="choice on"><input type="radio" name="f" checked=""><span class="leaf">ledger-api</span><span class="path">C:\src\ledger-api</span><span class="why">last used</span></label>
+          <label class="choice"><input type="radio" name="f"><span class="leaf">portal-web</span><span class="path">C:\src\portal-web</span><span class="why">T-0042</span></label>
+          <label class="choice"><input type="radio" name="f"><span class="leaf">portal-web-t-0042-fix-login</span><span class="path">C:\src\portal-web-t-0042-fix-login</span><span class="why">worktree</span></label>
+          <label class="choice"><input type="radio" name="f"><span class="leaf">ochre-test</span><span class="path">C:\src\ochre-test</span><span class="why">T-0038</span></label>
+          <label class="choice"><input type="radio" name="f"><span class="leaf">Another folder…</span></label>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <input class="input mono" placeholder="C:\path\to\folder" aria-label="Folder path">
+          <button type="button" class="btn">Browse…</button>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 4px">
+          <span class="label">Task</span>
+          <select class="select"><option>None: link it later</option><option>T-0042 Fix the login redirect</option><option>T-0038 Add Spanish to the greetings</option></select>
+        </label>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <button type="button" class="btn">Cancel</button>
+          <a href="Thread.dc.html" class="primary">Start agent</a>
+        </div>
+      </form>
+      <span class="ann">Folders you've used, newest first: your tasks' repos and worktrees, and folders earlier agents ran in. Another folder… takes a path or Browse…. Nothing else is asked: the model, effort and permissions are set in the thread, as for an agent started from a task.</span>
+      <span class="ann">Task defaults to None. Picking one is the same as Start agent on that task. Typing in the box picks Another folder…; a folder Claude Code hasn't been told to trust gets the usual trust question before the thread opens.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

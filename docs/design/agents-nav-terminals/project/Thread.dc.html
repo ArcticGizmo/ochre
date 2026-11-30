@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent thread with no task</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{position:relative;min-height:1100px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 16px;border-bottom:1px solid #3a3836}
+.brand{font-weight:600;color:#e8974a;margin-right:4px}
+.navbtn{font:inherit;color:#d6d1cb;background:none;border:1px solid transparent;border-radius:6px;width:30px;height:28px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.navbtn[disabled]{color:#6b6661}
+.nav{color:#a39d96;text-decoration:none;padding:5px 12px;border-radius:6px}
+.nav.on{color:#e8e4df;background:#2e2c2a}
+.muted{color:#a39d96}
+.small{font-size:12px}
+.mono{font-family:'Cascadia Mono',Consolas,ui-monospace,monospace;font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;display:inline-block}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;font-weight:600;color:#7fb77e}
+.picker{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:4px 10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.link{font:inherit;font-size:13px;color:#e8974a;background:none;border:0;padding:4px 6px;border-radius:6px;cursor:pointer}
+.notask{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#a39d96;border:1px dashed #3a3836;border-radius:999px;padding:1px 4px 1px 10px}
+.composer{border-top:1px solid #3a3836;padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.ta{font:inherit;color:#e8e4df;background:#242322;border:1px solid #e8974a;border-radius:8px;padding:10px 12px;min-height:70px;resize:vertical}
+.primary{font:inherit;font-size:13px;font-weight:600;color:#1b1a19;background:#e8974a;border:0;border-radius:6px;padding:7px 14px;cursor:pointer}
+.btn{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:6px 12px;cursor:pointer}
+.panel{background:#242322;border:1px solid #3a3836;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:12px;padding:18px 20px;width:100%;max-width:460px}
+.panel h2{margin:0;font-size:16px;font-weight:600}
+.opt{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #3a3836;border-radius:6px}
+.opt.on{border-color:#e8974a;background:rgba(232,151,74,.1)}
+.opt input{accent-color:#e8974a;margin:0}
+.taskid{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;color:#e8974a}
+.why{font-size:11px;color:#a39d96;margin-left:auto}
+.new{outline:1.5px dashed #d9b44a;outline-offset:4px}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px;max-width:620px}
+.ann code{font-family:'Cascadia Mono',Consolas,monospace;font-size:11.5px}
+</style>
+</helmet>
+<div class="app">
+  <header class="bar">
+    <span class="brand">Ochre</span>
+    <span style="display: flex; gap: 2px" class="new">
+      <a class="navbtn" href="Main.dc.html" aria-label="Back" title="Back to Agents (Alt+←)">←</a>
+      <button class="navbtn" aria-label="Forward" disabled="">→</button>
+    </span>
+    <nav style="display: flex; flex-wrap: wrap; gap: 2px; margin-left: 6px" aria-label="Main">
+      <a href="#today" class="nav">Today</a>
+      <a href="#tasks" class="nav">Tasks</a>
+      <a href="#board" class="nav">Board</a>
+      <a href="Main.dc.html" class="nav on" aria-current="page">Agents</a>
+      <a href="#inbox" class="nav">Inbox</a>
+      <a href="#git" class="nav">Git</a>
+      <a href="#files" class="nav">Files</a>
+    </nav>
+  </header>
+
+  <main style="max-width: 1040px; margin: 0 auto; padding: 18px 24px 40px; display: flex; flex-direction: column; gap: 12px; min-height: 980px; box-sizing: border-box">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+      <span style="font-size: 18px; font-weight: 600">ochre-test</span>
+      <span class="st"><span class="dot"></span>ready</span>
+      <span class="notask new">No task <button class="link">Link to task…</button></span>
+      <span style="flex: 1"></span>
+      <button class="picker">Default model ▾</button>
+      <button class="picker">effort auto ▾</button>
+      <button class="picker">ask first ▾</button>
+      <button class="link" style="color: #a39d96">Stop</button>
+    </div>
+    <div class="muted small" style="display: flex; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid #3a3836; padding-bottom: 10px">
+      <span class="mono">C:\src\ochre-test</span><span class="mono">main</span><span class="mono">7c1f20aa</span>
+    </div>
+    <span class="ann">No "← T-0042" or "← Today" link in the thread any more: the title bar's ← goes back to wherever you opened it from (here, the Agents list). Same header as any agent: model, effort and permissions pickers.</span>
+    <span class="ann">An agent with no task says so beside its name, with Link to task…. Once linked, the chip becomes the task's id (a link to the task) and the agent shows on that task's Agents card.</span>
+
+    <div style="flex: 1; display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start">
+      <p class="muted" style="flex: 1 1 300px; margin: 40px 0 0; text-align: center">Nothing yet. Write the first message below.</p>
+      <div class="panel new" role="dialog" aria-label="Link to a task">
+        <h2>Link to a task</h2>
+        <p class="muted small" style="margin: 0">It shows on the task, and can read and tick its plan with the <span class="mono">ochre task</span> commands.</p>
+        <label class="opt on"><input type="radio" name="t" checked=""><span class="taskid">T-0038</span><span>Add Spanish to the greetings</span><span class="why">same folder</span></label>
+        <label class="opt"><input type="radio" name="t"><span class="taskid">T-0042</span><span>Fix the login redirect</span></label>
+        <label class="opt"><input type="radio" name="t"><span class="taskid">T-0044</span><span>Ledger export</span></label>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <button class="btn">Cancel</button>
+          <button class="primary">Link</button>
+        </div>
+      </div>
+    </div>
+    <span class="ann" style="align-self: flex-end">The same picker outside sessions use today, open tasks only, with tasks on this agent's folder suggested first. It works on a running agent: Ochre knows its session, so <code>ochre task</code> commands start working without a restart.</span>
+
+    <div class="composer">
+      <textarea class="ta" aria-label="Message the agent" placeholder="Message the agent. Enter sends, Shift+Enter adds a line."></textarea>
+      <div style="display: flex; justify-content: flex-end"><button class="primary">Send</button></div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

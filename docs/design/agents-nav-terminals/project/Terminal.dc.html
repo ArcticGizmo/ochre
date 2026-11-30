@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open a terminal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b1a19}
+a{color:#e8974a}a:hover{color:#f0aa66}
+.app{position:relative;min-height:1000px;background:#1b1a19;color:#e8e4df;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 16px;border-bottom:1px solid #3a3836}
+.brand{font-weight:600;color:#e8974a;margin-right:4px}
+.navbtn{font:inherit;color:#d6d1cb;background:none;border:1px solid transparent;border-radius:6px;width:30px;height:28px;display:inline-flex;align-items:center;justify-content:center}
+.nav{color:#a39d96;text-decoration:none;padding:5px 12px;border-radius:6px}
+.nav.on{color:#e8e4df;background:#2e2c2a}
+.muted{color:#a39d96}
+.small{font-size:12px}
+.mono{font-family:'Cascadia Mono',Consolas,ui-monospace,monospace;font-size:12px}
+.scrim{position:absolute;left:0;right:0;top:45px;bottom:0;background:rgba(10,9,8,.6);display:flex;justify-content:center;align-items:flex-start;padding:80px 16px}
+.dialog{width:100%;max-width:640px;background:#242322;border:1px solid #3a3836;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:14px;padding:20px 22px}
+.dialog h2{margin:0;font-size:17px;font-weight:600}
+.label{font-size:12px;color:#a39d96;font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.segb{font:inherit;font-size:13px;color:#d6d1cb;background:none;border:1px solid #3a3836;border-radius:6px;padding:4px 10px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.segb.on{border-color:#e8974a;color:#e8e4df;background:rgba(232,151,74,.1)}
+.tag{font-size:11px;color:#a39d96}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile{font:inherit;color:#e8e4df;background:#1b1a19;border:1px solid #3a3836;border-radius:8px;padding:14px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;cursor:pointer;text-align:left;min-height:96px}
+.tile:hover,.tile.focus{border-color:#e8974a;background:#2a2622}
+.glyph{width:30px;height:30px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-family:'Cascadia Mono',Consolas,monospace;font-size:13px;font-weight:700}
+.g1{background:#2b3a52;color:#9cc3f0}.g2{background:#23324a;color:#7fa8de}.g3{background:#2e2c2a;color:#d6d1cb}.g4{background:#3a2a22;color:#f0a76a}.g5{background:#3a2233;color:#e59ac8}.g6{background:#2a3324;color:#a9cf8e}
+.tname{font-weight:600;font-size:13.5px}
+.tpath{font-family:'Cascadia Mono',Consolas,monospace;font-size:11px;color:#a39d96;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.added{font-size:10.5px;color:#a39d96;border:1px solid #3a3836;border-radius:4px;padding:0 5px;line-height:16px}
+.btn{font:inherit;font-size:13px;color:#e8e4df;background:#2e2c2a;border:1px solid #3a3836;border-radius:6px;padding:6px 12px;cursor:pointer}
+.new{outline:1.5px dashed #d9b44a;outline-offset:4px}
+.ann{font-size:12px;line-height:1.45;color:#1b1a19;background:#d9b44a;border-radius:6px;padding:4px 8px;max-width:640px}
+@media (max-width: 640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</helmet>
+<div class="app">
+  <header class="bar">
+    <span class="brand">Ochre</span>
+    <span style="display: flex; gap: 2px"><button class="navbtn" aria-label="Back">←</button><button class="navbtn" aria-label="Forward">→</button></span>
+    <nav style="display: flex; flex-wrap: wrap; gap: 2px; margin-left: 6px" aria-label="Main">
+      <a href="#t" class="nav">Today</a><a href="#t" class="nav on">Tasks</a><a href="#t" class="nav">Board</a><a href="#t" class="nav">Agents</a><a href="#t" class="nav">Inbox</a><a href="#t" class="nav">Git</a><a href="#t" class="nav">Files</a><a href="#t" class="nav">Terminals</a>
+    </nav>
+  </header>
+  <div class="scrim">
+    <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 640px">
+      <div class="dialog" role="dialog" aria-label="Open a terminal">
+        <div style="display: flex; align-items: baseline; gap: 10px"><h2>Open a terminal</h2><span class="muted small">for T-0042 Fix the login redirect</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px" class="new">
+          <span class="label" id="in">In</span>
+          <div class="seg" role="radiogroup" aria-labelledby="in">
+            <button class="segb on" role="radio" aria-checked="true">portal-web</button>
+            <button class="segb" role="radio" aria-checked="false">portal-web-t-0042-fix-login <span class="tag">worktree</span></button>
+          </div>
+        </div>
+        <div class="grid new" role="group" aria-label="Shells">
+          <button class="tile focus"><span class="glyph g1" aria-hidden="true">&gt;_</span><span class="tname">PowerShell</span><span class="tpath">C:\Program Files\PowerShell\7\pwsh.exe</span></button>
+          <button class="tile"><span class="glyph g2" aria-hidden="true">PS</span><span class="tname">Windows PowerShell</span><span class="tpath">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</span></button>
+          <button class="tile"><span class="glyph g3" aria-hidden="true">C:\</span><span class="tname">Command Prompt</span><span class="tpath">C:\Windows\System32\cmd.exe</span></button>
+          <button class="tile"><span class="glyph g4" aria-hidden="true">$</span><span class="tname">Git Bash</span><span class="tpath">C:\Program Files\Git\bin\bash.exe</span></button>
+          <button class="tile"><span class="glyph g5" aria-hidden="true">U</span><span class="tname">Ubuntu (WSL)</span><span class="tpath">wsl.exe -d Ubuntu</span></button>
+          <button class="tile"><span class="glyph g6" aria-hidden="true">VS</span><span class="tname">Developer PowerShell</span><span class="added">added</span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <a href="Shells.dc.html" class="small">Add or hide shells in Settings</a>
+          <span style="flex: 1"></span>
+          <button class="btn">Cancel</button>
+        </div>
+      </div>
+      <span class="ann">One click opens the terminal tab in that folder, on this task. No startup command (you type it in the shell) and no scrollback checkbox (it's the Keep scrollback switch on the terminal itself, on by default).</span>
+      <span class="ann">The In row shows only when the task has more than one folder, as Start agent asks only then. From the Terminals tab's + New, the row lists your home folder, recent folders and Another folder…, and the tab isn't on a task.</span>
+      <span class="ann">Shells found on this machine (PowerShell, Windows PowerShell, Command Prompt, Git Bash, and now each WSL distro), then the ones you added in Settings. Arrow keys move between tiles, Enter opens.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -18,12 +18,12 @@ The user asked (2026-11-30) to start thinking about how Perch (the sibling tray 
 
 Three small contracts, Ochre publishing and Perch reading, so neither app reaches into the other's internals.
 
-**1. Ochre publishes its live agents in a file Perch can watch.** `%LOCALAPPDATA%\Ochre\agents.json` (the profile's own folder for a dev profile), rewritten atomically whenever the list or a status changes:
+**1. Ochre publishes its live agents in a file Perch can watch.** `%LOCALAPPDATA%\Ochre\agents.json`, in Ochre's local data folder beside the session ledger (`%LOCALAPPDATA%\Ochre-dev\` for the dev profile), rewritten atomically whenever the list or a status changes. Not in the install folder (`%LOCALAPPDATA%\OchreApp`, ADR 0014): Velopack replaces its `current\` on every update and deletes it on uninstall. The data folder's path is fixed by the profile, so Perch finds the file without asking Ochre; the file in turn names the installed CLI, so Perch never has to know where Ochre is installed.
 
 ```json
 {
   "v": 1,
-  "host": { "pid": 12345, "cli": "C:\\Users\\…\\Ochre\\current\\ochre.exe" },
+  "host": { "pid": 12345, "cli": "C:\\Users\\…\\AppData\\Local\\OchreApp\\current\\ochre.exe" },
   "agents": [
     { "claudeId": "76a66e0f-…", "ochreId": "76a66e0f-…", "name": "greeting scout", "cwd": "C:\\src\\ochre-test",
       "task": { "id": "T-0001", "title": "Heading check" }, "status": "waiting", "since": "2026-11-30T03:12:00Z" }

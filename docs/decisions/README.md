@@ -40,3 +40,4 @@ Template:
 | [0021](0021-known-sections-in-a-fixed-order.md) | Ochre's sections keep a fixed order; every other section is plain markdown | accepted |
 | [0022](0022-description-headings-at-file-levels.md) | The description is edited at the file's own heading levels | accepted |
 | [0023](0023-agents-without-a-task-and-agent-names.md) | Agents can start without a task; an agent has a name, not a role | accepted |
+| [0024](0024-perch-recognises-ochre-sessions.md) | Perch recognises Ochre's agents and jumps into Ochre | proposed |

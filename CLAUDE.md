@@ -18,7 +18,7 @@ A task-first agent development environment (ADE) for Claude Code: a .NET 10 tray
 
 ## Principles (enforce these in review)
 
-- **Tasks first.** Agents are launched from tasks; the task holds the plan.
+- **Tasks first.** The task is the durable unit of work and holds the plan. Agents are usually launched from tasks; one started without a task (ADR 0023) writes to no task until it's linked.
 - **Compose.** The kernel works with zero modules. A feature is a module on the plugin contracts (ADR 0007), not a settings flag scattered through the code.
 - **Explicit over magic.** Detection suggests; the user confirms. Never auto-bind, auto-add or auto-start.
 - **Prefer simple over clever.** Recommend the small, direct fix and state its cost.

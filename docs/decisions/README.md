@@ -33,3 +33,10 @@ Template:
 | [0014](0014-velopack-distribution.md) | Ochre ships with Velopack from GitHub releases, as Perch does | accepted |
 | [0015](0015-editor-module-and-file-access.md) | The editor is a module; the host reads and writes only inside a task's folders | accepted |
 | [0016](0016-task-sections-and-markers.md) | A task is the user's document; reserved markers give sections their meaning | accepted |
+| [0017](0017-description-cards-and-log-in-menu.md) | A pinned description, sections drawn as cards, the log in the task's menu | accepted |
+| [0018](0018-repo-picker-folder-names.md) | Choosing a repo lists folder names, and can use the OS folder picker | accepted |
+| [0019](0019-unreadable-task-files.md) | Unreadable task files stay listed and can be mended in Files | accepted |
+| [0020](0020-a-single-hash-starts-a-section.md) | A single # starts a section | accepted |
+| [0021](0021-known-sections-in-a-fixed-order.md) | Ochre's sections keep a fixed order; every other section is plain markdown | accepted |
+| [0022](0022-description-headings-at-file-levels.md) | The description is edited at the file's own heading levels | accepted |
+| [0023](0023-agents-without-a-task-and-agent-names.md) | Agents can start without a task; an agent has a name, not a role | accepted |

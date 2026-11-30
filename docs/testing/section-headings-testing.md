@@ -12,7 +12,7 @@ ADR 0020: only a `# ` line starts a section; `##` and deeper are headings inside
 | Split instead | | A Risks card after Context; in the file `# Risks` with the line under it |
 | In Context, type a code block: a line of three backticks and `sh`, `# install first`, `npm install`, three backticks; Ctrl+S | | No bar; saved; the code block shows with its `# install first` comment |
 | The toolbar in a section's editor | H3 and H4 | H2 and H3 |
-| The description: click it, add `# Languages` and `## Spanish`, Ctrl+S, look at the file | Saved as `###` and `####` | No bar while typing; the toolbar reads H1 and H2; saved as `## Languages` and `### Spanish`; reopened, the editor shows `#` and `##` |
+| The description: click it, add `# Languages` and `## Spanish`, Ctrl+S, look at the file | Saved as `###` and `####` | No bar while typing; the toolbar reads H1 and H2; saved as `## Languages` and `### Spanish`; reopened, the editor shows `#` and `##`. (ADR 0022 later made the description work like any section: see `description-headings-testing.md`.) |
 | In a text editor, add `# Scratch` with a line under it at the end of a task file, save | | A Scratch card appears last |
 | In a text editor, add `## Scratch two` under it instead | | No new card: it's a heading inside Scratch |
 | Ask an agent: `ochre task note "## Done"` | Refused | Added to Notes as a heading |

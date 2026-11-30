@@ -295,6 +295,12 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     if (description) return setText(description.name, text, expected);
     setTask(await request('tasks.addSection', { id, name: 'Description', sectionId: 'description', classes: null, after: '', text }));
   };
+  // The new sections go after the description in the file, so it has to be there first.
+  const splitDescription = async (before: string, parts: SplitPart[], expected: string) => {
+    if (description) return split(description.name, before, parts, expected);
+    setTask(await request('tasks.addSection', { id, name: 'Description', sectionId: 'description', classes: null, after: '', text: '' }));
+    await split('Description', before, parts, '');
+  };
 
   /**
    * The task's sections (ADR 0021): the description, the plan and Ochre's blocks always first and in that order,
@@ -308,11 +314,10 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         section={description ?? { name: 'Description', id: null, classes: [], kind: 'description', body: '', duplicate: false }}
         chips={[]}
         onSave={saveDescription}
-        onSplit={description ? (before, parts, expected) => split(description.name, before, parts, expected) : undefined}
+        onSplit={splitDescription}
         menu={description ? menuFor(description) : undefined}
         onTick={description ? (index, done) => tick(description.name, index, done) : undefined}
         editOnClick={{ emptyLabel: 'Click to add a description' }}
-        headingShift={1}
       />,
       <Fragment key="plan">{planCard(task.sections.find((s) => s.kind === 'plan') ?? null)}</Fragment>,
       ...blocks.map((b) => <Fragment key={`block:${b.id}`}>{b.render()}</Fragment>),

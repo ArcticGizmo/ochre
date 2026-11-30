@@ -63,6 +63,7 @@ public sealed record OpenUrlRequest(string Url, bool NewWindow);
 [JsonSerializable(typeof(SetModelRequest))]
 [JsonSerializable(typeof(SetEffortRequest))]
 [JsonSerializable(typeof(SetPermissionModeRequest))]
+[JsonSerializable(typeof(RenameSessionRequest))]
 [JsonSerializable(typeof(BindSessionRequest))]
 [JsonSerializable(typeof(SettingsDto))]
 [JsonSerializable(typeof(SettingsUpdateRequest))]

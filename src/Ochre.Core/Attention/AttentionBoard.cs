@@ -40,7 +40,7 @@ internal sealed record AttentionItem(
     string Detail,
     DateTimeOffset Since,
     string? RequestId,
-    string? Role,
+    string? Name,
     string Cwd)
 {
     /// <summary>Something is blocked on the user, as opposed to done and waiting to be read.</summary>
@@ -156,12 +156,12 @@ internal sealed class AttentionBoard : IDisposable
     {
         Need? need;
         string taskId, cwd;
-        string? role;
+        string? name;
         lock (session.Gate)
         {
             taskId = session.TaskId;
             cwd = session.Cwd;
-            role = session.Role;
+            name = session.DisplayName;
             need = session.Observed ? ObservedNeed(session) : ControlledNeed(session, track, now);
         }
 
@@ -177,12 +177,12 @@ internal sealed class AttentionBoard : IDisposable
 
         if (need is not null)
         {
-            items.Add(new AttentionItem(need.Id, session.Id, taskId, need.Kind, need.Title, need.Detail, need.Since, need.RequestId, role, cwd));
+            items.Add(new AttentionItem(need.Id, session.Id, taskId, need.Kind, need.Title, need.Detail, need.Since, need.RequestId, name, cwd));
         }
         else if (track.Finish is { Cleared: false } finish)
         {
             items.Add(new AttentionItem(finish.Id, session.Id, taskId, finish.Failed ? AttentionKind.Failed : AttentionKind.Finished,
-                finish.Failed ? "stopped with an error" : "finished", finish.Detail, finish.Since, null, role, cwd));
+                finish.Failed ? "stopped with an error" : "finished", finish.Detail, finish.Since, null, name, cwd));
         }
     }
 

@@ -1,12 +1,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useReportSeen } from '../attention/useAttention';
-import { on, request, type AssistantPartDto, type PermissionDto, type SessionHeader, type SessionItemDto } from '../bridge';
+import { on, request, type AssistantPartDto, type PermissionDto, type SessionHeader, type SessionItemDto, type TaskListItem } from '../bridge';
 import { ConfirmDialog } from '../Dialog';
 import { renderMarkdown } from '../markdown';
 import { ThreadTask, ToolPath, toolFile } from './fileLinks';
 import { PathText } from '../PathText';
 import { Menu } from '../Menu';
 import { agentWord, parkNoteLines, sessionName, statusOf } from '../tasks/present';
+import { RenameInput } from '../tasks/sections';
+import { LinkTaskDialog } from './LinkTaskDialog';
 
 // The latest of each family. The host accepts any model id, so this list is only what's offered.
 const models = [
@@ -150,13 +152,19 @@ interface Props {
   /** The task's park note; this agent's line from it is shown above the composer while it's dormant. */
   parkNote: string | null;
   onError: (message: string) => void;
+  /** The open tasks, for Link to task… on an agent with no task; without them it isn't offered. */
+  tasks?: TaskListItem[];
+  /** Shows the agent's task; without it the task id isn't a link. */
+  onOpenTask?: (taskId: string) => void;
 }
 
 /** The thread of one controlled session: messages, tool cards, prompts that need an answer, and a composer. */
 // The way back is the title bar's ←, the same from every view, so the thread has no link of its own.
-export function SessionView({ id, parkNote, onError }: Props) {
+export function SessionView({ id, parkNote, onError, tasks, onOpenTask }: Props) {
   const { header, items, turnActive, gone } = useSessionThread(id, onError);
   const [confirmStop, setConfirmStop] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [linking, setLinking] = useState(false);
 
   useReportSeen(id);
 
@@ -171,18 +179,55 @@ export function SessionView({ id, parkNote, onError }: Props) {
 
   const observed = header.observed;
   const dormant = header.status === 'dormant';
-  const ownNote = dormant && !observed && parkNote ? parkNoteLines(parkNote).find((l) => l.role !== null && l.role === header.role) : undefined;
+  const ownNote = dormant && !observed && parkNote ? parkNoteLines(parkNote).find((l) => l.who !== null && l.who === sessionName(header)) : undefined;
   const status = statusOf(header);
+  const name = sessionName(header);
+  const taskTitle = tasks?.find((t) => t.id === header.taskId)?.title;
 
   return (
     <div className="session">
       <header className="session-header">
-        <span className="session-title">{observed ? sessionName(header) : (header.role ?? 'Agent')}</span>
+        {renaming ? (
+          <RenameInput
+            initial={header.name ?? ''}
+            label="Agent name"
+            allowEmpty
+            onDone={async (n) => {
+              await request('sessions.rename', { id, name: n });
+              setRenaming(false);
+            }}
+            onCancel={() => setRenaming(false)}
+          />
+        ) : observed ? (
+          <span className="session-title" title="Started outside Ochre: rename it there with /rename">
+            {name}
+          </span>
+        ) : (
+          <button className="session-title rename-title" title="Rename (empty goes back to the folder's name)" onClick={() => setRenaming(true)}>
+            {name}
+          </button>
+        )}
         <span className={`status status-${status}`}>
           <span className="dot" />
           {agentWord(status)}
         </span>
         {observed && <span className="tag-outside">outside Ochre</span>}
+        {header.taskId ? (
+          onOpenTask && (
+            <button className="link task-chip" title={taskTitle} onClick={() => onOpenTask(header.taskId)}>
+              {header.taskId}
+            </button>
+          )
+        ) : (
+          tasks && (
+            <span className="no-task">
+              No task
+              <button className="link" onClick={() => setLinking(true)}>
+                Link to task…
+              </button>
+            </span>
+          )
+        )}
         <span className="spacer" />
         {!observed && (
           <>
@@ -258,7 +303,7 @@ export function SessionView({ id, parkNote, onError }: Props) {
 
       {ownNote && (
         <p className="own-note muted">
-          <strong className="who">{ownNote.role}'s park note:</strong> {ownNote.text}
+          <strong className="who">{ownNote.who}'s park note:</strong> {ownNote.text}
         </p>
       )}
       {observed ? (
@@ -280,8 +325,9 @@ export function SessionView({ id, parkNote, onError }: Props) {
         }}
         onClose={() => setConfirmStop(false)}
       >
-        <p>The Claude session ends and goes dormant. Its conversation stays on the task; sending a message resumes it.</p>
+        <p>The Claude session ends and goes dormant. Its conversation stays {header.taskId ? 'on the task' : 'in Agents'}; sending a message resumes it.</p>
       </ConfirmDialog>
+      {tasks && <LinkTaskDialog sessionId={linking ? id : null} tasks={tasks} onClose={() => setLinking(false)} onError={onError} />}
     </div>
   );
 }

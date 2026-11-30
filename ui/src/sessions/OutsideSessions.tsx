@@ -78,16 +78,16 @@ interface SuggestionProps {
   onError: (message: string) => void;
 }
 
-/** On a task: outside sessions that look like they belong to it, one click to link each. */
+/** On a task: sessions with no task (outside Ochre, or Ochre's own) that look like they belong to it, one click to link each. */
 export function LinkSuggestions({ taskId, live, onOpen, onError }: SuggestionProps) {
-  const candidates = live.filter((s) => s.observed && !s.taskId && s.suggestions.some((g) => g.taskId === taskId));
+  const candidates = live.filter((s) => !s.taskId && s.suggestions.some((g) => g.taskId === taskId));
   if (candidates.length === 0) return null;
   return (
     <>
       {candidates.map((s) => (
         <div key={s.id} className="review-bar suggest-bar">
           <span>
-            A Claude session in <PathText path={s.cwd} />
+            {s.observed ? 'A Claude session' : <>An agent with no task, {sessionName(s)},</>} in <PathText path={s.cwd} />
             {s.branch && (
               <>
                 {' '}

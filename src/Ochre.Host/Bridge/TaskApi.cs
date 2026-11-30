@@ -282,7 +282,7 @@ internal static class TaskApi
 
     private static LinkDto ToDto(TaskLink l) => new(l.Id, l.Kind, l.Ref, l.Title, l.Summary);
 
-    private static SessionRefDto ToDto(TaskSessionRef s) => new(s.Id, s.Cwd, s.Binding, s.Role);
+    private static SessionRefDto ToDto(TaskSessionRef s) => new(s.Id, s.Cwd, s.Binding, s.Name);
 
     /// <summary>
     /// The id of the step the page named, or null if there's none. A step typed into the file by hand has no id until

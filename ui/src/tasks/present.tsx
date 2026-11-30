@@ -32,17 +32,17 @@ export function agentStatus(sessionId: string, live: SessionSummary[]): AgentSta
   return s ? statusOf(s) : 'ended';
 }
 
-/** A session's name in a one-line space: its role, else the folder it runs in, else its short id. */
-export function sessionName(s: { id: string; role: string | null; cwd: string }): string {
-  return s.role ?? (s.cwd.split(/[\\/]/).filter(Boolean).pop() || s.id.slice(0, 8));
+/** A session's name in a one-line space: the name it was given, else the folder it runs in, else its short id. */
+export function sessionName(s: { id: string; name: string | null; cwd: string }): string {
+  return s.name ?? (s.cwd.split(/[\\/]/).filter(Boolean).pop() || s.id.slice(0, 8));
 }
 
 export interface ParkLine {
-  role: string | null;
+  who: string | null;
   text: string;
 }
 
-/** Agents' notes are stored as "- role: text" lines under your own note, so they're split back out to show who said what. */
+/** Agents' notes are stored as "- name: text" lines under your own note, so they're split back out to show who said what. */
 export function parkNoteLines(note: string): ParkLine[] {
   return note
     .split(/\r?\n/)
@@ -50,7 +50,7 @@ export function parkNoteLines(note: string): ParkLine[] {
     .filter(Boolean)
     .map((l) => {
       const m = /^- ([^:]{1,60}): (.+)$/.exec(l);
-      return m ? { role: m[1], text: m[2] } : { role: null, text: l };
+      return m ? { who: m[1], text: m[2] } : { who: null, text: l };
     });
 }
 
@@ -58,9 +58,9 @@ export function ParkNote({ note }: { note: string }) {
   return (
     <>
       {parkNoteLines(note).map((l, i) =>
-        l.role ? (
+        l.who ? (
           <p key={i} className="muted">
-            <strong className="who">{l.role}:</strong> {l.text}
+            <strong className="who">{l.who}:</strong> {l.text}
           </p>
         ) : (
           <p key={i}>{l.text}</p>

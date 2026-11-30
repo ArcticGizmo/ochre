@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { SessionSummary, TaskListItem } from '../bridge';
-import { agentStatus, agentWord, byActivity, stateLabel, states } from './present';
+import { agentStatus, agentWord, byActivity, sessionName, stateLabel, states } from './present';
 import { matchesSearch, TasksToolbar } from './TaskList';
 
 /** Done grows without bound, so the board shows the latest few and folds the rest. */
@@ -43,10 +43,11 @@ export function TaskBoard({ tasks, live, search, onOpen, onSearch, onNew }: Prop
                     <span className="grow" />
                     {t.sessions.map((r) => {
                       const st = agentStatus(r.id, live);
+                      const name = sessionName({ ...r, name: live.find((l) => l.id === r.id)?.name ?? r.name });
                       return (
-                        <span key={r.id} className={`ag status-${st}`} title={`${r.role ?? 'agent'}: ${agentWord(st)}`}>
+                        <span key={r.id} className={`ag status-${st}`} title={`${name}: ${agentWord(st)}`}>
                           <span className="dot" />
-                          {r.role ?? r.id.slice(0, 4)}
+                          {name}
                         </span>
                       );
                     })}

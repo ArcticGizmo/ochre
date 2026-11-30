@@ -44,7 +44,8 @@ public sealed record PlanItemDto(string Id, string Text, bool Done, IReadOnlyLis
 
 public sealed record LinkDto(string Id, string Kind, string Ref, string? Title, string? Summary);
 
-public sealed record SessionRefDto(string Id, string Cwd, string Binding, string? Role);
+/// <param name="Name">The name the user gave the agent; null shows its folder.</param>
+public sealed record SessionRefDto(string Id, string Cwd, string Binding, string? Name);
 
 public sealed record ParkDto(string At, string Note);
 

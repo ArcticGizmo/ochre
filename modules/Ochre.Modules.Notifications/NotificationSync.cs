@@ -163,7 +163,7 @@ internal sealed class NotificationSync(
         }
     }
 
-    private static string NameOf(AttentionItem item) => item.Role ?? (Path.GetFileName(item.Cwd) is { Length: > 0 } f ? f : item.SessionId[..Math.Min(8, item.SessionId.Length)]);
+    private static string NameOf(AttentionItem item) => item.Name ??(Path.GetFileName(item.Cwd) is { Length: > 0 } f ? f : item.SessionId[..Math.Min(8, item.SessionId.Length)]);
 
     private static string GroupOf(AttentionItem item) => item.TaskId.Length > 0 ? item.TaskId : Outside;
 

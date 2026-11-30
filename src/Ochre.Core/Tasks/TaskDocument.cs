@@ -154,8 +154,9 @@ public sealed partial class TaskDocument
         .Select(m => new TaskLink(Scalar(m, "id") ?? "", Scalar(m, "kind") ?? "", Scalar(m, "ref") ?? "", Scalar(m, "title"), Scalar(m, "summary")))
         .ToList();
 
+    // Files from before ADR 0023 name an agent by its role; that's read as its name.
     public IReadOnlyList<TaskSessionRef> Sessions => Mappings("sessions")
-        .Select(m => new TaskSessionRef(Scalar(m, "id") ?? "", Scalar(m, "cwd") ?? "", Scalar(m, "configDir"), Scalar(m, "binding") ?? "launched", Scalar(m, "role")))
+        .Select(m => new TaskSessionRef(Scalar(m, "id") ?? "", Scalar(m, "cwd") ?? "", Scalar(m, "configDir"), Scalar(m, "binding") ?? "launched", Scalar(m, "name") ?? Scalar(m, "role")))
         .ToList();
 
     public void AddSession(TaskSessionRef session)
@@ -163,9 +164,22 @@ public sealed partial class TaskDocument
         var map = new YamlMappingNode { { "id", session.Id }, { "cwd", session.Cwd } };
         if (session.ConfigDir is { } dir) map.Add("configDir", dir);
         map.Add("binding", session.Binding);
-        if (session.Role is { } role) map.Add("role", role);
+        if (session.Name is { } name) map.Add("name", name);
         SequenceFor("sessions").Add(map);
         _frontDirty = true;
+    }
+
+    /// <summary>Names (or, with null, unnames) one of the task's agents. False when it isn't on the task or is already so.</summary>
+    public bool SetSessionName(string id, string? name)
+    {
+        if (!_front.Children.TryGetValue(new YamlScalarNode("sessions"), out var node) || node is not YamlSequenceNode seq) return false;
+        if (seq.Children.OfType<YamlMappingNode>().FirstOrDefault(m => Scalar(m, "id") == id) is not { } match) return false;
+        if ((Scalar(match, "name") ?? Scalar(match, "role")) == name) return false;
+        match.Children.Remove(new YamlScalarNode("role"));
+        match.Children.Remove(new YamlScalarNode("name"));
+        if (name is not null) match.Add("name", name);
+        _frontDirty = true;
+        return true;
     }
 
     /// <summary>Takes the session off the task. False when it wasn't there.</summary>

@@ -11,7 +11,8 @@ public enum TaskState
 public sealed record TaskLink(string Id, string Kind, string Ref, string? Title, string? Summary);
 
 /// <param name="Binding">"launched" (started from the task) or "confirmed" (an observed session the user bound).</param>
-public sealed record TaskSessionRef(string Id, string Cwd, string? ConfigDir, string Binding, string? Role);
+/// <param name="Name">The name the user gave the agent (ADR 0023); null shows its folder.</param>
+public sealed record TaskSessionRef(string Id, string Cwd, string? ConfigDir, string Binding, string? Name);
 
 public sealed record ParkNote(DateTimeOffset At, string Note);
 

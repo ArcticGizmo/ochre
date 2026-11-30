@@ -32,7 +32,7 @@ internal sealed partial class ShutdownParker(TaskStore tasks, SessionManager ses
         var parked = new List<ShutdownParkedTask>();
         var writes = running.Select(group => Task.Run(async () =>
         {
-            var names = group.Select(s => s.Role ?? s.Id[..8]).ToList();
+            var names = group.Select(s => s.DisplayName ?? (Path.GetFileName(s.Cwd.TrimEnd('\\', '/')) is { Length: > 0 } folder ? folder : s.Id[..8])).ToList();
             ShutdownParkedTask? record = null;
             await tasks.UpdateAsync(group.Key, Author, doc =>
             {

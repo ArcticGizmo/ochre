@@ -208,7 +208,7 @@ function Item({ item, receipt, now, onOpenThread, onShowOutside, onDone }: ItemP
 
   const dismiss = () => act(() => request('attention.dismiss', { id: item.id }), null);
   const kindClass = item.kind === 'failed' ? 'inbox-failed' : item.needsYou ? 'inbox-need' : 'inbox-done';
-  const name = sessionName({ id: item.sessionId, role: item.role, cwd: item.cwd });
+  const name = sessionName({ id: item.sessionId, name: item.name, cwd: item.cwd });
   const age = item.needsYou ? waiting(item.since, now) : when(item.since, now);
   const disabled = busy || receipt !== null;
 
@@ -216,7 +216,7 @@ function Item({ item, receipt, now, onOpenThread, onShowOutside, onDone }: ItemP
     <div className={`inbox-item ${kindClass}${receipt ? ' answered' : ''}`}>
       <div className="inbox-who">
         <span className="dot" aria-hidden="true" />
-        <span className={item.kind === 'waiting' && !item.role ? 'who mono' : 'who'} title={item.cwd}>
+        <span className={item.kind === 'waiting' && !item.name ? 'who mono' : 'who'} title={item.cwd}>
           {name}
         </span>
         <span className="inbox-what">{item.title}</span>
@@ -434,7 +434,7 @@ interface FinishedProps {
 
 function Finished({ item, disabled, onOpenThread, onDismiss, act }: FinishedProps) {
   const [reply, setReply] = useState('');
-  const name = sessionName({ id: item.sessionId, role: item.role, cwd: item.cwd });
+  const name = sessionName({ id: item.sessionId, name: item.name, cwd: item.cwd });
   const send = () => {
     const text = reply.trim();
     if (text) void act(() => request('sessions.send', { id: item.sessionId, text }), 'Sent');

@@ -127,7 +127,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     );
   if (!task) return <p className="empty">Loading...</p>;
   if (openSession)
-    return <SessionView key={openSession} id={openSession} parkNote={task.park?.note ?? null} onError={onError} />;
+    return <SessionView key={openSession} id={openSession} parkNote={task.park?.note ?? null} onError={onError} tasks={ctx.tasks} onOpenTask={ctx.openTask} />;
 
   const update = (fields: { title?: string; repos?: string[] }) => run(request('tasks.update', { id, title: fields.title ?? null, repos: fields.repos ?? null }));
 
@@ -236,7 +236,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
                       <span className="dot" />
                       {agentWord(status)}
                     </span>
-                    <span className="who">{sessionName(s)}</span>
+                    <span className="who">{sessionName({ ...s, name: live.find((l) => l.id === s.id)?.name ?? s.name })}</span>
                     {s.binding === 'confirmed' && <span className="tag-outside">outside Ochre</span>}
                     <PathText path={s.cwd} />
                     <code title={s.id}>{s.id.slice(0, 8)}</code>
@@ -478,7 +478,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
           {task.parkingWaitingFor.length > 0 && (
             <p className="muted">
               Waiting for park notes from{' '}
-              {task.parkingWaitingFor.map((sid) => task.sessions.find((s) => s.id === sid)?.role ?? sid.slice(0, 8)).join(', ')}...
+              {task.parkingWaitingFor.map((sid) => task.sessions.find((s) => s.id === sid)?.name ?? sid.slice(0, 8)).join(', ')}...
             </p>
           )}
         </section>

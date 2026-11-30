@@ -90,7 +90,8 @@ public class TaskDocumentTests
         Assert.Equal(2, doc.Links.Count);
         Assert.Equal("PROJ-1234", doc.Links[0].Ref);
         Assert.Null(doc.Links[1].Title);
-        Assert.Equal("implement", Assert.Single(doc.Sessions).Role);
+        // Written as role: before ADR 0023, and read as the agent's name.
+        Assert.Equal("implement", Assert.Single(doc.Sessions).Name);
         Assert.Equal("Parser fix done and tested. Next: wire the per-account bar.", doc.Park?.Note);
 
         var plan = doc.Plan;

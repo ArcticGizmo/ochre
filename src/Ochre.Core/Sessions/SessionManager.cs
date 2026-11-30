@@ -8,13 +8,13 @@ namespace Ochre.Core.Sessions;
 /// <summary>A session launched from a task: running, or dormant until something is sent to it.</summary>
 internal sealed class LiveSession
 {
-    public LiveSession(string id, string taskId, string cwd, string? role, string? permissionMode, string claudeId, DateTimeOffset startedAt,
+    public LiveSession(string id, string taskId, string cwd, string? name, string? permissionMode, string claudeId, DateTimeOffset startedAt,
         ClaudeSessionController controller)
     {
         Id = id;
         TaskId = taskId;
         Cwd = cwd;
-        Role = role;
+        Name = name;
         PermissionMode = permissionMode;
         ClaudeId = claudeId;
         StartedAt = startedAt;
@@ -31,7 +31,14 @@ internal sealed class LiveSession
     /// <summary>The task it belongs to; empty for an observed session nobody has linked yet.</summary>
     public string TaskId { get; set; }
     public string Cwd { get; }
-    public string? Role { get; }
+    /// <summary>The name the user gave it in Ochre (ADR 0023); null when they haven't.</summary>
+    public string? Name { get; set; }
+
+    /// <summary>The name Claude Code keeps for the session, set with <c>/rename</c> (its transcript's <c>custom-title</c>).</summary>
+    public string? ClaudeTitle { get; set; }
+
+    /// <summary>What it's called: a name given in Ochre wins over one given in Claude Code; null shows its folder.</summary>
+    public string? DisplayName => Name ?? ClaudeTitle;
 
     /// <summary>The mode it runs in and resumes with; null leaves Claude's default.</summary>
     public string? PermissionMode { get; set; }
@@ -172,13 +179,13 @@ internal sealed class SessionManager : IDisposable
                 if (s.Binding == "launched")
                 {
                     var entry = _ledger.Get(s.Id);
-                    session = Create(s.Id, summary.Id, s.Cwd, s.Role, entry?.PermissionMode, entry?.ClaudeId ?? s.Id, entry?.StartedAt ?? DateTimeOffset.MinValue);
+                    session = Create(s.Id, summary.Id, s.Cwd, s.Name, entry?.PermissionMode, entry?.ClaudeId ?? s.Id, entry?.StartedAt ?? DateTimeOffset.MinValue);
                     session.Model = entry?.Model;
                     session.Effort = entry?.Effort;
                 }
                 else
                 {
-                    session = Create(s.Id, summary.Id, s.Cwd, s.Role, null, s.Id, DateTimeOffset.MinValue, observed: true);
+                    session = Create(s.Id, summary.Id, s.Cwd, s.Name, null, s.Id, DateTimeOffset.MinValue, observed: true);
                 }
                 session.Dormant = true;
                 lock (_gate) _sessions.TryAdd(s.Id, session);
@@ -188,7 +195,7 @@ internal sealed class SessionManager : IDisposable
         // Agents started with no task live in the ledger alone (ADR 0023).
         foreach (var entry in _ledger.All.Where(e => e.TaskId.Length == 0 && ClaudeCli.IsSessionId(e.Id)))
         {
-            var session = Create(entry.Id, "", entry.Cwd, entry.Role, entry.PermissionMode, entry.ClaudeId, entry.StartedAt);
+            var session = Create(entry.Id, "", entry.Cwd, entry.Name, entry.PermissionMode, entry.ClaudeId, entry.StartedAt);
             session.Model = entry.Model;
             session.Effort = entry.Effort;
             session.Dormant = true;
@@ -276,12 +283,15 @@ internal sealed class SessionManager : IDisposable
         }
     }
 
-    // Reads what an observed session's transcript gained: the branch it last recorded, and, while its thread is
-    // open, the new lines for the thread. True when the branch changed.
+    // Reads what an observed session's transcript gained: the branch it last recorded, the name it was given with
+    // /rename, and, while its thread is open, the new lines for the thread. True when the branch or name changed.
     private bool FollowTranscript(LiveSession session)
     {
+        var firstLook = session.TranscriptPath is null;
         session.TranscriptPath ??= _system.ResolveTranscript(session.Id, session.Cwd);
         if (session.TranscriptPath is not { } path) return false;
+        // A /rename may be anywhere in the file, so the whole of it is read once; after that, new lines carry it.
+        string? title = firstLook ? TranscriptTitles.Last(path) : null;
 
         IReadOnlyList<string> branchLines;
         IReadOnlyList<string> threadLines = [];
@@ -293,10 +303,17 @@ internal sealed class SessionManager : IDisposable
         }
 
         var branch = branchLines.Select(BranchOf).LastOrDefault(b => b is not null);
+        title = branchLines.Select(TranscriptTitles.FromLine).LastOrDefault(t => t is not null) ?? title;
         lock (session.Gate)
         {
             foreach (var line in threadLines) session.Conversation.AppendTranscriptLine(line);
-            if (branch is null || branch == session.Branch) return false;
+            var renamed = title is not null && title != session.ClaudeTitle;
+            if (renamed)
+            {
+                session.ClaudeTitle = title;
+                session.HeaderDirty = true;
+            }
+            if (branch is null || branch == session.Branch) return renamed;
             session.Branch = branch;
             session.HeaderDirty = true;
             return true;
@@ -329,7 +346,7 @@ internal sealed class SessionManager : IDisposable
         await _tasks.UpdateAsync(taskId, "user", doc =>
         {
             if (doc.Sessions.Any(s => s.Id == session.Id)) return null;
-            doc.AddSession(new TaskSessionRef(session.Id, session.Cwd, null, binding, session.Observed ? null : session.Role));
+            doc.AddSession(new TaskSessionRef(session.Id, session.Cwd, null, binding, session.Observed ? null : session.Name));
             return session.Observed ? $"linked session {Short(session.Id)}" : $"linked agent {Short(session.Id)}";
         }).ConfigureAwait(false);
         if (!session.Observed) _ledger.SetTask(session.Id, taskId);
@@ -338,6 +355,33 @@ internal sealed class SessionManager : IDisposable
             session.TaskId = taskId;
             session.HeaderDirty = true;
         }
+        ListChanged?.Invoke();
+    }
+
+    public const int MaxName = 60;
+
+    /// <summary>
+    /// Renames an agent of Ochre's; an empty name goes back to showing its folder (or the name Claude Code has for it).
+    /// Kept in the ledger and on its task, so it survives a restart. A session started outside Ochre is renamed in
+    /// Claude Code with <c>/rename</c>, which Ochre shows.
+    /// </summary>
+    public async Task RenameAsync(LiveSession session, string name)
+    {
+        if (session.Observed) throw new InvalidOperationException("this session was started outside Ochre; rename it there with /rename and Ochre shows the new name");
+        var n = name.Trim();
+        if (n.Length > MaxName || n.Any(char.IsControl)) throw new InvalidOperationException($"a name is one line of at most {MaxName} characters");
+        var value = n.Length == 0 ? null : n;
+        string taskId;
+        lock (session.Gate)
+        {
+            if (session.Name == value) return;
+            session.Name = value;
+            session.HeaderDirty = true;
+            taskId = session.TaskId;
+        }
+        _ledger.SetName(session.Id, value);
+        if (taskId.Length > 0)
+            await _tasks.UpdateAsync(taskId, "user", doc => doc.SetSessionName(session.Id, value) ? $"renamed agent {Short(session.Id)}" + (value is null ? "" : $" to {value}") : null).ConfigureAwait(false);
         ListChanged?.Invoke();
     }
 
@@ -384,7 +428,7 @@ internal sealed class SessionManager : IDisposable
     /// trust prompt.
     /// </summary>
     public async Task<(LiveSession? Session, StartRefusal Refusal)> StartAsync(
-        string? taskId, string cwd, string? role, string? permissionMode, string? firstPrompt, bool trustFolder)
+        string? taskId, string cwd, string? name, string? permissionMode, string? firstPrompt, bool trustFolder)
     {
         if (taskId is not null && _tasks.Get(taskId) is null) throw new KeyNotFoundException($"no task '{taskId}'");
         if (!_system.IsTrusted(cwd))
@@ -394,7 +438,7 @@ internal sealed class SessionManager : IDisposable
         }
 
         var id = Guid.NewGuid().ToString();
-        var session = Create(id, taskId ?? "", cwd, role, permissionMode, id, DateTimeOffset.UtcNow);
+        var session = Create(id, taskId ?? "", cwd, name, permissionMode, id, DateTimeOffset.UtcNow);
         session.HistoryLoaded = true;
         lock (_gate) _sessions[id] = session;
 
@@ -407,13 +451,13 @@ internal sealed class SessionManager : IDisposable
             lock (_gate) _sessions.Remove(id);
             throw;
         }
-        _ledger.Upsert(new LedgerEntry(id, taskId ?? "", cwd, null, role, permissionMode, id, session.StartedAt));
+        _ledger.Upsert(new LedgerEntry(id, taskId ?? "", cwd, null, name, permissionMode, id, session.StartedAt));
 
         if (taskId is not null)
             await _tasks.UpdateAsync(taskId, "user", doc =>
             {
-                doc.AddSession(new TaskSessionRef(id, cwd, null, "launched", role));
-                return $"started session {Short(id)}" + (role is null ? "" : $" ({role})");
+                doc.AddSession(new TaskSessionRef(id, cwd, null, "launched", name));
+                return $"started session {Short(id)}" + (name is null ? "" : $" ({name})");
             }).ConfigureAwait(false);
         else ListChanged?.Invoke();
 
@@ -436,16 +480,21 @@ internal sealed class SessionManager : IDisposable
             return;
         }
         var claudeId = session.ClaudeId;
-        var (history, clipped, found) = await Task.Run(() =>
+        var (history, clipped, found, title) = await Task.Run(() =>
         {
             var path = _system.ResolveTranscript(claudeId, session.Cwd);
-            if (path is null) return ((IReadOnlyList<SessionConversation.ParsedTranscriptLine>)[], false, false);
+            if (path is null) return ((IReadOnlyList<SessionConversation.ParsedTranscriptLine>)[], false, false, (string?)null);
             var (lines, clip) = TranscriptScan.LastLines(TranscriptChain.ActiveLines(() => TranscriptScan.ReadLines(path)), MaxHistoryLines);
-            return (SessionConversation.ParseHistory(lines, claudeId), clip, true);
+            return (SessionConversation.ParseHistory(lines, claudeId), clip, true, TranscriptTitles.Last(path));
         }).ConfigureAwait(false);
 
         lock (session.Gate)
         {
+            if (title is not null && title != session.ClaudeTitle)
+            {
+                session.ClaudeTitle = title;
+                session.HeaderDirty = true;
+            }
             if (!found)
             {
                 session.Conversation.AddNote("no conversation recorded yet; sending starts it");
@@ -622,12 +671,12 @@ internal sealed class SessionManager : IDisposable
         return true;
     }
 
-    private LiveSession Create(string id, string taskId, string cwd, string? role, string? permissionMode, string claudeId, DateTimeOffset startedAt,
+    private LiveSession Create(string id, string taskId, string cwd, string? name, string? permissionMode, string claudeId, DateTimeOffset startedAt,
         bool observed = false)
     {
         // An observed session gets a controller too, so every session has the same shape, but it is never started.
         var controller = new ClaudeSessionController(_system.Launcher) { Log = _log.Info };
-        var session = new LiveSession(id, taskId, cwd, role, permissionMode, claudeId, startedAt, controller) { Observed = observed };
+        var session = new LiveSession(id, taskId, cwd, name, permissionMode, claudeId, startedAt, controller) { Observed = observed };
         controller.EventReceived += ev => OnEvent(session, ev);
         controller.Exited += (code, tail) => OnExited(session, code, tail);
         return session;

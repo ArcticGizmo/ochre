@@ -13,14 +13,14 @@ export function chipsFor(section: TaskSectionDto): string[] {
 }
 
 /** A one-line, reversible edit, so it happens in place (docs/ux-conventions.md): Enter saves, Esc cancels. */
-function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone: (name: string) => Promise<void>; onCancel: () => void }) {
+export function RenameInput({ initial, onDone, onCancel, label = 'Section name', allowEmpty = false }: { initial: string; onDone: (name: string) => Promise<void>; onCancel: () => void; label?: string; allowEmpty?: boolean }) {
   const [value, setValue] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function commit() {
     const name = value.trim();
-    if (!name || name === initial) return onCancel();
+    if ((!name && !allowEmpty) || name === initial) return onCancel();
     setBusy(true);
     try {
       await onDone(name);
@@ -37,7 +37,7 @@ function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone: (
         autoFocus
         value={value}
         maxLength={100}
-        aria-label="Section name"
+        aria-label={label}
         disabled={busy}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {

@@ -299,7 +299,7 @@ export function App() {
     body = (
       <main className="content">
         {thread ? (
-          <SessionView key={thread.sessionId} id={thread.sessionId} parkNote={thread.parkNote} onError={setError} />
+          <SessionView key={thread.sessionId} id={thread.sessionId} parkNote={thread.parkNote} onError={setError} tasks={tasks} onOpenTask={openTask} />
         ) : (
           <Today
             tasks={tasks}

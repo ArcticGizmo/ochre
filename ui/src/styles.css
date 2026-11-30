@@ -1363,7 +1363,79 @@ button.agent-chip:hover {
 .session-title {
   font-size: 18px;
   font-weight: 600;
-  text-transform: capitalize;
+}
+
+/* An agent's name renames it when clicked (ADR 0023). */
+button.rename-title {
+  all: unset;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: text;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin: 0 -4px;
+}
+
+button.rename-title:hover {
+  background: var(--raised);
+}
+
+button.rename-title:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.session-header .rename input {
+  font-size: 15px;
+}
+
+.no-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  padding: 0 4px 0 10px;
+}
+
+button.link.task-chip {
+  font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--accent-text);
+}
+
+/* Link to a task (ui/src/sessions/LinkTaskDialog.tsx). */
+.link-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.link-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.link-choice.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.link-choice input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.link-choice .mono {
+  color: var(--accent-text);
 }
 
 .picker {

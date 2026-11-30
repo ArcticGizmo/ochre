@@ -14,7 +14,7 @@ public sealed record LedgerEntry(
     string TaskId,
     string Cwd,
     string? ConfigDir,
-    string? Role,
+    string? Name,
     string? PermissionMode,
     string ClaudeId,
     DateTimeOffset StartedAt,
@@ -72,6 +72,17 @@ public sealed class SessionLedger(string path)
         get
         {
             lock (_gate) return [.. Entries().Values];
+        }
+    }
+
+    /// <summary>The user renamed the agent; null goes back to its folder's name.</summary>
+    public void SetName(string id, string? name)
+    {
+        lock (_gate)
+        {
+            if (!Entries().TryGetValue(id, out var e) || e.Name == name) return;
+            Entries()[id] = e with { Name = name };
+            Save();
         }
     }
 
@@ -154,7 +165,7 @@ public sealed class SessionLedger(string path)
                 // An empty task is an agent started with no task (ADR 0023).
                 if (S("id") is not { Length: > 0 } id || S("task") is not { } task || S("cwd") is not { Length: > 0 } cwd) continue;
                 var started = DateTimeOffset.TryParse(S("started"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t) ? t : DateTimeOffset.MinValue;
-                entries[id] = new LedgerEntry(id, task, cwd, S("configDir"), S("role"), S("mode"), S("claudeId") ?? id, started, S("model"), S("effort"));
+                entries[id] = new LedgerEntry(id, task, cwd, S("configDir"), S("name") ?? S("role"), S("mode"), S("claudeId") ?? id, started, S("model"), S("effort"));
             }
         }
         catch (JsonException)
@@ -178,7 +189,7 @@ public sealed class SessionLedger(string path)
                 ["started"] = e.StartedAt.ToString("O", CultureInfo.InvariantCulture),
             };
             if (e.ConfigDir is not null) o["configDir"] = e.ConfigDir;
-            if (e.Role is not null) o["role"] = e.Role;
+            if (e.Name is not null) o["name"] = e.Name;
             if (e.PermissionMode is not null) o["mode"] = e.PermissionMode;
             if (e.Model is not null) o["model"] = e.Model;
             if (e.Effort is not null) o["effort"] = e.Effort;

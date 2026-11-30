@@ -172,7 +172,7 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
                 await Write(taskId, author, sessionId, doc =>
                 {
                     if (!_park.TryTake(taskId, sessionId)) throw new AgentRefusedException("this agent's park note has already been written");
-                    var who = doc.Sessions.First(s => s.Id == sessionId).Role ?? author;
+                    var who = doc.Sessions.First(s => s.Id == sessionId).Name ?? author;
                     var park = doc.Park ?? new ParkNote(DateTimeOffset.UtcNow, "");
                     var line = $"- {who}: {text}";
                     doc.Park = park with { Note = park.Note.Length == 0 ? line : park.Note + "\n" + line };

@@ -87,7 +87,7 @@ export interface AttentionItemDto {
   detail: string;
   since: string;
   requestId: string | null;
-  role: string | null;
+  name: string | null;
   cwd: string;
   prompt: PermissionDto | null;
 }
@@ -526,6 +526,11 @@ export interface RenameSectionRequest {
   newName: string;
 }
 
+export interface RenameSessionRequest {
+  id: string;
+  name: string;
+}
+
 export interface RespondRequest {
   id: string;
   requestId: string;
@@ -626,7 +631,7 @@ export interface SessionHeader {
   id: string;
   taskId: string;
   cwd: string;
-  role: string | null;
+  name: string | null;
   status: SessionStatusDto;
   model: string;
   effort: string;
@@ -658,7 +663,7 @@ export interface SessionRefDto {
   id: string;
   cwd: string;
   binding: string;
-  role: string | null;
+  name: string | null;
 }
 
 export interface SessionSnapshot {
@@ -671,7 +676,7 @@ export interface SessionSummary {
   id: string;
   taskId: string;
   cwd: string;
-  role: string | null;
+  name: string | null;
   status: SessionStatusDto;
   startedAt: string;
   activity: string | null;
@@ -813,7 +818,7 @@ export interface SprigWorkspaceRequest {
 export interface StartSessionRequest {
   taskId: string | null;
   cwd: string;
-  role: string | null;
+  name: string | null;
   permissionMode: string | null;
   firstPrompt: string | null;
   trustFolder: boolean;
@@ -1061,6 +1066,7 @@ export interface Requests {
   'sessions.bind': { req: BindSessionRequest; res: Ack };
   'sessions.unbind': { req: SessionIdRequest; res: Ack };
   'sessions.forget': { req: SessionIdRequest; res: Ack };
+  'sessions.rename': { req: RenameSessionRequest; res: Ack };
   'attention.list': { req: Empty; res: AttentionSnapshot };
   'attention.seen': { req: AttentionSeenRequest; res: Ack };
   'attention.dismiss': { req: AttentionItemRequest; res: Ack };

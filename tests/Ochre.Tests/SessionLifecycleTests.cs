@@ -85,7 +85,7 @@ public sealed class SessionLifecycleTests : IDisposable
         Assert.Equal(["Read the task."], process.Prompts);
 
         var bound = Assert.Single(_store.Get(taskId)!.Sessions);
-        Assert.Equal((s.Id, "launched", "alpha"), (bound.Id, bound.Binding, bound.Role));
+        Assert.Equal((s.Id, "launched", "alpha"), (bound.Id, bound.Binding, bound.Name));
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public sealed class SessionLifecycleTests : IDisposable
         var back = second.Get(s.Id);
         Assert.NotNull(back);
         Assert.True(back!.Dormant);
-        Assert.Equal("beta", back.Role);
+        Assert.Equal("beta", back.Name);
 
         await second.EnsureHistoryAsync(back);
         var texts = Locked(back, c => c.Items.Select(i => i switch
@@ -351,6 +351,30 @@ public sealed class SessionLifecycleTests : IDisposable
         var again = NewManager();
         again.LoadDormant();
         Assert.Equal(taskId, again.Get(s.Id)!.TaskId);
+    }
+
+    [Fact]
+    public async Task A_renamed_agent_keeps_its_name_on_its_task_and_after_a_restart()
+    {
+        var first = NewManager();
+        var taskId = await NewTask();
+        var (onTask, _) = await first.StartAsync(taskId, _repo, null, null, null, false);
+        var (free, _) = await first.StartAsync(null, _repo, null, null, null, false);
+
+        await first.RenameAsync(onTask!, "  login fix ");
+        await first.RenameAsync(free!, "scratch");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => first.RenameAsync(free!, "two\nlines"));
+
+        Assert.Equal("login fix", Assert.Single(_store.Get(taskId)!.Sessions).Name);
+        first.Dispose();
+
+        var second = NewManager();
+        second.LoadDormant();
+        Assert.Equal("login fix", second.Get(onTask!.Id)!.DisplayName);
+        Assert.Equal("scratch", second.Get(free!.Id)!.DisplayName);
+
+        await second.RenameAsync(second.Get(onTask.Id)!, "");
+        Assert.Null(Assert.Single(_store.Get(taskId)!.Sessions).Name);
     }
 
     [Fact]
@@ -425,7 +449,7 @@ public sealed class SessionLifecycleTests : IDisposable
         // Each agent is asked, writes its note through the CLI as it would, and ends its turn.
         foreach (var (s, p, note) in new[] { (alpha!, alphaProcess, "Parser fixed."), (beta!, betaProcess, "Tests half written.") })
         {
-            Until(() => p.Prompts.Any(t => t.Contains("park-note", StringComparison.Ordinal)), $"{s.Role}'s park prompt");
+            Until(() => p.Prompts.Any(t => t.Contains("park-note", StringComparison.Ordinal)), $"{s.Name}'s park prompt");
             Assert.Equal("park note saved", await agents.HandleAsync(new AgentRequest(s.Id, taskId, "park-note", [note])));
             p.Emit(StreamJson.Result());
         }

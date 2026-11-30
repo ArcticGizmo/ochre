@@ -13,7 +13,6 @@ namespace Ochre.Host.Bridge;
 internal static partial class SessionApi
 {
     private const int MaxPrompt = 100_000;
-    private const int MaxRole = 40;
     private const int MaxAnswers = 20;
     private const int MaxDenyMessage = 4_000;
     // Tool inputs and diffs can be whole files; the thread shows enough to recognise the change.
@@ -43,6 +42,23 @@ internal static partial class SessionApi
             catch (KeyNotFoundException)
             {
                 throw new BridgeRejectException("no such task");
+            }
+            return new Ack();
+        });
+
+        bridge.Handle("sessions.rename", j.RenameSessionRequest, j.Ack, async r =>
+        {
+            try
+            {
+                await sessions.RenameAsync(Find(sessions, r.Id), r.Name).ConfigureAwait(true);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new BridgeRejectException(ex.Message);
+            }
+            catch (KeyNotFoundException)
+            {
+                throw new BridgeRejectException("its task no longer exists");
             }
             return new Ack();
         });
@@ -88,16 +104,16 @@ internal static partial class SessionApi
             if (cwd.Length == 0 || cwd.Length > 1024 || !Path.IsPathFullyQualified(cwd)) throw new BridgeRejectException("choose an absolute folder");
             cwd = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cwd));
             if (!Directory.Exists(cwd)) throw new BridgeRejectException($"folder not found: {cwd}");
-            var role = string.IsNullOrWhiteSpace(r.Role) ? null : r.Role.Trim();
-            if (role is not null && (role.Length > MaxRole || !role.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_')))
-                throw new BridgeRejectException($"a role is at most {MaxRole} letters, digits, spaces or dashes");
+            var name = string.IsNullOrWhiteSpace(r.Name) ? null : r.Name.Trim();
+            if (name is not null && (name.Length > SessionManager.MaxName || name.Any(char.IsControl)))
+                throw new BridgeRejectException($"a name is one line of at most {SessionManager.MaxName} characters");
             var mode = string.IsNullOrEmpty(r.PermissionMode) ? null : r.PermissionMode;
             if (mode is not null && !PermissionModes.Contains(mode)) throw new BridgeRejectException("unknown permission mode");
             if (r.FirstPrompt is { Length: > MaxPrompt }) throw new BridgeRejectException("the first message is too long");
 
             try
             {
-                var (session, refusal) = await sessions.StartAsync(r.TaskId, cwd, role, mode, r.FirstPrompt, r.TrustFolder).ConfigureAwait(true);
+                var (session, refusal) = await sessions.StartAsync(r.TaskId, cwd, name, mode, r.FirstPrompt, r.TrustFolder).ConfigureAwait(true);
                 return new StartSessionResult(session?.Id, refusal == StartRefusal.NeedsTrust);
             }
             catch (KeyNotFoundException)
@@ -217,7 +233,7 @@ internal static partial class SessionApi
     public static SessionSummary Summary(LiveSession s, IReadOnlyList<BindSuggestion> suggestions)
     {
         lock (s.Gate)
-            return new SessionSummary(s.Id, s.TaskId, s.Cwd, s.Role, Status(s), s.StartedAt.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            return new SessionSummary(s.Id, s.TaskId, s.Cwd, s.DisplayName, Status(s), s.StartedAt.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 Activity(s), Subagents(s), s.Observed, s.Branch, suggestions.Select(b => new BindSuggestionDto(b.TaskId, b.Reason)).ToList());
     }
 
@@ -230,7 +246,7 @@ internal static partial class SessionApi
         var c = s.Conversation;
         // A dormant agent's thread holds the mode it last ran in; the one it will resume in is the session's.
         var mode = s.Dormant && s.PermissionMode is { } m ? m : c.PermissionMode;
-        return new SessionHeader(s.Id, s.TaskId, s.Cwd, s.Role, Status(s), s.Model ?? c.Model, s.Effort ?? "auto", mode, c.TotalCostUsd,
+        return new SessionHeader(s.Id, s.TaskId, s.Cwd, s.DisplayName, Status(s), s.Model ?? c.Model, s.Effort ?? "auto", mode, c.TotalCostUsd,
             c.ContextTokens, c.QueuedPrompts, Activity(s), Subagents(s), s.Observed, s.Branch);
     }
 

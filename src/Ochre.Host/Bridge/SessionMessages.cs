@@ -91,16 +91,17 @@ public sealed record SubagentDto(string Description, string? Progress);
 public sealed record BindSuggestionDto(string TaskId, string Reason);
 
 /// <param name="Id">The id the session was launched with (also its id on the task); for an observed session, its Claude id.</param>
-/// <param name="TaskId">Its task; empty for an observed session nobody has linked.</param>
+/// <param name="TaskId">Its task; empty for a session nobody has linked (outside Ochre, or one of Ochre's started with no task).</param>
+/// <param name="Name">What it's called: the name given in Ochre, else in Claude Code (/rename); null shows its folder.</param>
 /// <param name="Activity">What it's doing in the current turn (the running tool, "thinking", "writing"); null when idle.</param>
 /// <param name="Observed">Started outside Ochre: read-only here. Dormant then means its process has closed.</param>
 /// <param name="Branch">The git branch its transcript last recorded (observed sessions).</param>
-/// <param name="Suggestions">Tasks an unlinked observed session looks like it belongs to, best first.</param>
+/// <param name="Suggestions">Tasks a session with no task looks like it belongs to, best first.</param>
 public sealed record SessionSummary(
     string Id,
     string TaskId,
     string Cwd,
-    string? Role,
+    string? Name,
     SessionStatusDto Status,
     string StartedAt,
     string? Activity,
@@ -115,7 +116,7 @@ public sealed record SessionHeader(
     string Id,
     string TaskId,
     string Cwd,
-    string? Role,
+    string? Name,
     SessionStatusDto Status,
     string Model,
     string Effort,
@@ -175,7 +176,11 @@ public sealed record SessionIdRequest(string Id);
 /// <param name="FirstPrompt">Sent as soon as the session starts; empty leaves it waiting for a message.</param>
 /// <param name="TrustFolder">The user agreed to trust <c>Cwd</c> (asked after a <c>NeedsTrust</c> reply).</param>
 /// <param name="TaskId">Null starts an agent with no task (ADR 0023).</param>
-public sealed record StartSessionRequest(string? TaskId, string Cwd, string? Role, string? PermissionMode, string? FirstPrompt, bool TrustFolder);
+/// <param name="Name">What to call it; null shows its folder until it's renamed.</param>
+public sealed record StartSessionRequest(string? TaskId, string Cwd, string? Name, string? PermissionMode, string? FirstPrompt, bool TrustFolder);
+
+/// <param name="Name">The new name; empty goes back to the folder's name.</param>
+public sealed record RenameSessionRequest(string Id, string Name);
 
 /// <param name="NeedsTrust">Nothing started: Claude Code hasn't been told to trust the folder. Ask, then retry with TrustFolder.</param>
 public sealed record StartSessionResult(string? SessionId, bool NeedsTrust);

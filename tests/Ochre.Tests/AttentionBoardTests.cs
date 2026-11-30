@@ -89,7 +89,7 @@ public sealed class AttentionBoardTests : IDisposable
         Assert.True(item.NeedsYou);
         Assert.Equal("wants to use Bash", item.Title);
         Assert.Contains("git push", item.Detail, StringComparison.Ordinal);
-        Assert.Equal("alpha", item.Role);
+        Assert.Equal("alpha", item.Name);
 
         Assert.True(_sessions.Respond(s, "req-1", allow: true, null, null));
         Assert.Empty(Items());   // the turn carries on; nothing has finished yet
@@ -208,7 +208,7 @@ public sealed class AttentionBoardTests : IDisposable
         ap.Emit(StreamJson.AskPermission("req-1", "git push"));
         Until(() => Locked(asking, c => c.PendingPermission is not null), "the permission");
 
-        var order = Items().Select(i => (i.Role, i.Kind)).ToList();
+        var order = Items().Select(i => (i.Name, i.Kind)).ToList();
         Assert.Equal([("asking", AttentionKind.Permission), ("done", AttentionKind.Finished)], order);
     }
 

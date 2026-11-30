@@ -50,7 +50,7 @@ public sealed record AttentionItemDto(
     string Detail,
     string Since,
     string? RequestId,
-    string? Role,
+    string? Name,
     string Cwd,
     PermissionDto? Prompt);
 
@@ -133,7 +133,7 @@ internal static class AttentionApi
         i.Detail,
         i.Since.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
         i.RequestId,
-        i.Role,
+        i.Name,
         i.Cwd,
         prompt);
 }

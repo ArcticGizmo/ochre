@@ -35,7 +35,7 @@ export function StartAgentDialog({ open, taskId, title, repos, worktrees, onClos
     try {
       const at = folder ?? (await choice.resolve());
       setCwd(at);
-      const result = await request('sessions.start', { taskId, cwd: at, role: null, permissionMode: null, firstPrompt: null, trustFolder });
+      const result = await request('sessions.start', { taskId, cwd: at, name: null, permissionMode: null, firstPrompt: null, trustFolder });
       if (result.needsTrust) setAskTrust(true);
       else if (result.sessionId) onStarted(result.sessionId);
     } catch (e) {

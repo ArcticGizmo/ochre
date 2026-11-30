@@ -135,14 +135,14 @@ export function TaskList({ tasks, live, selected, openSession, search, onSelect,
                         <button
                           className={`agent-row status-${st}${openSession === s.id ? ' selected' : ''}`}
                           disabled={st === 'ended'}
-                          title={st === 'ended' ? 'This agent is no longer known to Ochre.' : `Open ${s.role ?? 'agent'}'s thread`}
+                          title={st === 'ended' ? 'This agent is no longer known to Ochre.' : `Open ${sessionName({ ...s, name: summary?.name ?? s.name })}'s thread`}
                           onClick={(e) => {
                             e.stopPropagation();
                             onOpenAgent(t.id, s.id);
                           }}
                         >
                           <span className="dot" />
-                          <span className="who">{sessionName(s)}</span>
+                          <span className="who">{sessionName({ ...s, name: summary?.name ?? s.name })}</span>
                           <span className="act">{summary?.activity ?? agentWord(st)}</span>
                         </button>
                         {summary && summary.subagents.length > 0 && (

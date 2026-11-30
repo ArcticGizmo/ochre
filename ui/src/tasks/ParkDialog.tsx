@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { request, type SessionSummary } from '../bridge';
 import { Dialog } from '../Dialog';
+import { sessionName } from './present';
 
 interface Props {
   open: boolean;
@@ -60,11 +61,11 @@ export function ParkDialog({ open, taskId, title, running, onClose, onParked }: 
       </p>
       {running.length === 1 ? (
         <p>
-          Its running agent ({running[0].role ?? running[0].id.slice(0, 8)}) will be asked where it is and what comes next, then stopped. It stays on the task, dormant, and picks up where it left off when you send it a message.
+          Its running agent ({sessionName(running[0])}) will be asked where it is and what comes next, then stopped. It stays on the task, dormant, and picks up where it left off when you send it a message.
         </p>
       ) : running.length > 1 ? (
         <p>
-          Its {running.length} running agents ({running.map((s) => s.role ?? s.id.slice(0, 8)).join(', ')}) will each be asked where they are and what comes next, then stopped. They stay on the task, dormant, and pick up where they left off when you send them a message.
+          Its {running.length} running agents ({running.map(sessionName).join(', ')}) will each be asked where they are and what comes next, then stopped. They stay on the task, dormant, and pick up where they left off when you send them a message.
         </p>
       ) : (
         <p>No agents are running on it.</p>

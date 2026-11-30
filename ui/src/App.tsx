@@ -100,6 +100,7 @@ export function App() {
           setSelected(w.task);
         }
         if (w.jump) setJumping(true);
+        if (w.agent) openThread(w.agent.sessionId, w.agent.taskId);
       })
       .catch(() => {})
       .finally(() => setWindowKnown(true));
@@ -148,6 +149,9 @@ export function App() {
       setAgentThread(sessionId);
     }
   }, []);
+
+  // Another program (Perch, through `ochre open-agent`) asked this window to show an agent.
+  useEffect(() => on('window.openAgent', (a) => openThread(a.sessionId, a.taskId)), [openThread]);
 
   // Ctrl+. walks the items needing the user in the inbox's order, wrapping; with none, it shows the inbox.
   const lastJumped = useRef<string | null>(null);

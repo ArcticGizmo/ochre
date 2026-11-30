@@ -24,6 +24,13 @@ public interface IShell
     /// </summary>
     Task<OpenTaskOutcome> OpenTaskAsync(string taskId, OpenTaskChoice choice, IShellWindow? from);
 
+    /// <summary>
+    /// Shows an agent's thread (ADR 0024): one on a task opens beside it in the window <see cref="OpenTaskAsync"/>
+    /// picks, with the same <paramref name="choice"/>; one with no task opens in the Agents view of a window on the
+    /// current desktop. Safe from any thread.
+    /// </summary>
+    Task<OpenTaskOutcome> OpenAgentAsync(AgentToOpen agent, OpenTaskChoice choice);
+
     /// <summary>Closes every window; the app keeps running in the tray. Safe from any thread.</summary>
     void CloseWindow();
 
@@ -63,6 +70,9 @@ public enum OpenTaskOutcome
     Elsewhere,
 }
 
+/// <summary>An agent's thread to show: its launch id, and its task, or empty for an agent with no task.</summary>
+public sealed record AgentToOpen(string SessionId, string TaskId);
+
 /// <summary>One window, as the host's bridge sees it.</summary>
 public interface IShellWindow
 {
@@ -77,6 +87,9 @@ public interface IShellWindow
 
     /// <summary>True once if the window was opened by the jump hotkey, so its page shows the picker when it loads.</summary>
     bool TakeJumpRequest();
+
+    /// <summary>The agent the window was opened to show, once, for a page that was still loading when it was asked.</summary>
+    AgentToOpen? TakeAgentRequest();
 
     /// <summary>How many unsaved files the page holds. While it isn't 0, the user closing the window (or quitting from
     /// the tray) asks the page first instead. Safe from any thread.</summary>

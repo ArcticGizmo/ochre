@@ -90,7 +90,7 @@ Don't build anything that assumes a single window: per-window UI state (selected
 ## Hand-check feedback round (built 2026-11-30; hand checks open)
 
 - From the user's hand checks: every section folds by its name; Start agent opens an empty thread and asks only where; permissions are a picker in the thread; a terminal's Keep scrollback is a switch on it; back and forward in the title bar; a terminal picker with shells in Settings; an Agents tab with agents that start on no task and have names, not roles ([ADR 0023](decisions/0023-agents-without-a-task-and-agent-names.md)). Design in `docs/design/agents-nav-terminals/`.
-- Next: Perch recognising Ochre's agents and jumping into Ochre ([ADR 0024](decisions/0024-perch-recognises-ochre-sessions.md), proposed). Handover: [handover/feedback-round-2026-11-30.md](handover/feedback-round-2026-11-30.md).
+- Perch recognising Ochre's agents and jumping into Ochre ([ADR 0024](decisions/0024-perch-recognises-ochre-sessions.md), accepted): Ochre's side is built, `agents.json` in each profile's data folder and `ochre open-agent` ([integrations/agents-json.md](integrations/agents-json.md), [testing/perch-integration-testing.md](testing/perch-integration-testing.md)). Perch's side (read the file, join its hotkey and Roost, jump with the CLI, leave alerts to Ochre) is next, in a session in `../perch`.
 
 ## M7: widgets and plugins
 

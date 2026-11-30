@@ -163,6 +163,17 @@ internal sealed class SessionManager : IDisposable
         lock (_gate) return _sessions.GetValueOrDefault(id);
     }
 
+    /// <summary>
+    /// One of Ochre's own agents, by its launch id or the Claude id it runs as now (ADR 0024). The id comes from
+    /// another program (Perch, through <c>ochre open-agent</c>), so anything that isn't a session id, or names a
+    /// session Ochre only observes, finds nothing.
+    /// </summary>
+    public LiveSession? FindAgent(string id)
+    {
+        if (id.Length > 64 || !ClaudeCli.IsSessionId(id)) return null;
+        lock (_gate) return _sessions.Values.FirstOrDefault(s => !s.Observed && (s.Id == id || s.ClaudeId == id));
+    }
+
     /// <summary>The name agents call the CLI by (<c>ochre</c>, or <c>ochre-cli</c> in a dev checkout).</summary>
     public string AgentCommand => _system.LocateCli() is { } cli ? Path.GetFileNameWithoutExtension(cli) : "ochre";
 

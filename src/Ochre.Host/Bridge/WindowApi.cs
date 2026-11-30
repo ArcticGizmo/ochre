@@ -10,7 +10,10 @@ internal static class WindowApi
     {
         var j = AppJson.Default;
         bridge.Handle("window.get", j.Empty, j.WindowInfo, _ =>
-            new WindowInfo(window.InitialTask is { } t && host.Tasks.Get(t) is not null ? t : null, window.TakeJumpRequest()));
+            new WindowInfo(
+                window.InitialTask is { } t && host.Tasks.Get(t) is not null ? t : null,
+                window.TakeJumpRequest(),
+                window.TakeAgentRequest() is { } a ? new WindowOpenAgentEvent(a.SessionId, a.TaskId) : null));
         bridge.Handle("window.setTask", j.WindowTaskRequest, j.Ack, r =>
         {
             // Saved to windows.json and matched against later opens, so only ever a task that exists.

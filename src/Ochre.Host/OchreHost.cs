@@ -35,6 +35,8 @@ internal sealed class OchreHost : IDisposable
         Sessions.Changed += (session, changes) =>
             Windows.Broadcast(BridgeDispatcher.SerializeEvent("sessions.update", SessionApi.Update(session, changes), AppJson.Default.SessionUpdateEvent));
         Sessions.ListChanged += () => Windows.Broadcast(BridgeDispatcher.SerializeEvent("sessions.changed", new Empty(), AppJson.Default.Empty));
+        _agentsFile = new AgentsFile(paths.AgentsFile, Sessions, Tasks, new AgentsFileHost(Environment.ProcessId, AgentCli.Locate(), profile.Name), log,
+            TimeSpan.FromMilliseconds(300));
         Attention = new AttentionBoard(Sessions);
         AttentionActions = new AttentionActions(Attention, Sessions);
         Attention.Changed += () =>
@@ -62,6 +64,8 @@ internal sealed class OchreHost : IDisposable
     }
 
     public ModuleHost Modules { get; }
+
+    private readonly AgentsFile _agentsFile;
 
     public AppUpdater Updates { get; }
 
@@ -158,6 +162,7 @@ internal sealed class OchreHost : IDisposable
         Updates.Dispose();
         Modules.Dispose();
         Attention.Dispose();
+        _agentsFile.Dispose();
         Sessions.Dispose();
         Tasks.Dispose();
     }

@@ -81,6 +81,7 @@ public sealed record OpenUrlRequest(string Url, bool NewWindow);
 [JsonSerializable(typeof(WindowUnsavedRequest))]
 [JsonSerializable(typeof(WindowCloseRequest))]
 [JsonSerializable(typeof(WindowCloseRequestedEvent))]
+[JsonSerializable(typeof(WindowOpenAgentEvent))]
 [JsonSerializable(typeof(OpenTaskRequest))]
 [JsonSerializable(typeof(OpenTaskResult))]
 [JsonSerializable(typeof(AttentionSnapshot))]

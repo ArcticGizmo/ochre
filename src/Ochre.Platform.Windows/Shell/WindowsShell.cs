@@ -43,7 +43,10 @@ public sealed class WindowsShell : IShell, IShellDevTools
     public void OpenWindow() => Post(c => c.OpenWindow());
 
     public Task<OpenTaskOutcome> OpenTaskAsync(string taskId, OpenTaskChoice choice, IShellWindow? from) =>
-        OnUiThread(c => Task.FromResult(c.OpenTask(taskId, choice, from)));
+        OnUiThread(c => Task.FromResult(c.OpenTask(taskId, choice, from, null)));
+
+    public Task<OpenTaskOutcome> OpenAgentAsync(AgentToOpen agent, OpenTaskChoice choice) =>
+        OnUiThread(c => Task.FromResult(c.OpenAgent(agent, choice)));
 
     public void CloseWindow() => Post(c => c.CloseWindow());
 
@@ -278,12 +281,14 @@ public sealed class WindowsShell : IShell, IShellDevTools
             BringOrOpenHere(jump: true);
         }
 
-        public OpenTaskOutcome OpenTask(string taskId, OpenTaskChoice choice, IShellWindow? from)
+        /// <param name="agent">An agent on this task whose thread the window then shows.</param>
+        public OpenTaskOutcome OpenTask(string taskId, OpenTaskChoice choice, IShellWindow? from, AgentToOpen? agent)
         {
             var showing = Open.Where(w => !ReferenceEquals(w, from) && w.ShownTask == taskId).ToList();
             if (showing.LastOrDefault(IsHere) is { } here)
             {
                 BringForward(here, notify: false);
+                if (agent is not null) here.ShowAgent(agent);
                 return OpenTaskOutcome.Focused;
             }
             if (showing.LastOrDefault() is { } elsewhere)
@@ -294,12 +299,27 @@ public sealed class WindowsShell : IShell, IShellDevTools
                     if (MoveHere(elsewhere, from as MainWindow))
                     {
                         BringForward(elsewhere, notify: true);
+                        if (agent is not null) elsewhere.ShowAgent(agent);
                         return OpenTaskOutcome.Moved;
                     }
                     _options.Log($"couldn't tell which desktop is current; opening {taskId} in a new window instead");
                 }
             }
-            Create(taskId, null, activate: true);
+            Create(taskId, null, activate: true, agent: agent);
+            return OpenTaskOutcome.Opened;
+        }
+
+        /// <summary>An agent with no task shows in the Agents view, which any window has, so the one here does.</summary>
+        public OpenTaskOutcome OpenAgent(AgentToOpen agent, OpenTaskChoice choice)
+        {
+            if (agent.TaskId.Length > 0) return OpenTask(agent.TaskId, choice, null, agent);
+            if (Open.LastOrDefault(IsHere) is { } here)
+            {
+                BringForward(here, notify: false);
+                here.ShowAgent(agent);
+                return OpenTaskOutcome.Focused;
+            }
+            Create(null, null, activate: true, agent: agent);
             return OpenTaskOutcome.Opened;
         }
 
@@ -331,7 +351,7 @@ public sealed class WindowsShell : IShell, IShellDevTools
             Touch(w);
         }
 
-        private void Create(string? task, SavedWindow? saved, bool activate, bool jump = false)
+        private void Create(string? task, SavedWindow? saved, bool activate, bool jump = false, AgentToOpen? agent = null)
         {
             _environment ??= CoreWebView2Environment.CreateAsync(
                 null,
@@ -339,6 +359,7 @@ public sealed class WindowsShell : IShell, IShellDevTools
                 new CoreWebView2EnvironmentOptions(_options.Unattended ? VirtualDesktop.UnthrottledBrowserArguments : null));
             var window = new MainWindow(_host, _options, _urls, _environment, _windowIcon, $"w{++_nextId}", task, saved, activate);
             if (jump) window.ShowJump(loaded: false);
+            if (agent is not null) window.ShowAgent(agent);
             window.ClosingFor += reason =>
             {
                 // Windows ending the session closes every window; save them first, as quitting does.

@@ -29,6 +29,8 @@ Decisions the user made this round, so they aren't asked again:
 
 ## Next: the Perch integration (ADR 0024)
 
+**Update, later on 2026-11-30:** the user answered (agents join Perch's hotkey and Roost; every profile writes its own file), ADR 0024 is accepted, and Ochre's side below is built (`docs/testing/perch-integration-testing.md`, schema in `docs/integrations/agents-json.md`). What's left is Perch's side.
+
 **Wait for the user's answers first.** ADR 0024 is `proposed`; its "Open questions" are theirs: whether Ochre's agents join Perch's jump hotkey and Roost or sit in their own group, and whether Perch reads the dev profile's file too. Mark the ADR accepted (or amend it) once they've answered.
 
 The facts behind it came from reading `../perch` read-only; the ADR's Context cites Perch's files. Perch is a separate repo with its own rules: work there only if the user asks, from a session in that repo.

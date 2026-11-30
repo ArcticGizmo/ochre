@@ -6,7 +6,13 @@ namespace Ochre.Host.Bridge;
 
 /// <param name="Task">The task this window opened on (reopened from the saved layout, or opened for a task), else null.</param>
 /// <param name="Jump">The jump hotkey opened it: show the "jump to task" picker.</param>
-public sealed record WindowInfo(string? Task, bool Jump);
+/// <param name="Agent">It was opened to show this agent's thread (<c>ochre open-agent</c>, ADR 0024), else null.</param>
+public sealed record WindowInfo(string? Task, bool Jump, WindowOpenAgentEvent? Agent);
+
+/// <summary>Sent to one window: show this agent's thread (ADR 0024).</summary>
+/// <param name="SessionId">The agent's launch id.</param>
+/// <param name="TaskId">Its task, or empty for an agent with no task (shown in Agents).</param>
+public sealed record WindowOpenAgentEvent(string SessionId, string TaskId);
 
 /// <param name="Task">The task the page shows now, or null when it shows none (Today, Board, a module view).</param>
 public sealed record WindowTaskRequest(string? Task);

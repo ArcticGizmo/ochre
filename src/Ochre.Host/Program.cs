@@ -109,6 +109,8 @@ internal static class Program
                 return "ok";
             case "open-task" when argument is not null:
                 return await OpenTask(shell, host, argument).ConfigureAwait(false);
+            case "open-agent" when argument is not null:
+                return await OpenAgent(shell, host, argument).ConfigureAwait(false);
             case "close":
                 shell.CloseWindow();
                 return "ok";
@@ -166,6 +168,23 @@ internal static class Program
         if (id.Length > 64 || host.Tasks.Get(id) is null) return $"error: no task {id}";
         var choice = parts.Length > 1 && parts[1] == "bring" ? OpenTaskChoice.Bring : parts.Length > 1 && parts[1] == "new" ? OpenTaskChoice.New : OpenTaskChoice.Ask;
         var outcome = await shell.OpenTaskAsync(id, choice, null).ConfigureAwait(false);
+        return outcome.ToString().ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// <c>ochre-cli open-agent &lt;id&gt; [--bring|--new]</c>, run by Perch to jump to one of Ochre's agents (ADR 0024).
+    /// The id is a launch id or the Claude id it runs as now; it comes from another program, so only an agent of
+    /// Ochre's is ever shown. Replies as <see cref="OpenTask"/> does.
+    /// </summary>
+    private static async Task<string> OpenAgent(WindowsShell shell, OchreHost host, string argument)
+    {
+        var parts = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var id = parts.Length > 0 ? parts[0] : "";
+        if (host.Sessions.FindAgent(id) is not { } session) return "error: no agent of Ochre's has that id";
+        string taskId;
+        lock (session.Gate) taskId = session.TaskId;
+        var choice = parts.Length > 1 && parts[1] == "bring" ? OpenTaskChoice.Bring : parts.Length > 1 && parts[1] == "new" ? OpenTaskChoice.New : OpenTaskChoice.Ask;
+        var outcome = await shell.OpenAgentAsync(new AgentToOpen(session.Id, taskId), choice).ConfigureAwait(false);
         return outcome.ToString().ToLowerInvariant();
     }
 

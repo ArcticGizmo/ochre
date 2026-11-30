@@ -1,6 +1,6 @@
 # 0024: Perch recognises Ochre's agents and jumps into Ochre
 
-- Status: proposed
+- Status: accepted (2026-11-30; see "Decided")
 - Date: 2026-11-30
 
 ## Context
@@ -50,3 +50,12 @@ The reverse direction is cheap to add after: Ochre already sees Perch-controlled
 - Should Ochre's agents join Perch's jump hotkey and Roost, or sit in their own group that only jumps into Ochre?
 - One file per profile (dev and installed side by side), or only the installed Ochre's?
 - Confirm by running it that current `claude -p` builds write `entrypoint: "sdk-cli"` to the session file, and whether `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` changes that file's status.
+
+## Decided
+
+The user answered on 2026-11-30:
+
+- **Ochre's agents join Perch's jump hotkey, switcher, Roost and waiting count** like terminal sessions, with an Ochre glyph; jumping to one runs `open-agent`.
+- **Every profile writes its own file**, and Perch reads them side by side (`%LOCALAPPDATA%\Ochre\agents.json`, `%LOCALAPPDATA%\Ochre-dev\agents.json`, and any other `Ochre-*` folder), so dev agents are recognised while Ochre is being built. Because a profile's CLI must run under that profile, the file's `host` gains `profile` (empty for the installed one), and Perch sets `OCHRE_PROFILE` to it when it's not empty.
+
+As built in Ochre: the schema, with `status` and `since` pinned down, is in `docs/integrations/agents-json.md`. Status uses Claude's own words (`busy`, `waiting`, `idle`) plus `dormant`. `open-agent` takes `--bring` or `--new`; Perch passes `--bring`, since without either the CLI asks on its console when the window is on another desktop. The `entrypoint` check is left for the Perch session, which needs it before relying on the file.

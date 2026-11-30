@@ -172,6 +172,32 @@ internal sealed class MainWindow : Form, IShellWindow
         return requested;
     }
 
+    private readonly Lock _agentGate = new();
+    private AgentToOpen? _agentRequested;
+    private bool _pageAsked;
+
+    /// <summary>Show an agent's thread (ADR 0024). A page that has loaded is told now; one still loading takes it
+    /// when it asks what to show, so the request can't fall between the two.</summary>
+    public void ShowAgent(AgentToOpen agent)
+    {
+        lock (_agentGate)
+        {
+            if (_pageAsked && _page is not null) _page.NotifyOpenAgent(agent);
+            else _agentRequested = agent;
+        }
+    }
+
+    public AgentToOpen? TakeAgentRequest()
+    {
+        lock (_agentGate)
+        {
+            _pageAsked = true;
+            var agent = _agentRequested;
+            _agentRequested = null;
+            return agent;
+        }
+    }
+
     public CoreWebView2? Core => _page is null ? null : _web.CoreWebView2;
 
     // A test run's windows, and windows reopened on other desktops, shouldn't take focus.

@@ -25,4 +25,8 @@ public sealed class OchrePaths
     public string WebView => Path.Combine(LocalRoot, "webview");
     public string SessionLedger => Path.Combine(LocalRoot, "sessions.json");
     public string WindowLayout => Path.Combine(LocalRoot, "windows.json");
+
+    /// <summary>Ochre's live agents, for other programs to recognise (ADR 0024). Here rather than in the install
+    /// folder, which an update replaces.</summary>
+    public string AgentsFile => Path.Combine(LocalRoot, "agents.json");
 }

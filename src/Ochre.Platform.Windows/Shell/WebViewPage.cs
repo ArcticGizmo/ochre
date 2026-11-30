@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Ochre.Core.Hosting;
 using Ochre.Core.Platform;
@@ -71,6 +72,10 @@ internal sealed class WebViewPage : IDisposable
 
     /// <summary>The jump hotkey brought this window forward: show the "jump to task" picker.</summary>
     public void NotifyJump() => Post("{\"event\":\"window.jump\",\"payload\":{}}");
+
+    /// <summary>Another program asked to show this agent (ADR 0024): open its thread.</summary>
+    public void NotifyOpenAgent(AgentToOpen agent) =>
+        Post($"{{\"event\":\"window.openAgent\",\"payload\":{{\"sessionId\":\"{JsonEncodedText.Encode(agent.SessionId)}\",\"taskId\":\"{JsonEncodedText.Encode(agent.TaskId)}\"}}}}");
 
     /// <summary>Closing the window (or quitting) waits on the page's unsaved files: ask the user what to do with them.</summary>
     public void NotifyCloseRequested(bool quit) => Post($"{{\"event\":\"window.closeRequested\",\"payload\":{{\"quit\":{(quit ? "true" : "false")}}}}}");

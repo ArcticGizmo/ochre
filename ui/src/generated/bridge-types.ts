@@ -969,6 +969,12 @@ export interface WindowCloseRequestedEvent {
 export interface WindowInfo {
   task: string | null;
   jump: boolean;
+  agent: WindowOpenAgentEvent | null;
+}
+
+export interface WindowOpenAgentEvent {
+  sessionId: string;
+  taskId: string;
 }
 
 export interface WindowTaskRequest {
@@ -1128,6 +1134,7 @@ export interface Requests {
 export interface Events {
   'window.shown': Empty;
   'window.jump': Empty;
+  'window.openAgent': WindowOpenAgentEvent;
   'window.closeRequested': WindowCloseRequestedEvent;
   'tasks.changed': TaskChangedEvent;
   'sessions.update': SessionUpdateEvent;

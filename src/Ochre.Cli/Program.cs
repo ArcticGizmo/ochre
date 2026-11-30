@@ -17,9 +17,12 @@ internal static class Program
             [] or ["help"] or ["-h"] or ["--help"] => Usage(Console.Out, 0),
             ["status"] => Status(profile),
             ["open"] => Open(profile),
-            ["open", var task] => OpenTask(profile, task, null),
-            ["open", var task, "--bring"] => OpenTask(profile, task, "bring"),
-            ["open", var task, "--new"] => OpenTask(profile, task, "new"),
+            ["open", var task] => OpenIn(profile, "open-task", task, task, null),
+            ["open", var task, "--bring"] => OpenIn(profile, "open-task", task, task, "bring"),
+            ["open", var task, "--new"] => OpenIn(profile, "open-task", task, task, "new"),
+            ["open-agent", var agent] => OpenIn(profile, "open-agent", agent, "That agent", null),
+            ["open-agent", var agent, "--bring"] => OpenIn(profile, "open-agent", agent, "That agent", "bring"),
+            ["open-agent", var agent, "--new"] => OpenIn(profile, "open-agent", agent, "That agent", "new"),
             ["close"] => Send(profile, "close", null),
             ["quit"] => Quit(profile),
             ["dev", "eval", var script] => Send(profile, "dev-eval", script, print: true),
@@ -61,7 +64,10 @@ internal static class Program
                                      show a task, e.g. T-0042, in a window on this desktop; if only a window on
                                      another desktop shows it, --bring moves that window here and --new opens
                                      another here (asked when neither is given)
-              close                  close every window; Ochre keeps running in the tray
+              open-agent <id> [--bring|--new]
+                                     show one of Ochre's agents, by its id or the Claude session id it runs as:
+                                     its task's window, or Agents for one with no task (for Perch; see agents.json)
+              close                 close every window; Ochre keeps running in the tray
               quit                   quit Ochre and wait for it to exit
 
             Dev builds of Ochre also accept:
@@ -105,7 +111,8 @@ internal static class Program
         return 0;
     }
 
-    private static int OpenTask(OchreProfile profile, string task, string? choice)
+    // A task (open-task) or an agent (open-agent); <paramref name="what"/> names it in the question.
+    private static int OpenIn(OchreProfile profile, string command, string id, string what, string? choice)
     {
         if (!InstanceChannel.IsRunning(profile))
         {
@@ -123,16 +130,16 @@ internal static class Program
             }
         }
 
-        var reply = InstanceChannel.Send(profile, "open-task", choice is null ? task : $"{task} {choice}", TimeSpan.FromSeconds(30));
+        var reply = InstanceChannel.Send(profile, command, choice is null ? id : $"{id} {choice}", TimeSpan.FromSeconds(30));
         if (reply != "elsewhere") return Report(reply, print: true);
 
         // Never switch desktops for the user, and never pick for them: ask, or say how to choose.
         if (Console.IsInputRedirected)
         {
-            Console.Error.WriteLine($"{task} is open in a window on another desktop. Run again with --bring to move that window here, or --new to open another window here.");
+            Console.Error.WriteLine($"{what} is open in a window on another desktop. Run again with --bring to move that window here, or --new to open another window here.");
             return 1;
         }
-        Console.Write($"{task} is open in a window on another desktop. [b] bring that window here, [n] open another window here, anything else cancels: ");
+        Console.Write($"{what} is open in a window on another desktop. [b] bring that window here, [n] open another window here, anything else cancels: ");
         var answer = Console.ReadLine()?.Trim().ToLowerInvariant();
         var picked = answer is "b" or "bring" ? "bring" : answer is "n" or "new" ? "new" : null;
         if (picked is null)
@@ -140,7 +147,7 @@ internal static class Program
             Console.WriteLine("cancelled");
             return 0;
         }
-        return Report(InstanceChannel.Send(profile, "open-task", $"{task} {picked}", TimeSpan.FromSeconds(30)), print: true);
+        return Report(InstanceChannel.Send(profile, command, $"{id} {picked}", TimeSpan.FromSeconds(30)), print: true);
     }
 
     private static bool StartHost(string? argument)

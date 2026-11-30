@@ -75,6 +75,8 @@ public static class BridgeContract
         new("window.shown", typeof(Empty)),
         // Sent to one window: the jump hotkey brought it forward, so show the "jump to task" picker.
         new("window.jump", typeof(Empty)),
+        // Sent to one window: another program (Perch, through `ochre open-agent`) asked to show this agent's thread.
+        new("window.openAgent", typeof(WindowOpenAgentEvent)),
         // Sent to one window: closing it (or quitting) waits for the user to save or discard its unsaved files.
         new("window.closeRequested", typeof(WindowCloseRequestedEvent)),
         new("tasks.changed", typeof(TaskChangedEvent)),

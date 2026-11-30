@@ -127,7 +127,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     );
   if (!task) return <p className="empty">Loading...</p>;
   if (openSession)
-    return <SessionView key={openSession} id={openSession} backLabel={task.id} parkNote={task.park?.note ?? null} onBack={() => onOpenSession(null)} onError={onError} />;
+    return <SessionView key={openSession} id={openSession} parkNote={task.park?.note ?? null} onError={onError} />;
 
   const update = (fields: { title?: string; repos?: string[] }) => run(request('tasks.update', { id, title: fields.title ?? null, repos: fields.repos ?? null }));
 

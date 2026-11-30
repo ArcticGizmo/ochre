@@ -147,16 +147,14 @@ export function ThreadItems({
 
 interface Props {
   id: string;
-  /** Where the back button returns to, e.g. the task id or "Today". */
-  backLabel: string;
   /** The task's park note; this agent's line from it is shown above the composer while it's dormant. */
   parkNote: string | null;
-  onBack: () => void;
   onError: (message: string) => void;
 }
 
 /** The thread of one controlled session: messages, tool cards, prompts that need an answer, and a composer. */
-export function SessionView({ id, backLabel, parkNote, onBack, onError }: Props) {
+// The way back is the title bar's ←, the same from every view, so the thread has no link of its own.
+export function SessionView({ id, parkNote, onError }: Props) {
   const { header, items, turnActive, gone } = useSessionThread(id, onError);
   const [confirmStop, setConfirmStop] = useState(false);
 
@@ -165,9 +163,6 @@ export function SessionView({ id, backLabel, parkNote, onBack, onError }: Props)
   if (gone) {
     return (
       <div className="session">
-        <button className="link back" onClick={onBack}>
-          ← {backLabel}
-        </button>
         <p className="empty">Ochre doesn't know this agent. It may belong to a task that was deleted.</p>
       </div>
     );
@@ -182,9 +177,6 @@ export function SessionView({ id, backLabel, parkNote, onBack, onError }: Props)
   return (
     <div className="session">
       <header className="session-header">
-        <button className="link back" onClick={onBack}>
-          ← {backLabel}
-        </button>
         <span className="session-title">{observed ? sessionName(header) : (header.role ?? 'Agent')}</span>
         <span className={`status status-${status}`}>
           <span className="dot" />

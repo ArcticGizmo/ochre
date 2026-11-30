@@ -14,6 +14,7 @@ How Ochre's UI should behave. Follow these when building any view; propose a cha
 
 - Filter groups show their count, e.g. "Active (3)", so you can see where work sits without clicking.
 - Lists that can grow have a search box.
+- **One way back.** The title bar's ← and → (Alt+←/→, the mouse's side buttons) step through the places a window has been: a view and what it shows. Views don't add their own back links.
 - Work that moves through states can be shown as a board (columns per state, e.g. Backlog / Active / Parked / Done) as well as a list.
 
 ## Detail views

@@ -128,7 +128,30 @@ code {
 .main-nav {
   display: flex;
   gap: 4px;
-  margin-left: 12px;
+  margin-left: 4px;
+}
+
+/* Back and forward, straight after the mark as in a browser. */
+.history-nav {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 8px;
+}
+
+.history-nav button {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+}
+
+.history-nav button:disabled {
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: default;
 }
 
 .nav {

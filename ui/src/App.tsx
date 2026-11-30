@@ -16,6 +16,7 @@ import { TaskView } from './tasks/TaskView';
 import { Today } from './tasks/Today';
 import { UpdateBadge } from './updates/Updates';
 import { CloseGuard } from './windows/CloseGuard';
+import { useHistory } from './windows/useHistory';
 import { useOpenInWindow } from './windows/useOpenInWindow';
 
 // The kernel's views; modules add theirs after these (ADR 0012).
@@ -29,6 +30,14 @@ const kernelViews: { key: string; label: string; Badge?: ComponentType }[] = [
 interface Thread {
   sessionId: string;
   parkNote: string | null;
+}
+
+interface Here {
+  view: string;
+  selected: string | null;
+  taskThread: string | null;
+  thread: Thread | null;
+  param: string | null;
 }
 
 function useWindowFocus(): boolean {
@@ -216,6 +225,67 @@ export function App() {
     return () => window.removeEventListener('keydown', key);
   }, [GoToFile]);
 
+  // Where this window is, for back and forward: the view and what it shows. Nothing else (scroll, folds, filters).
+  const here: Here = {
+    view,
+    selected: view === 'tasks' ? selected : null,
+    taskThread: view === 'tasks' ? taskThread : null,
+    thread: view === 'today' ? thread : null,
+    param: viewParams[view] ?? null,
+  };
+  const isModuleView = modules.some((m) => m.view?.key === view);
+  const taskIds = useRef(new Set<string>());
+  taskIds.current = new Set(tasks.map((t) => t.id));
+  const history = useHistory<Here>(
+    {
+      key: JSON.stringify([here.view, here.selected, here.taskThread, here.thread?.sessionId ?? null, here.param]),
+      value: here,
+      // A list with nothing picked yet, or a module view before it has said what it shows.
+      empty: (view === 'tasks' && !selected) || (isModuleView && here.param === null),
+      alive: () => !here.selected || taskIds.current.has(here.selected),
+    },
+    useCallback(
+      (p: Here) => {
+        setView(p.view);
+        if (p.view === 'tasks') {
+          setSelected(p.selected);
+          setTaskThread(p.taskThread);
+        }
+        if (p.view === 'today') setThread(p.thread);
+        setParam(p.view, p.param);
+      },
+      [setParam],
+    ),
+  );
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  useEffect(() => {
+    // Alt+arrows as in a browser (and VS Code); a focused terminal keeps them for the shell.
+    const key = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      if (e.target instanceof Element && e.target.closest('.xterm')) return;
+      e.preventDefault();
+      if (e.key === 'ArrowLeft') historyRef.current.back();
+      else historyRef.current.forward();
+    };
+    // The mouse's side buttons; mousedown is cancelled too so the webview doesn't navigate the page itself.
+    const side = (e: MouseEvent) => {
+      if (e.button !== 3 && e.button !== 4) return;
+      e.preventDefault();
+      if (e.type !== 'mouseup') return;
+      if (e.button === 3) historyRef.current.back();
+      else historyRef.current.forward();
+    };
+    window.addEventListener('keydown', key);
+    window.addEventListener('mousedown', side);
+    window.addEventListener('mouseup', side);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('mousedown', side);
+      window.removeEventListener('mouseup', side);
+    };
+  }, []);
+
   const moduleView = modules.find((m) => m.view?.key === view)?.view;
   const taskSections = modules.flatMap((m) => (m.TaskSection ? [{ id: m.id, Section: m.TaskSection }] : []));
   const agentsActions = modules.flatMap((m) => (m.AgentsAction ? [{ id: m.id, Section: m.AgentsAction }] : []));
@@ -228,7 +298,7 @@ export function App() {
     body = (
       <main className="content">
         {thread ? (
-          <SessionView key={thread.sessionId} id={thread.sessionId} backLabel="Today" parkNote={thread.parkNote} onBack={() => setThread(null)} onError={setError} />
+          <SessionView key={thread.sessionId} id={thread.sessionId} parkNote={thread.parkNote} onError={setError} />
         ) : (
           <Today
             tasks={tasks}
@@ -299,6 +369,14 @@ export function App() {
   }
 
   const views: { key: string; label: string; Badge?: ComponentType }[] = [...kernelViews, ...modules.flatMap((m) => (m.view ? [m.view] : []))];
+  const describe = (p: Here) => {
+    if (p.view === 'tasks' && p.selected) {
+      const title = tasks.find((t) => t.id === p.selected)?.title;
+      return p.taskThread ? `an agent on ${p.selected}` : `${p.selected}${title ? ` ${title}` : ''}`;
+    }
+    if (p.view === 'today' && p.thread) return 'an agent on Today';
+    return views.find((v) => v.key === p.view)?.label ?? p.view;
+  };
 
   return (
     <div className="app">
@@ -308,6 +386,18 @@ export function App() {
           Ochre
         </span>
         {info?.profile && <span className="profile">{info.profile}</span>}
+        <span className="history-nav">
+          <button className="link icon-only" aria-label="Back" title={history.previous ? `Back to ${describe(history.previous.value)} (Alt+←)` : 'Back (Alt+←)'} disabled={!history.previous} onClick={history.back}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M13 8H3M7 4L3 8l4 4" />
+            </svg>
+          </button>
+          <button className="link icon-only" aria-label="Forward" title={history.next ? `Forward to ${describe(history.next.value)} (Alt+→)` : 'Forward (Alt+→)'} disabled={!history.next} onClick={history.forward}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </button>
+        </span>
         <nav className="main-nav" aria-label="Main">
           {views.map(({ key, label, Badge }) => (
             <button key={key} className={view === key ? 'nav on' : 'nav'} aria-current={view === key ? 'page' : undefined} onClick={() => show(key)}>

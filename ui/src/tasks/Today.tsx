@@ -1,7 +1,6 @@
 import { request, type SessionSummary, type TaskListItem } from '../bridge';
 import type { FolderStatuses } from '../modules';
 import { PathText } from '../PathText';
-import { OutsideSessions } from '../sessions/OutsideSessions';
 import { FolderStatus } from '../worktrees/TaskFolders';
 import { agentStatus, agentWord, byActivity, ParkNote, sessionName, StatePill, when } from './present';
 
@@ -11,13 +10,12 @@ interface Props {
   folderStatuses: FolderStatuses;
   onOpenTask: (id: string) => void;
   onOpenAgent: (sessionId: string, task: TaskListItem) => void;
-  onOpenSession: (sessionId: string) => void;
   onNew: () => void;
   onError: (message: string) => void;
 }
 
 /** The morning view: every Active and Parked task, with where you left off and one click back into each agent. */
-export function Today({ tasks, live, folderStatuses, onOpenTask, onOpenAgent, onOpenSession, onNew, onError }: Props) {
+export function Today({ tasks, live, folderStatuses, onOpenTask, onOpenAgent, onNew, onError }: Props) {
   const shown = tasks.filter((t) => t.state === 'active' || t.state === 'parked').sort(byActivity);
   const active = shown.filter((t) => t.state === 'active').length;
 
@@ -153,8 +151,6 @@ export function Today({ tasks, live, folderStatuses, onOpenTask, onOpenAgent, on
           )}
         </article>
       ))}
-
-      <OutsideSessions live={live} tasks={tasks} onOpen={onOpenSession} onError={onError} />
     </div>
   );
 }

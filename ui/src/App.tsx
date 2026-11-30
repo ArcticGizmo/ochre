@@ -4,11 +4,13 @@ import { Inbox, InboxBadge } from './attention/Inbox';
 import { attentionNow } from './attention/useAttention';
 import { on, request, type AppInfo, type TaskListItem } from './bridge';
 import { runningModules, type AppContext } from './modules';
+import { AgentsBadge, AgentsView } from './sessions/AgentsView';
 import { FileLinks } from './sessions/fileLinks';
 import { SessionView } from './sessions/SessionView';
 import { SettingsDialog } from './SettingsDialog';
 import { useSessions } from './sessions/useSessions';
 import { JumpDialog } from './tasks/JumpDialog';
+import { sessionName } from './tasks/present';
 import { NewTaskDialog } from './tasks/NewTaskDialog';
 import { TaskBoard } from './tasks/TaskBoard';
 import { TaskList } from './tasks/TaskList';
@@ -24,6 +26,7 @@ const kernelViews: { key: string; label: string; Badge?: ComponentType }[] = [
   { key: 'today', label: 'Today' },
   { key: 'tasks', label: 'Tasks' },
   { key: 'board', label: 'Board' },
+  { key: 'agents', label: 'Agents', Badge: AgentsBadge },
   { key: 'inbox', label: 'Inbox', Badge: InboxBadge },
 ];
 
@@ -37,6 +40,7 @@ interface Here {
   selected: string | null;
   taskThread: string | null;
   thread: Thread | null;
+  agentThread: string | null;
   param: string | null;
 }
 
@@ -67,6 +71,8 @@ export function App() {
   // An agent's thread shown in place of the selected task (Tasks), or in place of Today (Today).
   const [taskThread, setTaskThread] = useState<string | null>(null);
   const [thread, setThread] = useState<Thread | null>(null);
+  // An agent's thread shown in the Agents view.
+  const [agentThread, setAgentThread] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [jumping, setJumping] = useState(false);
@@ -112,7 +118,7 @@ export function App() {
   // grid) reports its own list, tagged with its key so a list left behind by a view no longer showing is ignored.
   const focused = useWindowFocus();
   const [moduleViewing, setModuleViewing] = useState<{ view: string; ids: string[] }>({ view: '', ids: [] });
-  const viewedSession = view === 'today' ? (thread?.sessionId ?? null) : view === 'tasks' ? taskThread : null;
+  const viewedSession = view === 'today' ? (thread?.sessionId ?? null) : view === 'tasks' ? taskThread : view === 'agents' ? agentThread : null;
   const viewedKey = moduleViewing.view === view ? moduleViewing.ids.join(',') : (viewedSession ?? '');
   useEffect(() => {
     request('attention.viewing', { focused, inbox: view === 'inbox', sessionIds: viewedKey ? viewedKey.split(',') : [] }).catch(() => {});
@@ -131,15 +137,15 @@ export function App() {
     setTaskThread(null);
   }, []);
 
-  // A thread opens beside its task, or on Today for a session no task has.
+  // A thread opens beside its task, or in Agents for a session no task has.
   const openThread = useCallback((sessionId: string, taskId: string) => {
     if (taskId) {
       setView('tasks');
       setSelected(taskId);
       setTaskThread(sessionId);
     } else {
-      setView('today');
-      setThread({ sessionId, parkNote: null });
+      setView('agents');
+      setAgentThread(sessionId);
     }
   }, []);
 
@@ -179,8 +185,9 @@ export function App() {
 
   const show = (v: string) => {
     setView(v);
-    // Today's tab always lands on Today itself, not on a thread left open there.
+    // Today's and Agents' tabs always land on the view itself, not on a thread left open there.
     if (v === 'today') setThread(null);
+    if (v === 'agents') setAgentThread(null);
   };
 
   const setParam = useCallback((key: string, param: string | null) => setViewParams((p) => ({ ...p, [key]: param })), []);
@@ -232,6 +239,7 @@ export function App() {
     selected: view === 'tasks' ? selected : null,
     taskThread: view === 'tasks' ? taskThread : null,
     thread: view === 'today' ? thread : null,
+    agentThread: view === 'agents' ? agentThread : null,
     param: viewParams[view] ?? null,
   };
   const isModuleView = modules.some((m) => m.view?.key === view);
@@ -239,7 +247,7 @@ export function App() {
   taskIds.current = new Set(tasks.map((t) => t.id));
   const history = useHistory<Here>(
     {
-      key: JSON.stringify([here.view, here.selected, here.taskThread, here.thread?.sessionId ?? null, here.param]),
+      key: JSON.stringify([here.view, here.selected, here.taskThread, here.thread?.sessionId ?? null, here.agentThread, here.param]),
       value: here,
       // A list with nothing picked yet, or a module view before it has said what it shows.
       empty: (view === 'tasks' && !selected) || (isModuleView && here.param === null),
@@ -253,6 +261,7 @@ export function App() {
           setTaskThread(p.taskThread);
         }
         if (p.view === 'today') setThread(p.thread);
+        if (p.view === 'agents') setAgentThread(p.agentThread);
         setParam(p.view, p.param);
       },
       [setParam],
@@ -307,17 +316,22 @@ export function App() {
             folderStatuses={folderStatuses}
             onOpenTask={openTask}
             onOpenAgent={(sessionId, task) => setThread({ sessionId, parkNote: task.parkNote })}
-            onOpenSession={(sessionId) => setThread({ sessionId, parkNote: null })}
             onNew={() => setCreating(true)}
             onError={setError}
           />
         )}
       </main>
     );
+  } else if (view === 'agents') {
+    body = (
+      <main className="content">
+        <AgentsView tasks={tasks} thread={agentThread} onOpenThread={setAgentThread} onOpenTask={openTask} onError={setError} />
+      </main>
+    );
   } else if (view === 'inbox') {
     body = (
       <main className="content">
-        <Inbox tasks={tasks} onOpenTask={openTask} onOpenThread={openThread} onShowOutside={() => show('today')} />
+        <Inbox tasks={tasks} onOpenTask={openTask} onOpenThread={openThread} onShowOutside={() => show('agents')} />
       </main>
     );
   } else if (view === 'board') {
@@ -376,6 +390,10 @@ export function App() {
       return p.taskThread ? `an agent on ${p.selected}` : `${p.selected}${title ? ` ${title}` : ''}`;
     }
     if (p.view === 'today' && p.thread) return 'an agent on Today';
+    if (p.view === 'agents' && p.agentThread) {
+      const s = live.find((l) => l.id === p.agentThread);
+      return s ? `${sessionName(s)} in Agents` : 'an agent in Agents';
+    }
     return views.find((v) => v.key === p.view)?.label ?? p.view;
   };
 

@@ -1365,6 +1365,129 @@ button.agent-chip:hover {
   font-weight: 600;
 }
 
+/* The Agents view (ui/src/sessions/AgentsView.tsx): every agent, grouped by task or status. */
+.agents-view {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.agents-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.agents-head h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.agents-search {
+  width: 240px;
+  max-width: 100%;
+}
+
+.agents-grouping {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agents-group {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.agents-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.agents-group-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.agents-count {
+  margin-left: auto;
+}
+
+.agents-note {
+  margin: 8px 16px 0;
+}
+
+button.link.agents-task {
+  padding: 0;
+  font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--accent-text);
+}
+
+.agents-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 9px 16px;
+}
+
+.agents-group li + li {
+  border-top: 1px solid var(--line);
+}
+
+.agents-row .status {
+  min-width: 92px;
+}
+
+button.link.agents-name {
+  min-width: 110px;
+  padding: 0;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+}
+
+button.link.agents-name:hover {
+  color: var(--accent-text);
+}
+
+.agents-activity {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.agents-row .path {
+  max-width: 260px;
+}
+
+.new-agent-other {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.new-agent-other input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* An agent's name renames it when clicked (ADR 0023). */
 button.rename-title {
   all: unset;

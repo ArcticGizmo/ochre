@@ -45,11 +45,6 @@ export interface ModuleView {
 export interface TaskSectionProps {
   task: TaskDetail;
   ctx: AppContext;
-  /**
-   * The heading to draw in place of the block's own, when a `{#id}` heading in the task file places it (ADR 0016):
-   * it carries the user's name for the block and its markers.
-   */
-  heading?: ReactNode;
 }
 
 /** A folder the task works in: one of its repos or worktrees. */
@@ -69,12 +64,8 @@ export type FolderStatuses = { id: string; Status: ComponentType<FolderStatusPro
 export interface ModuleUi {
   id: string;
   view?: ModuleView;
-  /** A block on the task page, below Agents unless the task file places it. */
+  /** A block on the task page, always after Agents (ADR 0021). */
   TaskSection?: ComponentType<TaskSectionProps>;
-  /** The marker that places `TaskSection` (`{#terminals}`); the module's id when absent. */
-  taskSectionId?: string;
-  /** Its name in Add a section, and the heading a new placement gets. */
-  taskSectionTitle?: string;
   /** Drawn beside the Agents heading on a task (e.g. a button that shows them in a grid). */
   AgentsAction?: ComponentType<TaskSectionProps>;
   /** Drawn after each of a task's folders, on the task and on Today (e.g. its branch and changes). */

@@ -79,6 +79,8 @@ public sealed partial class TaskDocument
         if (id is not null)
         {
             if (!SectionId().IsMatch(id)) throw new TaskEditException($"\"{id}\" isn't a valid section id.");
+            // Ochre's blocks always show in their own place on the page (ADR 0021), so a heading can't place one.
+            if (!ReservedIds.Contains(id)) throw new TaskEditException("Ochre's own blocks always show in their place; add a section with a name instead.");
             var taken = id switch
             {
                 "description" => spans.Any(s => s.Kind == TaskSectionKind.Description),

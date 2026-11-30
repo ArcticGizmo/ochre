@@ -3,7 +3,7 @@ import { on, request, type PlanItemDto, type TaskDetail, type TaskSectionDto, ty
 import { ConfirmDialog, Dialog } from '../Dialog';
 import { renderMarkdown } from '../markdown';
 import { Menu, type MenuItem } from '../Menu';
-import { AddSectionDialog, type BlockChoice } from './AddSectionDialog';
+import { AddSectionDialog } from './AddSectionDialog';
 import { PathText } from '../PathText';
 import { SessionView } from '../sessions/SessionView';
 import { StartAgentDialog } from '../sessions/StartAgentDialog';
@@ -14,18 +14,15 @@ import type { AppContext, FolderStatuses, TaskSectionProps } from '../modules';
 import { TaskFolders } from '../worktrees/TaskFolders';
 import { AddRepoDialog } from '../worktrees/AddRepoDialog';
 import { agentStatus, agentWord, ParkNote, sessionName, stateLabel, states, when } from './present';
-import { chipsFor, FreeSection, SectionHeading, SectionShell, type SplitPart } from './sections';
+import { chipsFor, FreeSection, SectionShell, type SplitPart } from './sections';
 
 interface Props {
   id: string;
   /** The agent whose thread this window shows in place of the task; per window, so two windows can differ. */
   openSession: string | null;
   onOpenSession: (sessionId: string | null) => void;
-  /**
-   * Blocks the running modules add to the task (ADR 0012), each placed by a `{#blockId}` heading in the task file
-   * (ADR 0016), else in its default place after Agents.
-   */
-  sections: { id: string; blockId: string; title: string; Section: ComponentType<TaskSectionProps> }[];
+  /** Blocks the running modules add to the task (ADR 0012), always after Agents (ADR 0021). */
+  sections: { id: string; Section: ComponentType<TaskSectionProps> }[];
   /** What the running modules add beside the Agents heading. */
   agentsActions: { id: string; Section: ComponentType<TaskSectionProps> }[];
   /** What the running modules show beside each repo and worktree. */
@@ -152,24 +149,21 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   const removeMarker = (name: string) => run(request('tasks.removeDuplicateMarker', { id, name }));
   const tick = async (name: string, index: number, done: boolean) => setTask(await request('tasks.setChecklistItem', { id, name, index, done }));
 
-  /**
-   * The headed sections drawn among the others, in file order: what Move up and Move down step past. The description
-   * is pinned at the top and the log lives in the task's ⋯ menu, so neither is one of them.
-   */
+  /** The user's own named sections, in file order: the only ones Move up and Move down step past (ADR 0021). */
   function movable(): TaskSectionDto[] {
     if (!task) return [];
-    return task.sections.filter((x) => x.name !== '' && x.kind !== 'description' && x.kind !== 'log' && !(x.kind === 'block' && !x.body && !blocks.some((b) => b.id === x.id)));
+    return task.sections.filter((x) => x.kind === 'free' && x.name !== '');
   }
 
   /**
-   * The ⋯ menu of a section in the file (docs/design/task-sections/Manage). Rename… is added by the heading. Only
-   * the user's own sections can be removed: the plan, the description and Ochre's blocks stay.
+   * The ⋯ menu of a section in the file (docs/design/task-sections/Manage). Rename… is added by the heading. The
+   * description and the plan keep their place and their name; only the user's own sections move and can be removed.
    */
   function menuFor(s: TaskSectionDto): MenuItem[] {
     if (!task) return [];
     const folded = s.classes.includes('collapsed');
     const fold: MenuItem = { key: 'fold', label: 'Start folded', current: folded, onSelect: () => setSectionClass(s.name, 'collapsed', !folded) };
-    if (s.kind === 'description') return [fold];
+    if (s.kind !== 'free') return [fold];
     const order = movable();
     const at = order.indexOf(s);
     const items: MenuItem[] = [
@@ -177,17 +171,10 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
       { key: 'down', label: 'Move down', disabled: at < 0 || at >= order.length - 1, onSelect: () => moveSection(s.name, 1) },
       { ...fold, separatorBefore: true },
     ];
-    if (s.kind === 'free') {
-      const checklist = s.classes.includes('checklist');
-      items.push({ key: 'checklist', label: 'Checklist', current: checklist, onSelect: () => setSectionClass(s.name, 'checklist', !checklist) });
-    }
     if (s.duplicate) items.push({ key: 'marker', label: 'Remove the second marker', onSelect: () => removeMarker(s.name) });
-    if (s.kind === 'free') items.push({ key: 'remove', label: 'Remove…', danger: true, separatorBefore: true, onSelect: () => setRemovingSection(s) });
+    items.push({ key: 'remove', label: 'Remove…', danger: true, separatorBefore: true, onSelect: () => setRemovingSection(s) });
     return items;
   }
-
-  /** The heading row's controls for a section in the file: its menu and rename. */
-  const headFor = (s: TaskSectionDto) => ({ menu: menuFor(s), onRename: (newName: string) => renameSection(s.name, newName) });
 
   function chooseState(s: TaskStateDto) {
     if (!task || s === task.state) return;
@@ -197,24 +184,14 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     else void run(request('tasks.setState', { id, state: s }));
   }
 
-  // Live blocks, in their default order. A `{#id}` heading in the file places one there and names it; the rest show
-  // just before the log, as the page always laid them out.
-  // `placed` is the section whose marker puts the block there, or null in its default place (no menu: nothing in
-  // the file to rename or move).
-  type Block = { id: string; label: string; render: (placed: TaskSectionDto | null) => ReactNode };
-  const shell = (placed: TaskSectionDto | null, label: string) => ({
-    title: placed?.name ?? label,
-    chips: placed ? chipsFor(placed, true) : [],
-    collapsed: placed?.classes.includes('collapsed') ?? false,
-    ...(placed ? headFor(placed) : {}),
-  });
+  // Ochre's live blocks, always in this order straight after the plan (ADR 0021).
+  type Block = { id: string; render: () => ReactNode };
   const blocks: Block[] = [
     {
       id: 'repos',
-      label: 'Repos',
-      render: (placed) => (
+      render: () => (
         <SectionShell
-          {...shell(placed, 'Repos')}
+          title="Repos"
           actions={
             <button className="link icon-only head-end" aria-label="Add a repo" title="Add a repo" onClick={() => setAddingRepo(true)}>
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
@@ -229,10 +206,9 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     },
     {
       id: 'agents',
-      label: 'Agents',
-      render: (placed) => (
+      render: () => (
         <SectionShell
-          {...shell(placed, 'Agents')}
+          title="Agents"
           actions={agentsActions.map(({ id: moduleId, Section }) => (
             <Section key={moduleId} task={task} ctx={ctx} />
           ))}
@@ -274,19 +250,15 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         </SectionShell>
       ),
     },
-    ...sections.map(({ id: moduleId, blockId, title, Section }) => ({
-      id: blockId,
-      label: title,
-      render: (placed: TaskSectionDto | null) => (
-        <Section key={moduleId} task={task} ctx={ctx} heading={placed ? <SectionHeading title={placed.name} chips={chipsFor(placed, true)} {...headFor(placed)} /> : undefined} />
-      ),
+    ...sections.map(({ id: moduleId, Section }) => ({
+      id: moduleId,
+      render: () => <Section key={moduleId} task={task} ctx={ctx} />,
     })),
     {
       id: 'links',
-      label: 'Links',
-      render: (placed) =>
-        (placed !== null || task.links.length > 0) && (
-          <SectionShell {...shell(placed, 'Links')}>
+      render: () =>
+        task.links.length > 0 && (
+          <SectionShell title="Links">
             {task.links.length === 0 ? (
               <p className="empty">No links.</p>
             ) : (
@@ -304,14 +276,9 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     },
   ];
 
-  // The plan keeps its name and, like the description, carries no marker chip: it's on every task.
-  const plan = (s: TaskSectionDto | null) => (
-    <SectionShell
-      title={s?.name ?? 'Plan'}
-      chips={s ? chipsFor(s, true).filter((c) => c !== 'plan') : []}
-      collapsed={s?.classes.includes('collapsed') ?? false}
-      menu={s ? menuFor(s) : undefined}
-    >
+  // A task with no plan section yet still shows one: adding a step writes it.
+  const planCard = (s: TaskSectionDto | null) => (
+    <SectionShell title={s?.name ?? 'Plan'} chips={s ? chipsFor(s) : []} collapsed={s?.classes.includes('collapsed') ?? false} menu={s ? menuFor(s) : undefined}>
       {task.planText && <div className="markdown plan-text" dangerouslySetInnerHTML={{ __html: renderMarkdown(task.planText) }} />}
       <Plan
         items={task.plan}
@@ -322,17 +289,6 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
     </SectionShell>
   );
 
-  /** What Add a section can place: the plan and every block, with the ones already placed turned off. */
-  function blockChoices(): BlockChoice[] {
-    if (!task) return [];
-    const placed = new Set(task.sections.flatMap((s) => (s.kind === 'block' && s.id ? [s.id] : [])));
-    const plan = task.sections.find((s) => s.kind === 'plan');
-    return [
-      { id: 'plan', label: 'Plan', taken: plan ? `already on the page as “${plan.name}”` : undefined },
-      ...blocks.map((b) => (placed.has(b.id) ? { id: b.id, label: b.label, taken: 'already placed' } : { id: b.id, label: b.label, note: 'now in its default place' })),
-    ];
-  }
-
   // Saving a description the task doesn't have yet adds it, with its text, at the top of the file.
   const description = task.sections.find((s) => s.kind === 'description') ?? null;
   const saveDescription = async (text: string, expected: string | null) => {
@@ -341,12 +297,11 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   };
 
   /**
-   * The task's sections (ADR 0016): the description first, then the rest in file order, with Ochre's unplaced blocks
-   * straight after the plan. The log isn't drawn here; it opens from the task's ⋯ menu.
+   * The task's sections (ADR 0021): the description, the plan and Ochre's blocks always first and in that order,
+   * wherever the file keeps them, then the user's own sections in file order. The log opens from the ⋯ menu.
    */
   function body() {
     if (!task) return null;
-    const placed = new Set(task.sections.flatMap((s) => (s.kind === 'block' && s.id ? [s.id] : [])));
     const out: ReactNode[] = [
       <FreeSection
         key="description"
@@ -359,42 +314,31 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         editOnClick={{ emptyLabel: 'Click to add a description' }}
         headingShift={1}
       />,
+      <Fragment key="plan">{planCard(task.sections.find((s) => s.kind === 'plan') ?? null)}</Fragment>,
+      ...blocks.map((b) => <Fragment key={`block:${b.id}`}>{b.render()}</Fragment>),
     ];
-    // A task with no plan still offers one where adding a step will put it: at the top.
-    let planShown = task.sections.some((s) => s.kind === 'plan');
-    const showPlan = (s: TaskSectionDto | null, key: string) => {
-      planShown = true;
-      out.push(<Fragment key={key}>{plan(s)}</Fragment>);
-      for (const b of blocks) if (!placed.has(b.id)) out.push(<Fragment key={`block:${b.id}`}>{b.render(null)}</Fragment>);
-    };
 
     task.sections.forEach((s, i) => {
-      const key = `${i}:${s.name}`;
-      if (s.kind === 'description' || s.kind === 'log') return;
-      if (!planShown && s.name !== '') showPlan(null, 'plan:new');
-      if (s.kind === 'plan') return showPlan(s, key);
-      const block = s.kind === 'block' ? blocks.find((b) => b.id === s.id) : undefined;
-      if (block) return out.push(<Fragment key={key}>{block.render(s)}</Fragment>);
-      // A marker for a block that isn't here (its module is off) places nothing; text under it still shows.
+      if (s.kind === 'description' || s.kind === 'plan' || s.kind === 'log') return;
+      // A heading that placed one of Ochre's blocks before ADR 0021 places nothing; text under it still shows.
       if (s.kind === 'block' && !s.body) return;
       const free = s.kind === 'free';
       out.push(
         <FreeSection
-          key={key}
+          key={`${i}:${s.name}`}
           section={s}
-          chips={chipsFor(s, false)}
+          chips={chipsFor(s)}
           agentChanged={task.agentChangedNotes && s.name.trim().toLowerCase() === 'notes'}
           onSave={free ? (text, expected) => setText(s.name, text, expected) : undefined}
           onSplit={free ? (before, parts, expected) => split(s.name, before, parts, expected) : undefined}
-          menu={s.name !== '' ? menuFor(s) : undefined}
-          onRename={(newName) => renameSection(s.name, newName)}
+          menu={free && s.name !== '' ? menuFor(s) : undefined}
+          onRename={free ? (newName) => renameSection(s.name, newName) : undefined}
           onTick={free ? (index, done) => tick(s.name, index, done) : undefined}
           onRemoveMarker={s.duplicate ? () => removeMarker(s.name) : undefined}
           startEditing={free && editNext !== null && editNext.toLowerCase() === s.name.trim().toLowerCase()}
         />,
       );
     });
-    if (!planShown) showPlan(null, 'plan:new');
     return out;
   }
 
@@ -551,12 +495,11 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
       </button>
       <AddSectionDialog
         open={addingSection}
-        blocks={blockChoices()}
         onClose={() => setAddingSection(false)}
-        onAdd={async (n) => {
-          setTask(await request('tasks.addSection', { id, name: n.name, sectionId: n.sectionId, classes: n.classes, after: lastOnPage, text: null }));
+        onAdd={async (name) => {
+          setTask(await request('tasks.addSection', { id, name, sectionId: null, classes: null, after: lastOnPage, text: null }));
           setAddingSection(false);
-          if (!n.sectionId) setEditNext(n.name);
+          setEditNext(name);
         }}
       />
       <ConfirmDialog
@@ -608,7 +551,6 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         onAdd={async (path) => setTask(await request('tasks.update', { id, title: null, repos: [...task.repos, path] }))}
       />
 
-      {/* Outside the Agents block, which can sit anywhere on the page or nowhere. */}
       <StartAgentDialog
         open={startingAgent}
         taskId={task.id}

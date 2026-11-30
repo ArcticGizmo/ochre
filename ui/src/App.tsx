@@ -217,11 +217,7 @@ export function App() {
   }, [GoToFile]);
 
   const moduleView = modules.find((m) => m.view?.key === view)?.view;
-  const taskSections = modules.flatMap((m) => {
-    if (!m.TaskSection) return [];
-    const blockId = m.taskSectionId ?? m.id;
-    return [{ id: m.id, blockId, title: m.taskSectionTitle ?? blockId[0].toUpperCase() + blockId.slice(1), Section: m.TaskSection }];
-  });
+  const taskSections = modules.flatMap((m) => (m.TaskSection ? [{ id: m.id, Section: m.TaskSection }] : []));
   const agentsActions = modules.flatMap((m) => (m.AgentsAction ? [{ id: m.id, Section: m.AgentsAction }] : []));
   const folderStatuses = modules.flatMap((m) => (m.FolderStatus ? [{ id: m.id, Status: m.FolderStatus }] : []));
 
@@ -352,6 +348,7 @@ export function App() {
       <JumpDialog open={jumping} tasks={tasks} onClose={() => setJumping(false)} onOpen={openTask} onOpenInWindow={openInWindow} />
       <NewTaskDialog
         open={creating}
+        known={[...new Set(tasks.flatMap((t) => t.repos))]}
         onClose={() => setCreating(false)}
         onCreated={(task) => {
           setCreating(false);

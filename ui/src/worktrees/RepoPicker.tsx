@@ -10,7 +10,9 @@ interface Props {
   /** Adds the folder; throws with a reason to show under the box, which keeps the text. */
   onAdd: (path: string) => Promise<void>;
   /** Set to "add what's chosen", for the dialog's own Add button. */
-  submit: MutableRefObject<(() => void) | null>;
+  submit?: MutableRefObject<(() => void) | null>;
+  /** False where another field should have focus first (New task's title). */
+  autoFocus?: boolean;
 }
 
 type Option = FolderSuggestionDto & { group: 'known' | 'folder'; added: boolean };
@@ -26,7 +28,7 @@ const parentOf = (p: string) => (/[\\/]/.test(p) ? p.slice(0, Math.max(p.lastInd
  * Chooses a repo for a task (ADR 0018): a path box that completes folder names as you type, the repos on your other
  * tasks, git checkouts marked, and Browse… for the Windows folder picker. Nothing is added until you pick.
  */
-export function RepoPicker({ repos, known, onAdd, submit }: Props) {
+export function RepoPicker({ repos, known, onAdd, submit: submitRef, autoFocus = true }: Props) {
   const [text, setText] = useState('');
   const [folders, setFolders] = useState<FolderSuggestionDto[]>([]);
   const [active, setActive] = useState(-1);
@@ -72,6 +74,11 @@ export function RepoPicker({ repos, known, onAdd, submit }: Props) {
     setError(null);
     try {
       await onAdd(p);
+      // Ready for the next one where the picker stays open (New task); the Add a repo dialog closes instead.
+      setText('');
+      setActive(-1);
+      setBusy(false);
+      input.current?.focus();
     } catch (e) {
       // The text stays, so the reason can be fixed in place.
       setText(p);
@@ -91,7 +98,8 @@ export function RepoPicker({ repos, known, onAdd, submit }: Props) {
 
   // An added folder goes through add, which says the task already has it.
   const choose = (o: Option) => (o.added || o.isRepo || o.group === 'known' ? void add(o.path) : enter(o.path));
-  submit.current = () => void add(active >= 0 && options[active] ? options[active].path : text);
+  const submit = () => void add(active >= 0 && options[active] ? options[active].path : text);
+  if (submitRef) submitRef.current = submit;
 
   async function browse() {
     try {
@@ -111,7 +119,7 @@ export function RepoPicker({ repos, known, onAdd, submit }: Props) {
       setActive((a) => Math.max(a - 1, -1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      submit.current?.();
+      submit();
     } else if (e.key === 'Tab' && !e.shiftKey && options.length > 0 && q !== '') {
       // Completes like a shell: into the highlighted folder, or the first one.
       e.preventDefault();
@@ -124,7 +132,7 @@ export function RepoPicker({ repos, known, onAdd, submit }: Props) {
       <div className="repo-picker-row">
         <input
           ref={input}
-          autoFocus
+          autoFocus={autoFocus}
           role="combobox"
           aria-label="Folder"
           aria-expanded={options.length > 0}

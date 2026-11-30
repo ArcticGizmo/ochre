@@ -1,83 +1,35 @@
 import { useState } from 'react';
 import { Dialog } from '../Dialog';
 
-/** A live block that a `{#id}` heading can place (ADR 0016). */
-export interface BlockChoice {
-  id: string;
-  label: string;
-  /** Why it can't be added (already placed); absent when it can. */
-  taken?: string;
-  /** Where it shows now, or which module it comes from. */
-  note?: string;
-}
-
-export interface NewSection {
-  name: string;
-  sectionId: string | null;
-  classes: string[];
-}
-
 interface Props {
   open: boolean;
-  blocks: BlockChoice[];
   onClose: () => void;
-  onAdd: (section: NewSection) => Promise<void>;
+  /** Throws with the reason a name can't be used; the dialog stays open with it. */
+  onAdd: (name: string) => Promise<void>;
 }
 
-type Kind = 'text' | 'checklist' | 'block';
-
 /**
- * Adds a section at the end of the page: text, a checklist, or a place for one of Ochre's blocks. A create, so a
- * dialog (docs/ux-conventions.md). Where it goes isn't asked: Move up puts it anywhere else.
+ * Adds a section of the user's own markdown, after their other sections (ADR 0021). A create, so a dialog
+ * (docs/ux-conventions.md). A name is all it needs: boxes tick in any section, and folding is in its ⋯ menu.
  */
-export function AddSectionDialog({ open, blocks, onClose, onAdd }: Props) {
-  const [kind, setKind] = useState<Kind>('text');
-  const [block, setBlock] = useState<string | null>(null);
+export function AddSectionDialog({ open, onClose, onAdd }: Props) {
   const [name, setName] = useState('');
-  const [named, setNamed] = useState(false);
-  const [folded, setFolded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const firstFree = blocks.find((b) => !b.taken)?.id ?? null;
-
-  function reset() {
-    setKind('text');
-    setBlock(null);
-    setName('');
-    setNamed(false);
-    setFolded(false);
-    setError(null);
-  }
-
   function close() {
-    reset();
+    setName('');
+    setError(null);
     onClose();
   }
 
-  // A block's name starts as the block's own, until the user types one of theirs.
-  function chooseBlock(id: string) {
-    setBlock(id);
-    if (!named) setName(blocks.find((b) => b.id === id)?.label ?? '');
-  }
-
-  function chooseKind(k: Kind) {
-    setKind(k);
-    if (k === 'block' && !block && firstFree) chooseBlock(firstFree);
-    if (k !== 'block' && !named) setName('');
-  }
-
   async function add() {
-    if (!name.trim() || (kind === 'block' && !block)) return;
+    if (!name.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      await onAdd({
-        name: name.trim(),
-        sectionId: kind === 'block' ? block : null,
-        classes: [...(kind === 'checklist' ? ['checklist'] : []), ...(folded ? ['collapsed'] : [])],
-      });
-      reset();
+      await onAdd(name.trim());
+      setName('');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -96,59 +48,17 @@ export function AddSectionDialog({ open, blocks, onClose, onAdd }: Props) {
           <button type="button" onClick={close}>
             Cancel
           </button>
-          <button type="submit" className="primary" disabled={busy || !name.trim() || (kind === 'block' && !block)}>
+          <button type="submit" className="primary" disabled={busy || !name.trim()}>
             Add section
           </button>
         </>
       }
     >
-      <fieldset className="field kinds">
-        <legend>Kind</legend>
-        {(
-          [
-            ['text', 'Text', 'Your own markdown'],
-            ['checklist', 'Checklist', 'Items you tick in place'],
-            ['block', 'Ochre block', 'Place a live block here'],
-          ] as const
-        ).map(([k, label, hint]) => (
-          <label key={k} className={kind === k ? 'section-kind on' : 'section-kind'}>
-            <input type="radio" name="section-kind" checked={kind === k} onChange={() => chooseKind(k)} />
-            <strong>{label}</strong>
-            <span className="muted small">{hint}</span>
-          </label>
-        ))}
-      </fieldset>
-
-      {kind === 'block' && (
-        <fieldset className="field blocks">
-          <legend>Block</legend>
-          {blocks.map((b) => (
-            <label key={b.id} className={[block === b.id ? 'on' : '', b.taken ? 'off' : ''].join(' ')}>
-              <input type="radio" name="section-block" disabled={!!b.taken} checked={block === b.id} onChange={() => chooseBlock(b.id)} />
-              <span>{b.label}</span>
-              <span className="muted small">{b.taken ?? b.note ?? ''}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-
       <label className="field">
         <span>Name</span>
-        <input
-          autoFocus
-          value={name}
-          maxLength={100}
-          onChange={(e) => {
-            setName(e.target.value);
-            setNamed(true);
-          }}
-        />
+        <input autoFocus value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
       </label>
-      <p className="muted small">It goes at the end of the page; Move up in its ⋯ menu puts it anywhere else.</p>
-      <label className="check-field">
-        <input type="checkbox" checked={folded} onChange={(e) => setFolded(e.target.checked)} />
-        Start folded
-      </label>
+      <p className="muted small">It goes after your other sections; Move up in its ⋯ menu moves it among them.</p>
       {error && <p className="error">{error}</p>}
     </Dialog>
   );

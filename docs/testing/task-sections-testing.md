@@ -1,6 +1,6 @@
 # Task sections and markers
 
-ADR 0016: a task's body is an ordered list of sections, with reserved `{#…}` markers for the plan, the log and live blocks. ADR 0017 adds the description and moves the log into the task's ⋯ menu (the last section below). This doc grows a slice at a time; the plan is in `docs/implementation-plan.md`, "Task sections". ADR 0020 then made a single `#` the only section start, with `##` and deeper as headings inside a section: the hand run below follows it, and the slice tables further down keep the `##` sections of their time.
+ADR 0016: a task's body is an ordered list of sections, with reserved `{#…}` markers for the plan, the log and live blocks. ADR 0017 adds the description and moves the log into the task's ⋯ menu (the last section below). This doc grows a slice at a time; the plan is in `docs/implementation-plan.md`, "Task sections". ADR 0020 then made a single `#` the only section start, with `##` and deeper as headings inside a section: the hand run below follows it, and the slice tables further down keep the `##` sections of their time. ADR 0021 then fixed the order of Ochre's sections (description, plan, blocks, then yours), made Add a section ask only for a name, made every section's boxes tick, and stopped headings placing blocks; the hand run follows that too.
 
 ## Hand run: three real tasks on ochre-test
 
@@ -19,19 +19,19 @@ Today `GET /greeting?lang=es` answers in English. By the end, an agent has added
 | # | Do | You should see |
 |---|---|---|
 | A0 | (Before A1, on any task) + at the top right of the Repos card. Type the folder that holds `ochre-test` followed by `\`, then `och` | An "Add a repo" dialog with a list under the box: folders in that folder, git checkouts marked "git" with Add, others with Open ›. Typing `och` narrows it to the `ochre…` folders. ↓ and Enter add the highlighted one and close the dialog; Tab goes into a folder instead. Browse… opens the Windows folder picker, and choosing a folder adds it. On a second task, the empty box lists "On your other tasks" first, then your drives and home folder. Remove what you added before going on |
-| A1 | **+** (New task). Title: `Add Spanish to the greetings`. Description: `` `GET /greeting?lang=es` should answer in Spanish. Today it falls back to English. ``. Repos: the full path of your `ochre-test` checkout. Create | The task opens. Cards, top to bottom: **Description** (your text, with `GET /greeting?lang=es` drawn in code style because it's in backticks; no chip and no Edit button beside its heading), **Plan** (empty, "Add a step"), **Repos**, **Agents**, **Terminals**. No Notes card, no Log card |
+| A1 | **+** (New task). Title: `Add Spanish to the greetings`. Description: `` `GET /greeting?lang=es` should answer in Spanish. Today it falls back to English. ``. Repos: the same picker as Add a repo (type the folder that holds `ochre-test`, pick it; it's listed above the box with Remove). Create | The task opens. Cards, top to bottom: **Description** (your text, with `GET /greeting?lang=es` drawn in code style because it's in backticks; no chip and no Edit button beside its heading), **Plan** (empty, "Add a step"), **Repos**, **Agents**, **Terminals**. No Notes card, no Log card |
 | A2 | Look at the file | `# Description {#description}` with your text, `# Plan {#plan}`, `# Log {#log}`. No `# Notes` |
 | A3 | In Add a step, type each and press Enter: `Add es: 'Hola' to greetings in api/greeting.js`, then `Check /greeting?name=Ana&lang=es answers "Hola, Ana!"`, then `Mention Spanish in docs/notes.md` | Three unticked steps. The sidebar row says `0/3` and "Next: Add es: 'Hola'…" |
-| A4 | **+ Add section** at the bottom | The dialog has Kind, Name, the line "It goes at the end of the page…" and Start folded. There's no list of places |
-| A5 | Kind **Checklist**, Name `Acceptance`, Add section | An Acceptance card appears last, under Terminals, open in the editor |
-| A6 | Type the three lines below, then Ctrl+S: <br>`- [ ] lang=es answers "Hola, …!"` <br>`- [ ] An unknown lang still answers in English` <br>`- [ ] No other language changed` | Three ☐ boxes and a "checklist" chip. In the file: `# Acceptance {.checklist}` and the three lines, just above `# Log {#log}` |
-| A7 | **+ Add section**, Kind **Text**, Name `Research`, tick Start folded, Add. Type: <br>``Greetings live in a map in `api/greeting.js`; `greet()` falls back to `greetings.en` for an unknown `lang`.`` <br>`## Open question` <br>`- Should es-MX fall back to es? Out of scope for now.` <br>Ctrl+S | Research is the last card. After saving it folds to its heading with ▸ and a "folded" chip; ▸ opens it, and "Open question" is a normal heading inside the card |
-| A8 | Research ⋯ | Rename…, Edit, Move up, Move down (off: it's last), Start folded (ticked), Checklist, Remove… |
+| A4 | **+ Add section** at the bottom | The dialog asks only for a Name, with "It goes after your other sections…". No kinds, no list of places, no Start folded |
+| A5 | Name `Acceptance`, Add section | An Acceptance card appears last, under Terminals, open in the editor |
+| A6 | Type the three lines below, then Ctrl+S: <br>`- [ ] lang=es answers "Hola, …!"` <br>`- [ ] An unknown lang still answers in English` <br>`- [ ] No other language changed` | Three ☐ boxes, and no chip. In the file: `# Acceptance` and the three lines, just above `# Log {#log}` |
+| A7 | **+ Add section**, Name `Research`, Add. Type: <br>``Greetings live in a map in `api/greeting.js`; `greet()` falls back to `greetings.en` for an unknown `lang`.`` <br>`## Open question` <br>`- Should es-MX fall back to es? Out of scope for now.` <br>Ctrl+S. Then Research ⋯ → Start folded | Research is the last card. Once Start folded is ticked it folds to its heading with ▸ and a "folded" chip; ▸ opens it, and "Open question" is a normal heading inside the card |
+| A8 | Research ⋯ | Rename…, Edit, Move up, Move down (off: it's last), Start folded (ticked), Remove…. No Checklist |
 | A9 | Research ⋯ → Move up | Research swaps with Acceptance. In the file only those two sections swapped |
 | A10 | Edit Research. On a new line at the end type `# Risks`, and under it `Two agents editing greeting.js at once.` (a `## Risks` line would just be a heading inside Research) | A bar: "A # line starts a new section", with **Split into a new section, "Risks"** and **Make it a ## heading**. Save is off |
 | A11 | Split into a new section, "Risks" | A Risks card straight after Research with that one line |
 | A12 | Rename… on Risks, type `Description`, Enter | The box stays open with: "Description" is the name of the task's own description; pick another. Esc |
-| A13 | Description ⋯, then Plan ⋯ | Description: Start folded only (no Rename, Edit or Remove). Plan: Move up, Move down, Start folded; no Rename or Remove, and no "plan" chip |
+| A13 | Description ⋯, then Plan ⋯ | Both: Start folded only (no Rename, Move up, Move down or Remove), and no chip beside either heading |
 | A13b | Hover the description's text, then click it. Add `Spanish is "es".` on a new line, Ctrl+S. Click it again and press Esc | The text gets a light background on hover and the cursor becomes a text cursor. The click opens it in the editor in place; Ctrl+S saves and shows it rendered again. Esc closes without changing anything |
 | A13c | Click the description again. Add a line `# Languages` and under it `## Spanish`, Ctrl+S. Look at the file, then click the description once more | No "starts a new section" bar while typing; the toolbar's heading buttons read H1 and H2. Saved as `## Languages` and `### Spanish` in the file, drawn as headings in the card. Reopened, the editor shows `#` and `##` again |
 | A14 | Agents → **Start agent**. First message: `Do the plan on this task. Tick each step with ochre task check as you finish it, and when you're done add one note with ochre task note saying what you changed.` Start | The thread opens. The agent runs `task show` (its output starts with the title, then "Description:" and your text), edits `api/greeting.js` and `docs/notes.md`, and ticks p1 to p3 |
@@ -46,16 +46,16 @@ Today `GET /greeting?lang=es` answers in English. By the end, an agent has added
 
 ### Task B: Show the language on the page
 
-The page at `web/` shows a greeting but never says which language it asked for. This one is mostly about placing Ochre's blocks.
+The page at `web/` shows a greeting but never says which language it asked for. This one checks that Ochre's own sections keep their order whatever the file does.
 
 | # | Do | You should see |
 |---|---|---|
-| B1 | New task. Title: `Show the language on the page`. Description: `web/index.html always asks for the default language. Add a picker for en, fr, de and es, and show the language next to the greeting.` Repos: your `ochre-test` path | Description, Plan, Repos, Agents, Terminals |
-| B2 | **+ Add section**, Kind **Ochre block** | Plan is off (already on the page as “Plan”); Repos, Agents, Terminals (and Links, and Apps with sprig on) say "now in its default place" |
-| B3 | Pick Agents. The name fills in as Agents; change it to `Who's on it`. Add section | The Agents card leaves its place after the plan; a **Who's on it** card with an "agents" chip is now last. The file gained `# Who's on it {#agents}` above the log |
-| B4 | Who's on it ⋯ | Rename…, Move up, Move down (off), Start folded. No Remove and no "Return to default place" |
-| B5 | Move up | Who's on it goes above the plan: Description, Who's on it, Plan, Repos, Terminals |
-| B6 | Start agent from Who's on it. First message: `Do this task. Before you start, add a plan step for each change with ochre task add-step, then tick them as you go.` | Steps appear in the Plan card as the agent adds them, then tick. The new steps get an "agent" tag |
+| B1 | New task. Title: `Show the language on the page`. Description: `web/index.html always asks for the default language. Add a picker for en, fr, de and es, and show the language next to the greeting.` Repos: your `ochre-test` path. Add a section `Scratch` with a line of text | Description, Plan, Repos, Agents, Terminals, Scratch |
+| B2 | In the text editor, cut the `# Plan {#plan}` heading (and anything under it) and paste it at the very end of the file, after the log; save | The page doesn't change: the plan still shows straight after the description |
+| B3 | In the text editor, move `# Description {#description}` and its text below `# Scratch`; save | Still Description, Plan, Repos, Agents, Terminals, Scratch |
+| B4 | In the text editor, add a line `# Who's on it {#agents}` above the log; save | No new card, and Agents stays where it was: a heading no longer places a block. Delete the line again |
+| B5 | Scratch ⋯ → Remove… → Remove section | Scratch goes |
+| B6 | Start agent from the Agents card. First message: `Do this task. Before you start, add a plan step for each change with ochre task add-step, then tick them as you go.` | Steps appear in the Plan card as the agent adds them, then tick. The new steps get an "agent" tag |
 | B7 | Run it: `node ..\ochre-test\api\server.js` in one terminal and `node ..\ochre-test\web\server.js` in another (or run both in a sprig slot if the sprig module is on), then open http://127.0.0.1:4200 | A picker; choosing es shows "Hola, Ochre!" with the language beside it (es only works because Task A added it) |
 | B8 | Mark reviewed, then Done | |
 
@@ -74,6 +74,7 @@ A task in the file shape from before markers and descriptions, to check old file
 ### Across all three
 
 - Light theme (☀ in the title bar): the cards, chips and the log dialog stay readable, and code in a card has its own background.
+- A `- [ ] box` in the description or any of your sections ticks when clicked, and only that `[ ]` changes in the file.
 - Two windows on the same task (the window button beside ⋯): ticking, adding and moving a section in one shows in the other.
 - At the end, `git -C ..\ochre-test diff --stat` should list `api/greeting.js`, `docs/notes.md`, `web/index.html` and `api/server.js`. Reset the repo when you're done.
 

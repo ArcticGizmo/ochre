@@ -6,15 +6,11 @@ import { shiftHeadings } from './headings';
 import { Menu, type MenuItem } from '../Menu';
 
 /**
- * The words shown beside a section's heading for its markers (ADR 0016): what Ochre reads it as, and the display
- * hints it knows. A section found by its name alone (a file from before markers) has none.
+ * The words shown beside a section's heading. Only folding is worth a word: what a known section is reads from its
+ * fixed place on the page, and every section's boxes tick (ADR 0021).
  */
-export function chipsFor(section: TaskSectionDto, placed: boolean): string[] {
-  const chips: string[] = [];
-  if (section.id && !section.duplicate && (section.kind !== 'block' || placed)) chips.push(section.id);
-  if (section.classes.includes('checklist')) chips.push('checklist');
-  if (section.classes.includes('collapsed')) chips.push('folded');
-  return chips;
+export function chipsFor(section: TaskSectionDto): string[] {
+  return section.classes.includes('collapsed') ? ['folded'] : [];
 }
 
 /** A one-line, reversible edit, so it happens in place (docs/ux-conventions.md): Enter saves, Esc cancels. */
@@ -167,7 +163,7 @@ interface FreeProps {
   menu?: MenuItem[];
   /** Renames it; for the untitled text, gives it a heading. */
   onRename?: (name: string) => Promise<void>;
-  /** Ticks a box in a {.checklist} section, named by its place among the section's boxes. */
+  /** Ticks a box in the section's text, named by its place among the section's boxes. */
   onTick?: (index: number, done: boolean) => Promise<void>;
   onRemoveMarker?: () => void;
   /** Opens the editor at once, for a section just added. */
@@ -221,7 +217,7 @@ export function FreeSection({ section, chips, agentChanged, onSave, onSplit, men
   const [saving, setSaving] = useState(false);
   const [naming, setNaming] = useState(false);
   const view = useRef<EditorView | null>(null);
-  const tickable = !!onTick && section.classes.includes('checklist');
+  const tickable = !!onTick;
 
   function beginEdit() {
     setDraft(toEditor(section.body));

@@ -10,12 +10,12 @@ function TerminalsBadge() {
   return terminals.length > 0 ? <span className="nav-count">{terminals.length}</span> : null;
 }
 
-function TaskTerminals({ task, ctx, heading }: TaskSectionProps) {
+function TaskTerminals({ task, ctx }: TaskSectionProps) {
   const terminals = useTerminals().filter((t) => t.taskId === task.id);
   const [opening, setOpening] = useState(false);
   return (
     <section>
-      {heading ?? <h3>Terminals</h3>}
+      <h3>Terminals</h3>
       {terminals.length === 0 ? (
         <p className="empty">No terminals.</p>
       ) : (
@@ -64,5 +64,4 @@ export const terminalsUi: ModuleUi = {
     render: ({ param, setParam, ctx }) => <TerminalsView selected={param} onSelect={setParam} ctx={ctx} />,
   },
   TaskSection: TaskTerminals,
-  taskSectionTitle: 'Terminals',
 };

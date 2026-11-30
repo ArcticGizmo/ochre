@@ -225,14 +225,22 @@ public class TaskSectionTests
         doc.AddSection("Risks", after: "Context", body: "Cookies expire.");
         doc.AddSection("Follow-up");
         doc.AddSection("Top", after: "");
-        doc.AddSection("Repos", id: "repos", after: "Steps");
         var text = doc.Serialize();
 
         Assert.Contains("- Open /reports/42 signed out\n\n# Risks\nCookies expire.\n\n# Steps {#plan .collapsed}", text, StringComparison.Ordinal);
         Assert.Contains("\\## An escaped line from before markers\n\n# Follow-up\n\n# Log {#log}", text, StringComparison.Ordinal);
         Assert.Contains("Picked up from the standup thread.\n\n# Top\n\n# Context", text, StringComparison.Ordinal);
-        Assert.Contains("- [ ] Keep the return URL {#p2}\n\n# Repos {#repos}\n\n# Acceptance criteria", text, StringComparison.Ordinal);
-        Assert.Equal(TaskSectionKind.Block, TaskDocument.Parse(text).Sections.Single(s => s.Name == "Repos").Kind);
+    }
+
+    [Fact]
+    public void A_heading_cannot_place_one_of_Ochres_blocks()
+    {
+        var before = Lf(Legacy);
+        var doc = TaskDocument.Parse(before);
+
+        Assert.Throws<TaskEditException>(() => doc.AddSection("Repos", id: "repos"));
+        Assert.Throws<TaskEditException>(() => doc.AddSection("Who's on it", id: "agents"));
+        Assert.Equal(before, doc.Serialize());
     }
 
     [Fact]

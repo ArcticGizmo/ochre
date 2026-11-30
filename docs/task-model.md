@@ -64,10 +64,8 @@ Free-form notes, decisions, gotchas.
 ## A heading inside the notes
 Headings inside a section start at ##.
 
-# Acceptance criteria {.checklist}
+# Acceptance criteria
 - [ ] Each org's bar shows its own spend
-
-# Agents {#agents}
 
 # Log {#log}
 - 2026-11-24T15:10Z session 4a7cc5b2 checked p2
@@ -75,10 +73,10 @@ Headings inside a section start at ##.
 ```
 
 - Plan items carry **stable ids** (`{#p3}`) so agents address items by id, not by position.
-- The body is the user's document: an ordered list of **sections**, each starting at a single `#` heading ([ADR 0016](decisions/0016-task-sections-and-markers.md), [ADR 0020](decisions/0020-a-single-hash-starts-a-section.md)); `##` and deeper are headings inside a section, and a `#` line inside a code block is just text. Text before the first heading is an untitled section at the top. A reserved id at the end of a heading gives a section its meaning: `{#description}`, `{#plan}` and `{#log}`, or `{#repos}`, `{#agents}`, `{#links}` and a module's id (`{#terminals}`, `{#apps}`) to place that live block there. Classes are display hints: `{.collapsed}`, `{.checklist}`. Every other section is free markdown, shown as written.
+- The body is the user's document: an ordered list of **sections**, each starting at a single `#` heading ([ADR 0016](decisions/0016-task-sections-and-markers.md), [ADR 0020](decisions/0020-a-single-hash-starts-a-section.md)); `##` and deeper are headings inside a section, and a `#` line inside a code block is just text. Text before the first heading is an untitled section at the top. A reserved id at the end of a heading gives a section its meaning: `{#description}`, `{#plan}` or `{#log}`. The page always draws the description, the plan and Ochre's live blocks (Repos, Agents, Terminals, Apps, Links) first and in that order, wherever the file keeps them; the user's own sections follow in file order ([ADR 0021](decisions/0021-known-sections-in-a-fixed-order.md)). `{.collapsed}` shows a section folded. Every other section is free markdown, shown as written, and its task-list boxes tick when clicked.
 - The description is the user's own text about the task, always drawn first under the title, and can't be removed ([ADR 0017](decisions/0017-description-cards-and-log-in-menu.md)). Agents' notes go to a free section called Notes, not into the description. The log isn't drawn on the page; it opens from the task's ⋯ menu.
-- A file without markers finds the description, the plan and the log by name (`# Description`, `# Plan`, `# Log`), and live blocks without a marker sit in their default place, straight after the plan. Ochre writes the markers into new tasks but never rewrites an old file just to add them.
-- Ochre edits one section at a time and leaves every other line as it was. It refuses a single `#` line inside a section (it would start a new one), a second description, plan or log, removing any of those three, and text under a placed block. A file edited by hand always opens: a second `{#plan}` shows as free text with a warning.
+- A file without markers finds the description, the plan and the log by name (`# Description`, `# Plan`, `# Log`). A heading with a block marker from before ADR 0021 (`{#agents}`) places nothing; text under it shows read-only. Ochre writes the markers into new tasks but never rewrites an old file just to add them.
+- Ochre edits one section at a time and leaves every other line as it was. It refuses a single `#` line inside a section (it would start a new one), a second description, plan or log, removing any of those three, and a heading that would place one of Ochre's blocks. A file edited by hand always opens: a second `{#plan}` shows as free text with a warning.
 - `worktrees` lists the checkouts made for the task by a worktree provider (ADR 0012): the git module's `git-worktree`, or the sprig module's `sprig`, whose entries also carry `key:` (the sprig workspace, e.g. `shop/2`). It is the one list of a task's checkouts; agents and terminals can start in any of them, and with the provider's module off they are plain folders. Keys a provider adds that this version doesn't know are kept on every write.
 - `links` is the **data-source hub**: kind + ref + a short title and summary. Detail is fetched on demand through the module that owns the link kind (`LinkResolver`).
 

@@ -1,26 +1,38 @@
 import { useState } from 'react';
 import { request, type TaskDetail } from '../bridge';
 import { Dialog } from '../Dialog';
+import { PathText } from '../PathText';
+import { RepoPicker } from '../worktrees/RepoPicker';
 
 interface Props {
   open: boolean;
+  /** Repos on the user's tasks, suggested first in the picker. */
+  known: string[];
   onClose: () => void;
   onCreated: (task: TaskDetail) => void;
 }
 
+// What the host accepts as a repo; checked here too, so a relative path is caught under the box as it's added.
+const absolute = /^(?:[a-z]:[\\/]|\\\\)/i;
+
 /** Takes everything you'd naturally say about a task at once, and saves it in one write. */
-export function NewTaskDialog({ open, onClose, onCreated }: Props) {
+export function NewTaskDialog({ open, known, onClose, onCreated }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [repos, setRepos] = useState('');
+  const [repos, setRepos] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   function reset() {
     setTitle('');
     setDescription('');
-    setRepos('');
+    setRepos([]);
     setError(null);
+  }
+
+  function close() {
+    reset();
+    onClose();
   }
 
   async function create() {
@@ -28,14 +40,7 @@ export function NewTaskDialog({ open, onClose, onCreated }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const task = await request('tasks.create', {
-        title: title.trim(),
-        description: description.trim() || null,
-        repos: repos
-          .split(/\r?\n/)
-          .map((r) => r.trim())
-          .filter(Boolean),
-      });
+      const task = await request('tasks.create', { title: title.trim(), description: description.trim() || null, repos });
       reset();
       onCreated(task);
     } catch (e) {
@@ -49,20 +54,11 @@ export function NewTaskDialog({ open, onClose, onCreated }: Props) {
     <Dialog
       open={open}
       title="New task"
-      onClose={() => {
-        reset();
-        onClose();
-      }}
+      onClose={close}
       onSubmit={create}
       actions={
         <>
-          <button
-            type="button"
-            onClick={() => {
-              reset();
-              onClose();
-            }}
-          >
+          <button type="button" onClick={close}>
             Cancel
           </button>
           <button type="submit" className="primary" disabled={busy || !title.trim()}>
@@ -84,10 +80,33 @@ export function NewTaskDialog({ open, onClose, onCreated }: Props) {
           placeholder="What and why. Markdown; links to tickets, PRs and docs are welcome."
         />
       </label>
-      <label className="field">
+      <div className="field">
         <span>Repos</span>
-        <textarea rows={2} value={repos} onChange={(e) => setRepos(e.target.value)} placeholder={'One absolute path per line, e.g. C:\\git\\my-repo'} />
-      </label>
+        {repos.length > 0 && (
+          <ul className="plain new-task-repos">
+            {repos.map((r) => (
+              <li key={r}>
+                <PathText path={r} />
+                <button type="button" className="link" aria-label={`Remove ${r}`} onClick={() => setRepos(repos.filter((x) => x !== r))}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {/* Mounted only while open, so each time starts from an empty box. */}
+        {open && (
+          <RepoPicker
+            repos={repos}
+            known={known}
+            autoFocus={false}
+            onAdd={async (path) => {
+              if (!absolute.test(path)) throw new Error(`not an absolute path: ${path}`);
+              setRepos((list) => [...list, path]);
+            }}
+          />
+        )}
+      </div>
       {error && <p className="error">{error}</p>}
     </Dialog>
   );

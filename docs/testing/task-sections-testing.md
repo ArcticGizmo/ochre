@@ -14,7 +14,7 @@ The three jobs in `../ochre-test/docs/todo.txt`, done for real, in order: each o
 
 ### Task A: Add Spanish to the greetings
 
-Today `GET /greeting?lang=es` answers in English. By the end, an agent has added Spanish and you've checked it.
+The editing checks: sections, splitting, renaming, folding and the description. Nothing here needs an agent; the agent's run is Task A2, on a task of its own.
 
 | # | Do | You should see |
 |---|---|---|
@@ -33,16 +33,27 @@ Today `GET /greeting?lang=es` answers in English. By the end, an agent has added
 | A12 | Rename… on Risks, type `Description`, Enter | The box stays open with: "Description" is the name of the task's own description; pick another. Esc |
 | A13 | Description ⋯, then Plan ⋯ | Both: Start folded only (no Rename, Move up, Move down or Remove), and no chip beside either heading |
 | A13b | Hover the description's text, then click it. Add `Spanish is "es".` on a new line, Ctrl+S. Click it again and press Esc | The text gets a light background on hover and the cursor becomes a text cursor. The click opens it in the editor in place; Ctrl+S saves and shows it rendered again. Esc closes without changing anything |
-| A13c | Click the description again. Add a line `## Languages` and under it `### Spanish`, Ctrl+S. Click it again, add a line `# Languages` | The toolbar's heading buttons read H2 and H3. No bar for `##` or `###`; saved as typed and drawn as headings in the card. The `#` line brings the "A # line starts a new section" bar, as in any section (ADR 0022); Esc |
-| A14 | Agents → **Start agent**. First message: `Do the plan on this task. Tick each step with ochre task check as you finish it, and when you're done add one note with ochre task note saying what you changed.` Start | The thread opens. The agent runs `task show` (its output starts with the title, then "Description:" and your text), edits `api/greeting.js` and `docs/notes.md`, and ticks p1 to p3 |
+| A13c | Click the description again. Add a line `## Languages` and under it `### Spanish`, Ctrl+S. Click it again, add a line `# Out of scope` and under it `es-MX and other regional variants.`; Split | The toolbar's heading buttons read H2 and H3. No bar for `##` or `###`; saved as typed and drawn as headings in the card. The `#` line brings the "A # line starts a new section" bar, as in any section (ADR 0022); Split puts an Out of scope card first among your own sections, and `# Out of scope` straight after the description in the file |
+| A21 | Risks ⋯ → Remove… → Remove section | The confirmation names "(1 line)". Risks goes; nothing else in the file changes but a log line |
+| A22 | State → Done…, Mark done | The task leaves the open list. A is finished |
+
+### Task A2: an agent adds Spanish
+
+A fresh task, made from scratch with exactly this text, so what the agent sees doesn't depend on how Task A's editing went. By the end, an agent has added Spanish and you've checked it.
+
+| # | Do | You should see |
+|---|---|---|
+| A2a | Reset ochre-test (`git -C ..\ochre-test switch main`, `git -C ..\ochre-test checkout -- .`, `git -C ..\ochre-test clean -fd`). **+** (New task). Title: `Spanish greeting, done by an agent`. Description: `` `GET /greeting?lang=es` should answer in Spanish. Today it falls back to English. ``. Repos: your `ochre-test` path. Create | The task opens with Description, Plan, Repos (ochre-test), Agents, Terminals |
+| A2b | In Add a step, paste each and press Enter: `Add es: 'Hola' to greetings in api/greeting.js`, then `Check /greeting?name=Ana&lang=es answers "Hola, Ana!"`, then `Mention Spanish in docs/notes.md` | Three unticked steps; the sidebar row says `0/3` |
+| A2c | **+ Add section**, Name `Acceptance`, Add. Paste the three lines, Ctrl+S: <br>`- [ ] lang=es answers "Hola, …!"` <br>`- [ ] An unknown lang still answers in English` <br>`- [ ] No other language changed` | An Acceptance card last, with three ☐ boxes |
+| A14 | Agents → **Start agent**. Folder: ochre-test. Permissions: Accept edits, ask before commands. First message: `Do the plan on this task. Tick each step with ochre task check as you finish it, and when you're done add one note with ochre task note saying what you changed.` Start | The thread opens. The agent runs `task show` (its output starts with the title, then "Description:" and your text), edits `api/greeting.js` and `docs/notes.md`, and ticks p1 to p3 |
 | A15 | Back to the task while it works | Steps tick one at a time with an "agent" tag; the sidebar goes `1/3`, `2/3`, `3/3`. When it adds its note, a **Notes** card appears last with the "agent" tag. A bar: "Agents changed 3 plan items and the notes since you last looked." |
 | A16 | Check the work: `git -C ..\ochre-test diff` and `node -e "console.log(require('../ochre-test/api/greeting').greet('Ana','es'))"` | `es: 'Hola',` in the map, a line about Spanish in `docs/notes.md`, and `Hola, Ana!`. Try `greet('Ana','xx')` too: `Hello, Ana!` |
 | A17 | Tick the three Acceptance boxes you've just checked | Each becomes ☑. In the file, only that `[ ]` became `[x]` each time |
 | A18 | Mark reviewed | The bar and the "agent" tags go |
 | A19 | Task ⋯ (top right) | **Log** with a count, a line, then Delete task… |
-| A20 | Log | A dialog, newest first: the agent's `session … checked p3` and `added a note` lines, your `ticked item … in Acceptance`, `added section Research`, `reviewed agent changes`. Close |
-| A21 | Risks ⋯ → Remove… → Remove section | The confirmation names "(1 line)". Risks goes; nothing else in the file changes but a log line |
-| A22 | State → Done…, Mark done | The task leaves the open list. A is finished |
+| A20 | Log | A dialog, newest first: the agent's `session … checked p3` and `added a note` lines, your `ticked item … in Acceptance`, `added section Acceptance`, `reviewed agent changes`. Close |
+| A2d | State → Done…, Mark done | The task leaves the open list. Leave ochre-test as it is: Task B's page needs the Spanish greeting |
 
 ### Task B: Show the language on the page
 
@@ -56,7 +67,7 @@ The page at `web/` shows a greeting but never says which language it asked for. 
 | B4 | In the text editor, add a line `# Who's on it {#agents}` above the log; save | No new card, and Agents stays where it was: a heading no longer places a block. Delete the line again |
 | B5 | Scratch ⋯ → Remove… → Remove section | Scratch goes |
 | B6 | Start agent from the Agents card. First message: `Do this task. Before you start, add a plan step for each change with ochre task add-step, then tick them as you go.` | Steps appear in the Plan card as the agent adds them, then tick. The new steps get an "agent" tag |
-| B7 | Run it: `node ..\ochre-test\api\server.js` in one terminal and `node ..\ochre-test\web\server.js` in another (or run both in a sprig slot if the sprig module is on), then open http://127.0.0.1:4200 | A picker; choosing es shows "Hola, Ochre!" with the language beside it (es only works because Task A added it) |
+| B7 | Run it: `node ..\ochre-test\api\server.js` in one terminal and `node ..\ochre-test\web\server.js` in another (or run both in a sprig slot if the sprig module is on), then open http://127.0.0.1:4200 | A picker; choosing es shows "Hola, Ochre!" with the language beside it (es only works because Task A2's agent added it; if ochre-test was reset since, es falls back to English) |
 | B8 | Mark reviewed, then Done | |
 
 ### Task C: Log each request in the api

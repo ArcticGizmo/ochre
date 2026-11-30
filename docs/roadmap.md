@@ -87,6 +87,11 @@ Don't build anything that assumes a single window: per-window UI state (selected
 - A task becomes the user's own document: any sections, in any order, with reserved `{#…}` markers for the plan, the log and live blocks (agents, repos, a module's block), and `{.…}` display hints. Free sections edit in place with CodeMirror live preview. Added after M6 at the user's request, from the M6 hand run, where a heading in the notes broke them. See [ADR 0016](decisions/0016-task-sections-and-markers.md), the design in `docs/design/task-sections/`, and [implementation-plan.md](implementation-plan.md), "Task sections".
 - Walked 2026-11-27 headless with a real agent: every step passed; see [testing/task-sections-testing.md](testing/task-sections-testing.md). The on-screen checks wait for the user.
 
+## Hand-check feedback round (built 2026-11-30; hand checks open)
+
+- From the user's hand checks: every section folds by its name; Start agent opens an empty thread and asks only where; permissions are a picker in the thread; a terminal's Keep scrollback is a switch on it; back and forward in the title bar; a terminal picker with shells in Settings; an Agents tab with agents that start on no task and have names, not roles ([ADR 0023](decisions/0023-agents-without-a-task-and-agent-names.md)). Design in `docs/design/agents-nav-terminals/`.
+- Next: Perch recognising Ochre's agents and jumping into Ochre ([ADR 0024](decisions/0024-perch-recognises-ochre-sessions.md), proposed). Handover: [handover/feedback-round-2026-11-30.md](handover/feedback-round-2026-11-30.md).
+
 ## M7: widgets and plugins
 
 - Declarative widgets.

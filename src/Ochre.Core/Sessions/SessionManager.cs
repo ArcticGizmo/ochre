@@ -184,6 +184,16 @@ internal sealed class SessionManager : IDisposable
                 lock (_gate) _sessions.TryAdd(s.Id, session);
             }
         }
+
+        // Agents started with no task live in the ledger alone (ADR 0023).
+        foreach (var entry in _ledger.All.Where(e => e.TaskId.Length == 0 && ClaudeCli.IsSessionId(e.Id)))
+        {
+            var session = Create(entry.Id, "", entry.Cwd, entry.Role, entry.PermissionMode, entry.ClaudeId, entry.StartedAt);
+            session.Model = entry.Model;
+            session.Effort = entry.Effort;
+            session.Dormant = true;
+            lock (_gate) _sessions.TryAdd(entry.Id, session);
+        }
     }
 
     /// <summary>The live session list gained or lost a session, or an observed one's branch changed (so its
@@ -307,22 +317,41 @@ internal sealed class SessionManager : IDisposable
         }
     }
 
-    /// <summary>Links an observed session to <paramref name="taskId"/> (<c>binding: confirmed</c>). It stays read-only.</summary>
+    /// <summary>
+    /// Links a session with no task to <paramref name="taskId"/>. One started outside Ochre is linked as
+    /// <c>confirmed</c> and stays read-only; one of Ochre's own (ADR 0023) as <c>launched</c>, so it can use the task
+    /// from then on, as if it had been started there.
+    /// </summary>
     public async Task BindAsync(LiveSession session, string taskId)
     {
-        if (!session.Observed) throw new InvalidOperationException("only a session started outside Ochre can be linked to a task");
         if (session.TaskId.Length > 0) throw new InvalidOperationException($"this session is already linked to {session.TaskId}");
+        var binding = session.Observed ? "confirmed" : "launched";
         await _tasks.UpdateAsync(taskId, "user", doc =>
         {
             if (doc.Sessions.Any(s => s.Id == session.Id)) return null;
-            doc.AddSession(new TaskSessionRef(session.Id, session.Cwd, null, "confirmed", null));
-            return $"linked session {Short(session.Id)}";
+            doc.AddSession(new TaskSessionRef(session.Id, session.Cwd, null, binding, session.Observed ? null : session.Role));
+            return session.Observed ? $"linked session {Short(session.Id)}" : $"linked agent {Short(session.Id)}";
         }).ConfigureAwait(false);
+        if (!session.Observed) _ledger.SetTask(session.Id, taskId);
         lock (session.Gate)
         {
             session.TaskId = taskId;
             session.HeaderDirty = true;
         }
+        ListChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Forgets a stopped agent of Ochre's that has no task: nothing else remembers it, so without this the Agents list
+    /// only grows. Its transcript stays where Claude keeps it.
+    /// </summary>
+    public void Forget(LiveSession session)
+    {
+        if (session.Observed || session.TaskId.Length > 0) throw new InvalidOperationException("only an agent with no task can be removed from Ochre; one on a task stays with the task");
+        lock (session.Gate)
+            if (!session.Dormant) throw new InvalidOperationException("stop the agent first");
+        lock (_gate) _sessions.Remove(session.Id);
+        _ledger.Remove(session.Id);
         ListChanged?.Invoke();
     }
 
@@ -343,20 +372,21 @@ internal sealed class SessionManager : IDisposable
         ListChanged?.Invoke();
     }
 
-    /// <summary>Tasks an unlinked observed session looks like it belongs to, best first. Only suggestions: the user
+    /// <summary>Tasks a session with no task looks like it belongs to, best first. Only suggestions: the user
     /// links it.</summary>
     public IReadOnlyList<BindSuggestion> Suggest(LiveSession session) =>
-        session.Observed && session.TaskId.Length == 0 ? BindSuggestions.For(session.Cwd, session.Branch, _tasks.List()) : [];
+        session.TaskId.Length == 0 ? BindSuggestions.For(session.Cwd, session.Branch, _tasks.List()) : [];
 
     /// <summary>
-    /// Starts an agent on <paramref name="taskId"/> in <paramref name="cwd"/> and records it on the task. A folder
-    /// Claude Code hasn't been told to trust is refused unless <paramref name="trustFolder"/> says the user just
-    /// agreed, because print mode skips Claude's own trust prompt.
+    /// Starts an agent in <paramref name="cwd"/>, on <paramref name="taskId"/> (recorded on the task) or on no task
+    /// when it's null (ADR 0023; the ledger alone remembers it). A folder Claude Code hasn't been told to trust is
+    /// refused unless <paramref name="trustFolder"/> says the user just agreed, because print mode skips Claude's own
+    /// trust prompt.
     /// </summary>
     public async Task<(LiveSession? Session, StartRefusal Refusal)> StartAsync(
-        string taskId, string cwd, string? role, string? permissionMode, string? firstPrompt, bool trustFolder)
+        string? taskId, string cwd, string? role, string? permissionMode, string? firstPrompt, bool trustFolder)
     {
-        if (_tasks.Get(taskId) is null) throw new KeyNotFoundException($"no task '{taskId}'");
+        if (taskId is not null && _tasks.Get(taskId) is null) throw new KeyNotFoundException($"no task '{taskId}'");
         if (!_system.IsTrusted(cwd))
         {
             if (!trustFolder) return (null, StartRefusal.NeedsTrust);
@@ -364,7 +394,7 @@ internal sealed class SessionManager : IDisposable
         }
 
         var id = Guid.NewGuid().ToString();
-        var session = Create(id, taskId, cwd, role, permissionMode, id, DateTimeOffset.UtcNow);
+        var session = Create(id, taskId ?? "", cwd, role, permissionMode, id, DateTimeOffset.UtcNow);
         session.HistoryLoaded = true;
         lock (_gate) _sessions[id] = session;
 
@@ -377,13 +407,15 @@ internal sealed class SessionManager : IDisposable
             lock (_gate) _sessions.Remove(id);
             throw;
         }
-        _ledger.Upsert(new LedgerEntry(id, taskId, cwd, null, role, permissionMode, id, session.StartedAt));
+        _ledger.Upsert(new LedgerEntry(id, taskId ?? "", cwd, null, role, permissionMode, id, session.StartedAt));
 
-        await _tasks.UpdateAsync(taskId, "user", doc =>
-        {
-            doc.AddSession(new TaskSessionRef(id, cwd, null, "launched", role));
-            return $"started session {Short(id)}" + (role is null ? "" : $" ({role})");
-        }).ConfigureAwait(false);
+        if (taskId is not null)
+            await _tasks.UpdateAsync(taskId, "user", doc =>
+            {
+                doc.AddSession(new TaskSessionRef(id, cwd, null, "launched", role));
+                return $"started session {Short(id)}" + (role is null ? "" : $" ({role})");
+            }).ConfigureAwait(false);
+        else ListChanged?.Invoke();
 
         if (!string.IsNullOrWhiteSpace(firstPrompt)) Send(session, firstPrompt);
         return (session, StartRefusal.None);

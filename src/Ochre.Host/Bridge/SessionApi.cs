@@ -47,6 +47,12 @@ internal static partial class SessionApi
             return new Ack();
         });
 
+        bridge.Handle("sessions.forget", j.SessionIdRequest, j.Ack, r =>
+        {
+            Refusing(() => sessions.Forget(Find(sessions, r.Id)));
+            return new Ack();
+        });
+
         bridge.Handle("sessions.unbind", j.SessionIdRequest, j.Ack, async r =>
         {
             try
@@ -77,7 +83,7 @@ internal static partial class SessionApi
 
         bridge.Handle("sessions.start", j.StartSessionRequest, j.StartSessionResult, async r =>
         {
-            if (!TaskStore.IsTaskId(r.TaskId)) throw new BridgeRejectException("invalid task id");
+            if (r.TaskId is not null && !TaskStore.IsTaskId(r.TaskId)) throw new BridgeRejectException("invalid task id");
             var cwd = r.Cwd.Trim();
             if (cwd.Length == 0 || cwd.Length > 1024 || !Path.IsPathFullyQualified(cwd)) throw new BridgeRejectException("choose an absolute folder");
             cwd = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cwd));

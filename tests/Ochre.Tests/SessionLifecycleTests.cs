@@ -306,6 +306,75 @@ public sealed class SessionLifecycleTests : IDisposable
     }
 
     [Fact]
+    public async Task An_agent_with_no_task_starts_on_no_task_and_comes_back_after_a_restart()
+    {
+        var first = NewManager();
+        var taskId = await NewTask();
+        var (s, refusal) = await first.StartAsync(null, _repo, null, "acceptEdits", null, false);
+
+        Assert.Equal(StartRefusal.None, refusal);
+        Assert.Equal("", s!.TaskId);
+        Assert.Equal("", _claude.Launches[^1].Launch.Environment["OCHRE_TASK"]);
+        Assert.Empty(_store.Get(taskId)!.Sessions);
+        first.Dispose();
+
+        var second = NewManager();
+        second.LoadDormant();
+        var back = second.Get(s.Id)!;
+        Assert.True(back.Dormant);
+        Assert.Equal("", back.TaskId);
+        second.Send(back, "carry on");
+        Assert.Contains("--permission-mode acceptEdits", _claude.Launches[^1].Launch.Args, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_agent_with_no_task_can_use_the_task_commands_once_linked_while_running()
+    {
+        var sessions = NewManager();
+        var agents = new AgentCommands(_store, null, id => sessions.Get(id) is { Observed: false } live ? live.TaskId : null);
+        var taskId = await NewTask();
+        var (s, _) = await sessions.StartAsync(null, _repo, null, null, null, false);
+
+        // The process was started with no OCHRE_TASK, and claiming a task by hand doesn't get past the binding.
+        Assert.StartsWith("error: this agent isn't linked", await agents.HandleAsync(new AgentRequest(s!.Id, null, "show", [])), StringComparison.Ordinal);
+        Assert.StartsWith("error:", await agents.HandleAsync(new AgentRequest(s.Id, taskId, "check", ["p1"])), StringComparison.Ordinal);
+
+        await sessions.BindAsync(s, taskId);
+
+        Assert.Equal(taskId, s.TaskId);
+        Assert.Equal("launched", Assert.Single(_store.Get(taskId)!.Sessions).Binding);
+        Assert.Equal("checked p1", await agents.HandleAsync(new AgentRequest(s.Id, null, "check", ["p1"])));
+        Assert.True(_store.Get(taskId)!.Plan[0].Done);
+
+        // After a restart it's an agent of that task, from the task file as any other.
+        sessions.Dispose();
+        var again = NewManager();
+        again.LoadDormant();
+        Assert.Equal(taskId, again.Get(s.Id)!.TaskId);
+    }
+
+    [Fact]
+    public async Task Only_a_stopped_agent_with_no_task_can_be_forgotten()
+    {
+        var sessions = NewManager();
+        var (onTask, _) = await sessions.StartAsync(await NewTask(), _repo, null, null, null, false);
+        var (free, _) = await sessions.StartAsync(null, _repo, null, null, null, false);
+
+        Assert.Throws<InvalidOperationException>(() => sessions.Forget(onTask!));
+        Assert.Throws<InvalidOperationException>(() => sessions.Forget(free!));
+
+        sessions.Stop(free!);
+        Until(() => free!.Dormant, "the agent to stop");
+        sessions.Forget(free!);
+
+        Assert.Null(sessions.Get(free!.Id));
+        sessions.Dispose();
+        var again = NewManager();
+        again.LoadDormant();
+        Assert.Null(again.Get(free.Id));
+    }
+
+    [Fact]
     public async Task A_dormant_agent_without_a_transcript_says_so_instead_of_failing()
     {
         var first = NewManager();

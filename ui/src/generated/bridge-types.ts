@@ -811,7 +811,7 @@ export interface SprigWorkspaceRequest {
 }
 
 export interface StartSessionRequest {
-  taskId: string;
+  taskId: string | null;
   cwd: string;
   role: string | null;
   permissionMode: string | null;
@@ -1060,6 +1060,7 @@ export interface Requests {
   'sessions.setPermissionMode': { req: SetPermissionModeRequest; res: Ack };
   'sessions.bind': { req: BindSessionRequest; res: Ack };
   'sessions.unbind': { req: SessionIdRequest; res: Ack };
+  'sessions.forget': { req: SessionIdRequest; res: Ack };
   'attention.list': { req: Empty; res: AttentionSnapshot };
   'attention.seen': { req: AttentionSeenRequest; res: Ack };
   'attention.dismiss': { req: AttentionItemRequest; res: Ack };

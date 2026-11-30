@@ -62,7 +62,11 @@ public sealed class AgentRefusedException(string message) : Exception(message);
 /// change the task's state or remove anything, because no command here does. Every write is logged against the
 /// session. The binding is checked against the file inside the write, so unbinding a session takes effect at once.
 /// </summary>
-public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = null)
+/// <param name="taskOfSession">
+/// The task the host has an agent of Ochre's on, by its session id: "" for one with no task, null for a session it
+/// doesn't know. It's asked before the request's own task, so an agent linked while running finds its task (ADR 0023).
+/// </param>
+public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = null, Func<string, string?>? taskOfSession = null)
 {
     public const int MaxStep = 500;
     public const int MaxNote = 10_000;
@@ -95,8 +99,15 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
     private async Task<string> RunAsync(AgentRequest r)
     {
         if (string.IsNullOrEmpty(r.SessionId)) throw new AgentRefusedException("not running in an Ochre agent session (OCHRE_SESSION is not set)");
-        if (string.IsNullOrEmpty(r.TaskId) || !TaskStore.IsTaskId(r.TaskId)) throw new AgentRefusedException("no task for this session (OCHRE_TASK is not set)");
-        var taskId = r.TaskId;
+        // The task file still decides whether this session may use the task (RequireBound), whichever way it's found.
+        var taskId = taskOfSession?.Invoke(r.SessionId) switch
+        {
+            "" => throw new AgentRefusedException("this agent isn't linked to a task yet; ask the user to link it to one in Ochre (Link to task…)"),
+            { } known => known,
+            null => r.TaskId,
+        };
+        if (string.IsNullOrEmpty(taskId) || !TaskStore.IsTaskId(taskId)) throw new AgentRefusedException("no task for this session (OCHRE_TASK is not set)");
+        r = r with { TaskId = taskId };
         var author = "session " + (r.SessionId.Length > 8 ? r.SessionId[..8] : r.SessionId);
 
         switch (r.Op, r.Args.Count)

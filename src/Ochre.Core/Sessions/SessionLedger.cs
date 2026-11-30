@@ -67,6 +67,34 @@ public sealed class SessionLedger(string path)
         lock (_gate) return Entries().GetValueOrDefault(id);
     }
 
+    public IReadOnlyList<LedgerEntry> All
+    {
+        get
+        {
+            lock (_gate) return [.. Entries().Values];
+        }
+    }
+
+    /// <summary>An agent with no task was linked to one (ADR 0023).</summary>
+    public void SetTask(string id, string taskId)
+    {
+        lock (_gate)
+        {
+            if (!Entries().TryGetValue(id, out var e) || e.TaskId == taskId) return;
+            Entries()[id] = e with { TaskId = taskId };
+            Save();
+        }
+    }
+
+    /// <summary>Forgets an agent with no task, which the ledger alone remembers.</summary>
+    public void Remove(string id)
+    {
+        lock (_gate)
+        {
+            if (Entries().Remove(id)) Save();
+        }
+    }
+
     public void Upsert(LedgerEntry entry)
     {
         lock (_gate)
@@ -123,7 +151,8 @@ public sealed class SessionLedger(string path)
             foreach (var node in list)
             {
                 string? S(string key) => TranscriptJson.AsString(node?[key]);
-                if (S("id") is not { Length: > 0 } id || S("task") is not { Length: > 0 } task || S("cwd") is not { Length: > 0 } cwd) continue;
+                // An empty task is an agent started with no task (ADR 0023).
+                if (S("id") is not { Length: > 0 } id || S("task") is not { } task || S("cwd") is not { Length: > 0 } cwd) continue;
                 var started = DateTimeOffset.TryParse(S("started"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t) ? t : DateTimeOffset.MinValue;
                 entries[id] = new LedgerEntry(id, task, cwd, S("configDir"), S("role"), S("mode"), S("claudeId") ?? id, started, S("model"), S("effort"));
             }

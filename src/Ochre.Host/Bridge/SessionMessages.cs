@@ -174,7 +174,8 @@ public sealed record SessionIdRequest(string Id);
 
 /// <param name="FirstPrompt">Sent as soon as the session starts; empty leaves it waiting for a message.</param>
 /// <param name="TrustFolder">The user agreed to trust <c>Cwd</c> (asked after a <c>NeedsTrust</c> reply).</param>
-public sealed record StartSessionRequest(string TaskId, string Cwd, string? Role, string? PermissionMode, string? FirstPrompt, bool TrustFolder);
+/// <param name="TaskId">Null starts an agent with no task (ADR 0023).</param>
+public sealed record StartSessionRequest(string? TaskId, string Cwd, string? Role, string? PermissionMode, string? FirstPrompt, bool TrustFolder);
 
 /// <param name="NeedsTrust">Nothing started: Claude Code hasn't been told to trust the folder. Ask, then retry with TrustFolder.</param>
 public sealed record StartSessionResult(string? SessionId, bool NeedsTrust);

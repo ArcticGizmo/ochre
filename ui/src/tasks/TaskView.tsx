@@ -7,6 +7,7 @@ import { AddSectionDialog } from './AddSectionDialog';
 import { PathText } from '../PathText';
 import { SessionView } from '../sessions/SessionView';
 import { StartAgentDialog } from '../sessions/StartAgentDialog';
+import { LinkAgentDialog } from '../sessions/LinkAgentDialog';
 import { LinkWorktreeDialog } from '../worktrees/LinkWorktreeDialog';
 import { NewWorktreeDialog } from '../worktrees/NewWorktreeDialog';
 import { useWorktreeProviders } from '../worktrees/useWorktreeProviders';
@@ -43,6 +44,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   const [startingAgent, setStartingAgent] = useState(false);
   const [addingWorktree, setAddingWorktree] = useState(false);
   const [linkingWorktree, setLinkingWorktree] = useState(false);
+  const [linkingAgent, setLinkingAgent] = useState(false);
   const providers = useWorktreeProviders();
   const [parking, setParking] = useState(false);
   const [confirmDone, setConfirmDone] = useState(false);
@@ -262,9 +264,18 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
               })}
             </ul>
           )}
-          <button className="start-agent" onClick={() => setStartingAgent(true)}>
-            Start agent
-          </button>
+          <div className="split-button start-agent">
+            <button onClick={() => setStartingAgent(true)}>Start agent</button>
+            <Menu
+              label={
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 3.5l3 3 3-3" />
+                </svg>
+              }
+              ariaLabel="More ways to add an agent"
+              items={[{ key: 'link', label: 'Link an existing agent…', onSelect: () => setLinkingAgent(true) }]}
+            />
+          </div>
         </SectionShell>
       ),
     },
@@ -585,6 +596,8 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
       />
 
       <LinkWorktreeDialog open={linkingWorktree} taskId={task.id} repos={task.repos} onClose={() => setLinkingWorktree(false)} />
+
+      <LinkAgentDialog open={linkingAgent} taskId={task.id} onClose={() => setLinkingAgent(false)} />
 
       <StartAgentDialog
         open={startingAgent}

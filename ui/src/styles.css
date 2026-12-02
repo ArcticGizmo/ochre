@@ -1347,6 +1347,40 @@ button.agent-chip:hover {
   margin-top: 8px;
 }
 
+/* A main action with a ▾ beside it for its less common siblings. */
+.split-button {
+  display: inline-flex;
+}
+
+.split-button > button {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.split-button .menu > button {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 7px;
+  border-left: none;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.split-button .menu-list {
+  left: 0;
+  right: auto;
+}
+
+.link-choice > .status {
+  min-width: 84px;
+}
+
+.link-agent-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
 .session {
   display: flex;
   flex-direction: column;

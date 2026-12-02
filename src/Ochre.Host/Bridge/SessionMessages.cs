@@ -196,8 +196,14 @@ public sealed record SetEffortRequest(string Id, string Effort);
 /// <param name="Mode">default, acceptEdits, plan or auto.</param>
 public sealed record SetPermissionModeRequest(string Id, string Mode);
 
-/// <summary>Links a session started outside Ochre to a task (binding: confirmed).</summary>
+/// <summary>Links a session with no task to a task: one the host holds, or a past one from sessions.history.</summary>
 public sealed record BindSessionRequest(string Id, string TaskId);
+
+/// <summary>A Claude session on disk that the host doesn't hold: not running, not one of Ochre's agents, on no task.</summary>
+/// <param name="Name">Its /rename name; null shows its folder.</param>
+/// <param name="LastUpdated">When its transcript last changed.</param>
+/// <param name="Size">The transcript's size in bytes.</param>
+public sealed record PastSessionDto(string Id, string Cwd, string? Name, string LastUpdated, long Size);
 
 public sealed record QuestionAnswerDto(string Question, IReadOnlyList<string> Labels);
 

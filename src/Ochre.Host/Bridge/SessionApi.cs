@@ -28,12 +28,21 @@ internal static partial class SessionApi
         bridge.Handle("sessions.list", j.Empty, j.IReadOnlyListSessionSummary, _ =>
             (IReadOnlyList<SessionSummary>)sessions.All.Select(s => Summary(s, sessions.Suggest(s))).ToList());
 
+        bridge.Handle("sessions.history", j.Empty, j.IReadOnlyListPastSessionDto, async _ =>
+        {
+            var past = await Task.Run(sessions.Past).ConfigureAwait(true);
+            return (IReadOnlyList<PastSessionDto>)past.Select(p => new PastSessionDto(p.Id, p.Cwd, p.Title,
+                p.LastUpdated.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture), p.Size)).ToList();
+        });
+
+        // A session the host doesn't hold is a past one from Claude's transcripts (sessions.history).
         bridge.Handle("sessions.bind", j.BindSessionRequest, j.Ack, async r =>
         {
             if (!TaskStore.IsTaskId(r.TaskId)) throw new BridgeRejectException("invalid task id");
             try
             {
-                await sessions.BindAsync(Find(sessions, r.Id), r.TaskId).ConfigureAwait(true);
+                if (sessions.Get(r.Id) is { } live) await sessions.BindAsync(live, r.TaskId).ConfigureAwait(true);
+                else await sessions.BindPastAsync(r.Id, r.TaskId).ConfigureAwait(true);
             }
             catch (InvalidOperationException ex)
             {

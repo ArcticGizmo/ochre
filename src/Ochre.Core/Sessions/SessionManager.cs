@@ -369,6 +369,41 @@ internal sealed class SessionManager : IDisposable
         ListChanged?.Invoke();
     }
 
+    /// <summary>Claude sessions on disk that Ochre doesn't hold (not running, not one of its agents, on no task),
+    /// newest first: the ones <see cref="BindPastAsync"/> can bring in. Blocking IO.</summary>
+    public IReadOnlyList<PastSession> Past()
+    {
+        var known = All.SelectMany(s => new[] { s.Id, s.ClaudeId }).ToHashSet(StringComparer.Ordinal);
+        return _system.ListPast().Where(p => !known.Contains(p.Id) && p.Cwd.Length > 0).ToList();
+    }
+
+    /// <summary>
+    /// Links a Claude session that isn't running and that Ochre doesn't hold to <paramref name="taskId"/>. It comes in
+    /// as an outside session, closed and read-only, exactly as one linked while it ran stays once it ends. The id must
+    /// name a transcript on disk; the renderer can't make one up.
+    /// </summary>
+    public async Task BindPastAsync(string id, string taskId)
+    {
+        if (!ClaudeCli.IsSessionId(id)) throw new InvalidOperationException("not a session id");
+        if (Get(id) is { } known)
+        {
+            await BindAsync(known, taskId).ConfigureAwait(false);
+            return;
+        }
+        var path = _system.ResolveTranscript(id, "") ?? throw new InvalidOperationException("no transcript for that session");
+        var past = _system.ReadPast(path);
+        if (past is not { Cwd.Length: > 0 }) throw new InvalidOperationException("that session's transcript doesn't say which folder it ran in");
+
+        var session = Create(id, "", past.Cwd, null, null, id, past.LastUpdated, observed: true);
+        session.Dormant = true;
+        session.ClaudeTitle = past.Title;
+        session.TranscriptPath = path;
+        // Bound before it's listed, so the scan never sees it unlinked and drops it.
+        await BindAsync(session, taskId).ConfigureAwait(false);
+        lock (_gate) _sessions.TryAdd(id, session);
+        ListChanged?.Invoke();
+    }
+
     public const int MaxName = 60;
 
     /// <summary>
@@ -833,4 +868,6 @@ internal sealed record SessionSystem
     public Func<IReadOnlyList<LiveClaudeSession>> ReadLive { get; init; } = () => LiveClaudeSessions.Read();
     public Func<string, string, string?> ResolveTranscript { get; init; } = (id, cwd) => TranscriptLocator.Resolve(id, cwd);
     public Func<string, bool> FolderExists { get; init; } = Directory.Exists;
+    public Func<IReadOnlyList<PastSession>> ListPast { get; init; } = () => SessionHistory.List(ClaudePaths.ProjectsDir);
+    public Func<string, PastSession?> ReadPast { get; init; } = SessionHistory.Read;
 }

@@ -48,6 +48,7 @@ public sealed class SessionLifecycleTests : IDisposable
             ReadLive = () => [.. _outside],
             ResolveTranscript = (id, _) => _transcripts.GetValueOrDefault(id),
             FolderExists = Directory.Exists,
+            ListPast = () => _transcripts.Values.Select(SessionHistory.Read).OfType<PastSession>().ToList(),
         };
         var manager = new SessionManager(_store, new SessionLedger(Path.Combine(_root, "sessions.json")), _log, OchreProfile.Current, system);
         _managers.Add(manager);
@@ -533,6 +534,57 @@ public sealed class SessionLifecycleTests : IDisposable
         await restarted.UnbindAsync(restarted.Get(Outside)!);
         Assert.Null(restarted.Get(Outside));
         Assert.Empty(_store.Get(taskId)!.Sessions);
+    }
+
+    private const string Past = "44444444-aaaa-bbbb-cccc-000000000004";
+
+    [Fact]
+    public async Task A_past_session_is_listed_then_links_closed_and_read_only_and_survives_a_restart()
+    {
+        var sessions = NewManager();
+        var taskId = await NewTask();
+        var path = Path.Combine(_root, Past + ".jsonl");
+        await File.WriteAllTextAsync(path,
+            $$$"""{"type":"user","cwd":{{{System.Text.Json.JsonSerializer.Serialize(_repo)}}},"message":{"role":"user","content":"earlier"}}""" + "\n" +
+            """{"type":"custom-title","customTitle":"old work"}""" + "\n");
+        _transcripts[Past] = path;
+        _transcripts[Outside] = path.Replace(Past, Outside, StringComparison.Ordinal);
+        File.Copy(path, _transcripts[Outside]);
+        _outside.Add(OutsideSession());
+        sessions.ScanObserved();
+
+        // The running one is already held, so only the past one is offered.
+        var listed = Assert.Single(sessions.Past());
+        Assert.Equal((Past, _repo, "old work"), (listed.Id, listed.Cwd, listed.Title));
+
+        await sessions.BindPastAsync(Past, taskId);
+        var s = sessions.Get(Past)!;
+        Assert.True(s.Observed);
+        Assert.Equal((taskId, "closed", "old work"), (s.TaskId, s.ObservedStatus, s.DisplayName));
+        Assert.Throws<InvalidOperationException>(() => sessions.Send(s, "hello"));
+        var bound = Assert.Single(_store.Get(taskId)!.Sessions);
+        Assert.Equal((Past, "confirmed", _repo), (bound.Id, bound.Binding, bound.Cwd));
+        Assert.Empty(sessions.Past());
+
+        // Not running, so the scan keeps it closed rather than dropping it; a restart brings it back from the task.
+        sessions.ScanObserved();
+        Assert.NotNull(sessions.Get(Past));
+        var restarted = NewManager();
+        restarted.LoadDormant();
+        Assert.True(restarted.Get(Past)!.Observed);
+        Assert.Empty(_claude.Launches);
+    }
+
+    [Fact]
+    public async Task Binding_a_past_session_needs_a_real_transcript()
+    {
+        var sessions = NewManager();
+        var taskId = await NewTask();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sessions.BindPastAsync("not-a-session", taskId));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sessions.BindPastAsync(Past, taskId));
+        Assert.Empty(_store.Get(taskId)!.Sessions);
+        Assert.Null(sessions.Get(Past));
     }
 
     [Fact]

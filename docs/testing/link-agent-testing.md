@@ -1,23 +1,26 @@
 # Link an existing agent from a task
 
-What changed: a task's **Start agent** button has a ▾ beside it. Its menu has **Link an existing agent…**, which lists the agents and outside Claude sessions that aren't on a task yet and links the one you pick, using the same binding as the Agents tab's "Link to a task" (ADR 0023). Sessions whose folder or branch point at this task come first, with the reason, and the first of them is picked; you still confirm. One of Ochre's own agents can use the task from then on; a session started outside Ochre stays read-only.
+What changed: a task's **Start agent** button has a ▾ beside it. Its menu has **Link an existing agent…**, a search palette after Perch's history search. It lists every agent and Claude session with no task, including past sessions read from Claude's transcripts (`~/.claude/projects`): running ones first, then everything else newest first. Typing filters by name, folder, branch or id (every word must match); ↑/↓ (or Tab) move, Enter or a click links. Past and outside sessions come in read-only, closed until they run again, exactly as an outside session linked while it ran (ADR 0023); one of Ochre's own taskless agents can use the task from then on.
 
 ## Setup
 
-Start a Claude Code session in a terminal in `../ochre-test` (outside Ochre), and start one agent from the Agents tab with **New agent** in `../ochre-test` without a task. Then make a new task with the title `Link agent check` and the repo `ochre-test`.
+Have one Claude Code session running in a terminal in `../ochre-test` (outside Ochre), and at least one finished Claude session anywhere (any past conversation will do). Make a new task with the title `Link agent check` and the repo `ochre-test`.
 
 ## Checks
 
 | Try | Before | After |
 |---|---|---|
 | Open the task's Agents card | A plain Start agent button | Start agent with a ▾ joined to its right; Start agent still opens the start dialog |
-| Click ▾ | | A menu with "Link an existing agent…"; Esc or a click outside closes it |
-| Pick Link an existing agent… | | "Link an existing agent", with a search box ("Search N agents") and a row per session with no task: status dot and word, name, branch, OUTSIDE OCHRE for the terminal session, its folder and, for ones in `ochre-test`, "folder is in ochre-test". Those come first and the first is picked |
-| Pick the terminal session | | The note says Ochre only reads it |
-| Type part of a folder or branch in the search | | Only matching rows; "No agent matches." when none do |
-| Link agent | | It shows in the task's Agents list (OUTSIDE OCHRE, with Unlink); the log says `linked session ...` |
-| Link the New agent one the same way | | It shows without the OUTSIDE OCHRE tag and can run `ochre task show` on this task |
-| Open the dialog again | | The linked sessions are gone from it |
-| Every session already on a task | | "Every agent Ochre knows about is already on a task." and Link agent disabled |
+| Click ▾, then Link an existing agent… | | A palette with the search box focused. Running sessions are at the top with a filled dot and their status word on the right ("working", "ready"); the terminal one also says "folder is in ochre-test". Below them, past sessions newest first with a hollow dot and "when · size" on the right, like Perch |
+| With more than 80 sessions on the machine | | "Showing 80 of N; type to narrow." under the list |
+| Type a word from a past session's /rename name, then a second word from its folder | | Only rows matching both words |
+| Press ↓ and ↑ | | The highlight moves and the list scrolls to keep it in view |
+| Press Enter | | The highlighted session is linked and the palette closes. On the task it shows CLOSED, OUTSIDE OCHRE, with Open and Unlink; the log says `linked session ...` |
+| Open it | | Its conversation, read-only, with the "Started outside Ochre" note |
+| Open the palette again | | The linked session is no longer listed |
+| Click the running terminal session's row | | It links straight away and shows its live status on the task |
+| Restart Ochre and open the task | | The linked past session is still there, closed, and still opens |
 
-Automated: none new; `sessions.bind` is unchanged. Checked headless on 2026-12-02 with an outside session: suggested first and preselected, linked onto the task, then unlinked.
+Known gap, not new: after a restart a linked session that has finished shows its folder rather than its /rename name until it runs again, because nothing reads its transcript until then.
+
+Automated: `SessionLifecycleTests.A_past_session_is_listed_then_links_closed_and_read_only_and_survives_a_restart` and `Binding_a_past_session_needs_a_real_transcript`. Checked headless on 2026-12-02: 832 sessions listed with the two running first, a search narrowed to one, Enter linked it, and a 1.2 MB past session's thread opened after linking and after a restart.

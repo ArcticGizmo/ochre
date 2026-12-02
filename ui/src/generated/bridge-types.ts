@@ -501,6 +501,14 @@ export interface ParkTaskRequest {
   note: string | null;
 }
 
+export interface PastSessionDto {
+  id: string;
+  cwd: string;
+  name: string | null;
+  lastUpdated: string;
+  size: number;
+}
+
 export interface PermissionDto {
   requestId: string;
   toolName: string;
@@ -1095,6 +1103,7 @@ export interface Requests {
   'sessions.setEffort': { req: SetEffortRequest; res: Ack };
   'sessions.setPermissionMode': { req: SetPermissionModeRequest; res: Ack };
   'sessions.bind': { req: BindSessionRequest; res: Ack };
+  'sessions.history': { req: Empty; res: PastSessionDto[] };
   'sessions.unbind': { req: SessionIdRequest; res: Ack };
   'sessions.forget': { req: SessionIdRequest; res: Ack };
   'sessions.rename': { req: RenameSessionRequest; res: Ack };

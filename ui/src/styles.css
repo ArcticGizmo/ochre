@@ -1372,13 +1372,55 @@ button.agent-chip:hover {
   right: auto;
 }
 
-.link-choice > .status {
-  min-width: 84px;
-}
-
-.link-agent-search {
+/* A searchable pick list in a dialog, after Perch's history search: type to filter, arrows move, Enter or a click picks. */
+.palette-search {
   width: 100%;
   margin-bottom: 8px;
+}
+
+.palette-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 50vh;
+  min-height: 120px;
+  overflow: auto;
+}
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.palette-row.on {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.palette-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.palette-meta {
+  flex: none;
+  white-space: nowrap;
+}
+
+.palette-note {
+  padding: 8px 10px;
+  margin: 0;
+}
+
+.palette-hint {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .session {

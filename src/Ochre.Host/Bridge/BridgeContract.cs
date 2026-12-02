@@ -49,6 +49,7 @@ public static class BridgeContract
         new("sessions.setEffort", typeof(SetEffortRequest), typeof(Ack)),
         new("sessions.setPermissionMode", typeof(SetPermissionModeRequest), typeof(Ack)),
         new("sessions.bind", typeof(BindSessionRequest), typeof(Ack)),
+        new("sessions.history", typeof(Empty), typeof(IReadOnlyList<PastSessionDto>)),
         new("sessions.unbind", typeof(SessionIdRequest), typeof(Ack)),
         new("sessions.forget", typeof(SessionIdRequest), typeof(Ack)),
         new("sessions.rename", typeof(RenameSessionRequest), typeof(Ack)),

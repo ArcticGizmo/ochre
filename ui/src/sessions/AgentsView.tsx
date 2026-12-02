@@ -16,12 +16,12 @@ const filters: { key: Filter; label: string; test: (s: SessionSummary) => boolea
   { key: 'waiting', label: 'Needs you', test: (s) => statusOf(s) === 'waiting' },
   { key: 'busy', label: 'Working', test: (s) => statusOf(s) === 'busy' },
   { key: 'idle', label: 'Ready', test: (s) => statusOf(s) === 'idle' },
-  { key: 'dormant', label: 'Dormant', test: (s) => statusOf(s) === 'dormant' || statusOf(s) === 'closed' },
+  { key: 'dormant', label: 'Dormant', test: (s) => statusOf(s) === 'dormant' },
   { key: 'outside', label: 'Outside Ochre', test: (s) => s.observed },
 ];
 
-const statusOrder: AgentStatus[] = ['waiting', 'busy', 'idle', 'dormant', 'closed'];
-const statusTitle: Record<string, string> = { waiting: 'Needs you', busy: 'Working', idle: 'Ready', dormant: 'Dormant', closed: 'Closed' };
+const statusOrder: AgentStatus[] = ['waiting', 'busy', 'idle', 'dormant'];
+const statusTitle: Record<string, string> = { waiting: 'Needs you', busy: 'Working', idle: 'Ready', dormant: 'Dormant' };
 
 const GROUPING_KEY = 'ochre.agents.grouping';
 

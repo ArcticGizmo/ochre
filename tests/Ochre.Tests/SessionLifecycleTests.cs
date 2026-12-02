@@ -536,6 +536,42 @@ public sealed class SessionLifecycleTests : IDisposable
         Assert.Empty(_store.Get(taskId)!.Sessions);
     }
 
+    [Fact]
+    public async Task A_closed_outside_session_is_taken_over_and_resumed_as_an_agent_of_the_task()
+    {
+        var sessions = NewManager();
+        var taskId = await NewTask();
+        var path = Path.Combine(_root, Outside + ".jsonl");
+        await File.WriteAllTextAsync(path, """{"type":"user","message":{"role":"user","content":"earlier"},"uuid":"u1"}""" + "\n");
+        _transcripts[Outside] = path;
+        _outside.Add(OutsideSession("idle"));
+        sessions.ScanObserved();
+        await sessions.BindAsync(sessions.Get(Outside)!, taskId);
+
+        // While its process runs it stays the terminal's.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sessions.TakeOverAsync(sessions.Get(Outside)!));
+
+        _outside.Clear();
+        sessions.ScanObserved();
+        var agent = await sessions.TakeOverAsync(sessions.Get(Outside)!);
+
+        Assert.False(agent.Observed);
+        Assert.True(agent.Dormant);
+        Assert.Same(agent, sessions.Get(Outside));
+        Assert.Equal("launched", Assert.Single(_store.Get(taskId)!.Sessions).Binding);
+        Assert.Equal(1, Locked(agent, c => c.Items.OfType<UserMessageItem>().Count()));
+
+        sessions.Send(agent, "carry on");
+        var (launch, _) = Assert.Single(_claude.Launches);
+        Assert.Contains($"--resume {Outside}", launch.Args, StringComparison.Ordinal);
+        Assert.Contains("\"Bash(ochre task *)\"", launch.Args, StringComparison.Ordinal);
+
+        // A restart brings it back as Ochre's, not as an outside session.
+        var restarted = NewManager();
+        restarted.LoadDormant();
+        Assert.False(restarted.Get(Outside)!.Observed);
+    }
+
     private const string Past = "44444444-aaaa-bbbb-cccc-000000000004";
 
     [Fact]

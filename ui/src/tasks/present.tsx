@@ -14,17 +14,29 @@ export function StatePill({ state, small }: { state: TaskStateDto; small?: boole
 }
 
 /**
- * A host status; "closed" for a session started outside Ochre whose process has gone (its transcript can still be
- * read); "ended" for an agent on the task that the host no longer has (it can't be opened).
+ * A host status, or "ended" for an agent on the task that the host no longer has (it can't be opened). An outside
+ * session whose process has gone is dormant like any other: sending to it carries it on in Ochre (ADR 0026).
  */
-export type AgentStatus = SessionStatusDto | 'closed' | 'ended';
+export type AgentStatus = SessionStatusDto | 'ended';
 
-const agentWords: Record<AgentStatus, string> = { busy: 'working', idle: 'ready', waiting: 'needs you', dormant: 'dormant', closed: 'closed', ended: 'ended' };
+const agentWords: Record<AgentStatus, string> = { busy: 'working', idle: 'ready', waiting: 'needs you', dormant: 'dormant', ended: 'ended' };
 
 export const agentWord = (s: AgentStatus) => agentWords[s];
 
 export function statusOf(s: SessionSummary | { status: SessionStatusDto; observed: boolean }): AgentStatus {
-  return s.observed && s.status === 'dormant' ? 'closed' : s.status;
+  return s.status;
+}
+
+/** Running in a process now: working, ready or needs you. */
+export const isRunning = (s: AgentStatus) => s === 'busy' || s === 'idle' || s === 'waiting';
+
+/** How long, Perch-style: "40s", "12m", "1h 05m". */
+export function elapsed(sinceIso: string, now = Date.now()): string {
+  const secs = Math.max(0, Math.floor((now - new Date(sinceIso).getTime()) / 1000));
+  if (secs < 60) return `${secs}s`;
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return `${mins}m`;
+  return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
 }
 
 export function agentStatus(sessionId: string, live: SessionSummary[]): AgentStatus {

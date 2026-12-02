@@ -120,4 +120,5 @@ Rules:
 
 - **Launched** from a task: bound automatically (`binding: launched`).
 - **Observed** sessions (started elsewhere): Ochre **suggests** a binding from cwd, worktree, branch name, or a Jira key in the branch, and you confirm with one click (`binding: confirmed`). It never binds silently.
+- A `confirmed` session is read-only while its process runs. Once it has closed, sending it a message takes it over: it becomes one of Ochre's agents and its binding becomes `launched` ([ADR 0026](decisions/0026-agent-rows-and-taking-over-closed-sessions.md)).
 - A session can be bound to one task at a time. Rebinding is explicit.

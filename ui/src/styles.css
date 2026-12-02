@@ -1170,13 +1170,8 @@ select {
   --ag: var(--muted);
 }
 
-.status-ended,
-.status-closed {
+.status-ended {
   --ag: #5c5854;
-}
-
-.status.status-closed {
-  color: var(--muted);
 }
 
 .tag-outside {
@@ -1304,6 +1299,95 @@ button.link.icon-only {
 
 .agents .status {
   min-width: 90px;
+}
+
+/* An agent on one line, after Perch's session row: dot, name, status word; a second line while it works or waits. */
+.agent-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agent-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.agent-row.faded .agent-row-main {
+  opacity: 0.55;
+}
+
+.agent-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.agent-row-main:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.agent-row-main:disabled {
+  cursor: default;
+}
+
+.agent-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agent-row-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.agent-row-name .who {
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.agent-row-doing {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.agent-row-doing.waiting {
+  color: var(--warn);
+}
+
+.agent-row-state {
+  flex: none;
+  font-size: 12px;
+  color: var(--ag, var(--muted));
+}
+
+.agent-row-state.status-dormant,
+.agent-row-state.status-ended {
+  color: var(--muted);
+}
+
+button.link.agent-row-more {
+  padding: 2px 6px;
+  font-size: 16px;
+  line-height: 1;
 }
 
 .agent-chip {

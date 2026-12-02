@@ -139,14 +139,21 @@ internal static partial class SessionApi
             }
         });
 
-        bridge.Handle("sessions.send", j.SendPromptRequest, j.Ack, r =>
+        // Sending to an outside session that has closed is the user carrying it on here: Ochre takes it over (ADR 0026).
+        bridge.Handle("sessions.send", j.SendPromptRequest, j.Ack, async r =>
         {
             var text = r.Text.Trim();
             if (text.Length == 0) throw new BridgeRejectException("message is empty");
             if (text.Length > MaxPrompt) throw new BridgeRejectException("message is too long");
             try
             {
-                sessions.Send(Find(sessions, r.Id), text);
+                var session = Find(sessions, r.Id);
+                if (session.Observed) session = await sessions.TakeOverAsync(session).ConfigureAwait(true);
+                sessions.Send(session, text);
+            }
+            catch (KeyNotFoundException)
+            {
+                throw new BridgeRejectException("its task no longer exists");
             }
             catch (Exception ex) when (ex is InvalidOperationException or FileNotFoundException)
             {
@@ -242,8 +249,24 @@ internal static partial class SessionApi
     public static SessionSummary Summary(LiveSession s, IReadOnlyList<BindSuggestion> suggestions)
     {
         lock (s.Gate)
-            return new SessionSummary(s.Id, s.TaskId, s.Cwd, s.DisplayName, Status(s), s.StartedAt.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                Activity(s), Subagents(s), s.Observed, s.Branch, suggestions.Select(b => new BindSuggestionDto(b.TaskId, b.Reason)).ToList());
+        {
+            var status = Status(s);
+            return new SessionSummary(s.Id, s.TaskId, s.Cwd, s.DisplayName, status, s.StartedAt.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                Activity(s), Subagents(s), s.Observed, s.Branch, suggestions.Select(b => new BindSuggestionDto(b.TaskId, b.Reason)).ToList(), Since(s, status));
+        }
+    }
+
+    // Callers hold the session's gate. Stamped when a header or summary first carries a new status, which follows
+    // every status change within a flush.
+    private static string Since(LiveSession s, SessionStatusDto status)
+    {
+        var word = status.ToString();
+        if (s.StatusShown != word)
+        {
+            s.StatusShown = word;
+            s.StatusSince = DateTimeOffset.UtcNow;
+        }
+        return s.StatusSince.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static LiveSession Find(SessionManager sessions, string id) =>
@@ -255,8 +278,9 @@ internal static partial class SessionApi
         var c = s.Conversation;
         // A dormant agent's thread holds the mode it last ran in; the one it will resume in is the session's.
         var mode = s.Dormant && s.PermissionMode is { } m ? m : c.PermissionMode;
-        return new SessionHeader(s.Id, s.TaskId, s.Cwd, s.DisplayName, Status(s), s.Model ?? c.Model, s.Effort ?? "auto", mode, c.TotalCostUsd,
-            c.ContextTokens, c.QueuedPrompts, Activity(s), Subagents(s), s.Observed, s.Branch);
+        var status = Status(s);
+        return new SessionHeader(s.Id, s.TaskId, s.Cwd, s.DisplayName, status, s.Model ?? c.Model, s.Effort ?? "auto", mode, c.TotalCostUsd,
+            c.ContextTokens, c.QueuedPrompts, Activity(s), Subagents(s), s.Observed, s.Branch, Since(s, status));
     }
 
     private static bool IsAgentTool(string name) => name is "Agent" or "Task";

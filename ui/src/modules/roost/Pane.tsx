@@ -76,7 +76,7 @@ export const Pane = memo(function Pane({ region, sessionId, focused, needsYou, z
         <span className={observed ? 'roost-name mono' : 'roost-name'} title={header?.cwd}>
           {name}
         </span>
-        {observed && <span className="tag-outside">outside Ochre</span>}
+        {observed && status !== 'dormant' && <span className="tag-outside">outside Ochre</span>}
         <span className="spacer" />
         {meta && <span className="roost-meta">{meta}</span>}
         <button className="link icon-only" aria-label={zoomed ? `Restore the grid` : `Zoom ${name}`} title={zoomed ? 'Restore (Esc)' : 'Zoom (Ctrl+Shift+Z)'} onClick={() => onZoom(region.id)}>
@@ -107,8 +107,8 @@ export const Pane = memo(function Pane({ region, sessionId, focused, needsYou, z
       ) : (
         <>
           <ThreadItems sessionId={sessionId} taskId={header.taskId} items={items} turnActive={turnActive} compact hidden={hidden} emptyText="Nothing yet." onError={onError} />
-          {observed ? (
-            <p className="read-only-note muted">Read-only: started outside Ochre. Carry on with it where it's running.</p>
+          {observed && header.status !== 'dormant' ? (
+            <p className="read-only-note muted">Read-only: running outside Ochre. Carry on with it there; once it closes, you can carry it on here.</p>
           ) : (
             <Composer sessionId={sessionId} queued={header.queuedPrompts} dormant={header.status === 'dormant'} autoFocus={false} compact={{ name, busy: turnActive }} onError={onError} />
           )}

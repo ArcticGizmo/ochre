@@ -97,6 +97,7 @@ public sealed record BindSuggestionDto(string TaskId, string Reason);
 /// <param name="Observed">Started outside Ochre: read-only here. Dormant then means its process has closed.</param>
 /// <param name="Branch">The git branch its transcript last recorded (observed sessions).</param>
 /// <param name="Suggestions">Tasks a session with no task looks like it belongs to, best first.</param>
+/// <param name="Since">When its current status began, as this host saw it.</param>
 public sealed record SessionSummary(
     string Id,
     string TaskId,
@@ -108,7 +109,8 @@ public sealed record SessionSummary(
     IReadOnlyList<SubagentDto> Subagents,
     bool Observed,
     string? Branch,
-    IReadOnlyList<BindSuggestionDto> Suggestions);
+    IReadOnlyList<BindSuggestionDto> Suggestions,
+    string Since);
 
 /// <param name="Model">The model the user picked, else the one the CLI reported; empty before either.</param>
 /// <param name="Effort">The effort level the user picked, or "auto".</param>
@@ -127,7 +129,8 @@ public sealed record SessionHeader(
     string? Activity,
     IReadOnlyList<SubagentDto> Subagents,
     bool Observed,
-    string? Branch);
+    string? Branch,
+    string Since);
 
 /// <param name="Diff">For an edit or write: the change as diff lines ("+", "-" or " " followed by the text).</param>
 public sealed record AssistantPartDto(

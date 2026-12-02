@@ -76,6 +76,11 @@ internal sealed class LiveSession
     internal TranscriptTailReader? ThreadTail { get; set; }
     internal TranscriptTailReader? BranchTail { get; set; }
 
+    /// <summary>The status windows were last shown and when it began, so a row can say how long it has been
+    /// working or waiting. Touch only while holding <see cref="Gate"/>.</summary>
+    internal string? StatusShown { get; set; }
+    internal DateTimeOffset StatusSince { get; set; }
+
     /// <summary>No process: it ended, or the host started after it ran. Sending resumes it.</summary>
     public bool Dormant { get; set; }
 
@@ -261,6 +266,8 @@ internal sealed class SessionManager : IDisposable
                     }
                 }
                 if (FollowTranscript(session)) listChanged = true;
+                // A linked one shows what it's doing on its task, which is read from its thread (ADR 0026).
+                if (session.TaskId.Length > 0 && !session.HistoryLoaded) _ = FollowLinkedAsync(session);
             }
 
             foreach (var session in all.Where(s => s.Observed && !seen.Contains(s.Id)))
@@ -291,6 +298,18 @@ internal sealed class SessionManager : IDisposable
         finally
         {
             Volatile.Write(ref _scanning, 0);
+        }
+    }
+
+    private async Task FollowLinkedAsync(LiveSession session)
+    {
+        try
+        {
+            await EnsureHistoryAsync(session).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.Warn($"couldn't follow session {Short(session.Id)}: {ex.Message}");
         }
     }
 
@@ -402,6 +421,46 @@ internal sealed class SessionManager : IDisposable
         await BindAsync(session, taskId).ConfigureAwait(false);
         lock (_gate) _sessions.TryAdd(id, session);
         ListChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Makes an outside session whose process has gone one of Ochre's own agents (ADR 0026): it's replaced by a
+    /// dormant agent under the same id, recorded in the ledger and as <c>launched</c> on its task, so the next send
+    /// resumes it here with <c>claude --resume</c>, carrying the task binding like any agent Ochre started. Refused
+    /// while its process still runs, since two Claude Codes on one session would interleave its transcript.
+    /// </summary>
+    public async Task<LiveSession> TakeOverAsync(LiveSession observed)
+    {
+        if (!observed.Observed) return observed;
+        if (_system.FindLive(observed.Id) is { } running)
+            throw new InvalidOperationException($"this session is still running outside Ochre (process {running.Pid}); carry on with it there, or close it first");
+        string taskId, cwd;
+        string? title, branch;
+        lock (observed.Gate)
+        {
+            if (observed.ObservedStatus != "closed") throw new InvalidOperationException("this session is still running outside Ochre; carry on with it there, or close it first");
+            (taskId, cwd, title, branch) = (observed.TaskId, observed.Cwd, observed.ClaudeTitle, observed.Branch);
+        }
+
+        var agent = Create(observed.Id, taskId, cwd, null, null, observed.Id, observed.StartedAt);
+        agent.Dormant = true;
+        agent.ClaudeTitle = title;
+        agent.Branch = branch;
+        _ledger.Upsert(new LedgerEntry(observed.Id, taskId, cwd, null, null, null, observed.Id,
+            observed.StartedAt == DateTimeOffset.MinValue ? DateTimeOffset.UtcNow : observed.StartedAt));
+        if (taskId.Length > 0)
+            await _tasks.UpdateAsync(taskId, "user", doc =>
+                doc.SetSessionBinding(observed.Id, "launched") ? $"took over session {Short(observed.Id)}" : null).ConfigureAwait(false);
+        lock (_gate) _sessions[observed.Id] = agent;
+        await EnsureHistoryAsync(agent).ConfigureAwait(false);
+        lock (agent.Gate)
+        {
+            agent.ResetPending = true;
+            agent.HeaderDirty = true;
+        }
+        _log.Info($"session {Short(observed.Id)} taken over from outside Ochre");
+        ListChanged?.Invoke();
+        return agent;
     }
 
     public const int MaxName = 60;

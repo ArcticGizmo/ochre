@@ -676,6 +676,7 @@ export interface SessionHeader {
   subagents: SubagentDto[];
   observed: boolean;
   branch: string | null;
+  since: string;
 }
 
 export interface SessionIdRequest {
@@ -717,6 +718,7 @@ export interface SessionSummary {
   observed: boolean;
   branch: string | null;
   suggestions: BindSuggestionDto[];
+  since: string;
 }
 
 export interface SessionUpdateEvent {

@@ -182,6 +182,18 @@ public sealed partial class TaskDocument
         return true;
     }
 
+    /// <summary>Changes how one of the task's sessions is bound (an outside one Ochre took over becomes
+    /// <c>launched</c>). False when it isn't on the task or already is.</summary>
+    public bool SetSessionBinding(string id, string binding)
+    {
+        if (!_front.Children.TryGetValue(new YamlScalarNode("sessions"), out var node) || node is not YamlSequenceNode seq) return false;
+        if (seq.Children.OfType<YamlMappingNode>().FirstOrDefault(m => Scalar(m, "id") == id) is not { } match) return false;
+        if (Scalar(match, "binding") == binding) return false;
+        match.Children[new YamlScalarNode("binding")] = new YamlScalarNode(binding);
+        _frontDirty = true;
+        return true;
+    }
+
     /// <summary>Takes the session off the task. False when it wasn't there.</summary>
     public bool RemoveSession(string id)
     {

@@ -98,7 +98,7 @@ export function LinkAgentDialog({ open, taskId, onClose }: Props) {
   const heldIds = new Set(held.map((r) => r.id));
   const fromDisk: Row[] = (past ?? [])
     .filter((p) => !heldIds.has(p.id))
-    .map((p) => ({ id: p.id, name: sessionName(p), cwd: p.cwd, branch: null, active: false, status: 'closed', at: p.lastUpdated, size: p.size, reason: null }));
+    .map((p) => ({ id: p.id, name: sessionName(p), cwd: p.cwd, branch: null, active: false, status: 'dormant', at: p.lastUpdated, size: p.size, reason: null }));
   const all = [...held, ...fromDisk].sort((a, b) => Number(b.active) - Number(a.active) || b.at.localeCompare(a.at));
   const q = query.trim();
   const found = q ? all.filter((r) => matches(r, q)) : all;

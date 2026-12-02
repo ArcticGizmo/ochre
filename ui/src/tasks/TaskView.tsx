@@ -8,6 +8,7 @@ import { PathText } from '../PathText';
 import { SessionView } from '../sessions/SessionView';
 import { StartAgentDialog } from '../sessions/StartAgentDialog';
 import { LinkAgentDialog } from '../sessions/LinkAgentDialog';
+import { AgentRow } from '../sessions/AgentRow';
 import { LinkWorktreeDialog } from '../worktrees/LinkWorktreeDialog';
 import { NewWorktreeDialog } from '../worktrees/NewWorktreeDialog';
 import { useWorktreeProviders } from '../worktrees/useWorktreeProviders';
@@ -17,7 +18,7 @@ import { LinkSuggestions } from '../sessions/OutsideSessions';
 import type { AppContext, FolderStatuses, TaskSectionProps } from '../modules';
 import { TaskFolders } from '../worktrees/TaskFolders';
 import { AddRepoDialog } from '../worktrees/AddRepoDialog';
-import { agentStatus, agentWord, ParkNote, sessionName, stateLabel, states, when } from './present';
+import { ParkNote, stateLabel, states, when } from './present';
 import { chipsFor, FreeSection, SectionShell, type SplitPart } from './sections';
 
 interface Props {
@@ -236,32 +237,20 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
           {task.sessions.length === 0 ? (
             <p className="empty">No agents yet.</p>
           ) : (
-            <ul className="plain agents">
-              {task.sessions.map((s) => {
-                const status = agentStatus(s.id, live);
-                return (
-                  <li key={s.id}>
-                    <span className={`status status-${status}`}>
-                      <span className="dot" />
-                      {agentWord(status)}
-                    </span>
-                    <span className="who">{sessionName({ ...s, name: live.find((l) => l.id === s.id)?.name ?? s.name })}</span>
-                    {s.binding === 'confirmed' && <span className="tag-outside">outside Ochre</span>}
-                    <PathText path={s.cwd} />
-                    <code title={s.id}>{s.id.slice(0, 8)}</code>
-                    {status !== 'ended' && (
-                      <button className="link" onClick={() => onOpenSession(s.id)}>
-                        Open
-                      </button>
-                    )}
-                    {s.binding === 'confirmed' && (
-                      <button className="link" title="Take this session off the task; it carries on outside Ochre" onClick={() => request('sessions.unbind', { id: s.id }).catch((e: Error) => onError(e.message))}>
-                        Unlink
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
+            <ul className="plain agent-rows">
+              {task.sessions.map((s) => (
+                <AgentRow
+                  key={s.id}
+                  agent={s}
+                  live={live.find((l) => l.id === s.id)}
+                  onOpen={() => onOpenSession(s.id)}
+                  menu={
+                    s.binding === 'confirmed'
+                      ? [{ key: 'unlink', label: 'Unlink from task', title: 'Take this session off the task; it carries on outside Ochre', onSelect: () => request('sessions.unbind', { id: s.id }).catch((e: Error) => onError(e.message)) }]
+                      : undefined
+                  }
+                />
+              ))}
             </ul>
           )}
           <div className="split-button start-agent">

@@ -211,7 +211,7 @@ export function SessionView({ id, parkNote, onError, tasks, onOpenTask }: Props)
           <span className="dot" />
           {agentWord(status)}
         </span>
-        {observed && <span className="tag-outside">outside Ochre</span>}
+        {observed && !dormant && <span className="tag-outside">outside Ochre</span>}
         {header.taskId ? (
           onOpenTask && (
             <button className="link task-chip" title={taskTitle} onClick={() => onOpenTask(header.taskId)}>
@@ -306,10 +306,13 @@ export function SessionView({ id, parkNote, onError, tasks, onOpenTask }: Props)
           <strong className="who">{ownNote.who}'s park note:</strong> {ownNote.text}
         </p>
       )}
-      {observed ? (
-        <p className="read-only-note muted">
-          Started outside Ochre, so this is read-only: Ochre follows its transcript. Carry on with it where it's running{dormant ? ' (it has closed; resume it there with claude --resume)' : ''}.
-        </p>
+      {observed && !dormant ? (
+        <p className="read-only-note muted">Running outside Ochre, so Ochre only follows it here. Carry on with it where it's running; once it closes, you can carry it on here.</p>
+      ) : observed ? (
+        <>
+          <p className="read-only-note muted">Started outside Ochre and closed since. Sending a message carries it on here as one of Ochre's agents{header.taskId ? ', working on this task' : ''}.</p>
+          <Composer sessionId={id} queued={header.queuedPrompts} dormant autoFocus={false} onError={onError} />
+        </>
       ) : (
         <Composer sessionId={id} queued={header.queuedPrompts} dormant={dormant} autoFocus={dormant || header.status === 'idle' || items.length === 0} onError={onError} />
       )}

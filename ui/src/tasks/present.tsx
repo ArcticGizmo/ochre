@@ -30,6 +30,33 @@ export function statusOf(s: SessionSummary | { status: SessionStatusDto; observe
 /** Running in a process now: working, ready or needs you. */
 export const isRunning = (s: AgentStatus) => s === 'busy' || s === 'idle' || s === 'waiting';
 
+/**
+ * The context window a model's prompt is measured against, by Perch's rule (`ModelContext.WindowFor`): an explicit
+ * 1M marker decides it; otherwise family and generation (Opus 4+, Sonnet 5+ and Fable 5+ have 1M, anything else
+ * 200k), so a new release lands sensibly without a list. A prompt bigger than that proves the window is bigger.
+ */
+export function contextWindow(model: string, used = 0): number {
+  const m = model.toLowerCase();
+  let w = 200_000;
+  if (/\b1m\b/.test(m)) w = 1_000_000;
+  else {
+    const f = /\b(opus|sonnet|haiku|fable)\b[\s-]*(\d+(?:[.-]\d+)?)?/.exec(m);
+    if (f) {
+      const gen = f[2] ? parseFloat(f[2].replace('-', '.')) : null;
+      const big = gen === null ? f[1] !== 'haiku' : (f[1] === 'opus' && gen >= 4) || ((f[1] === 'sonnet' || f[1] === 'fable') && gen >= 5);
+      if (big) w = 1_000_000;
+    }
+  }
+  return used > w ? Math.ceil(used / 1_000_000) * 1_000_000 : w;
+}
+
+/** A token count in a few characters: "812", "41k", "1.2M". */
+export function tokens(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return `${Math.round(n / 1000)}k`;
+  return `${(n / 1_000_000).toFixed(1)}M`;
+}
+
 /** How long, Perch-style: "40s", "12m", "1h 05m". */
 export function elapsed(sinceIso: string, now = Date.now()): string {
   const secs = Math.max(0, Math.floor((now - new Date(sinceIso).getTime()) / 1000));

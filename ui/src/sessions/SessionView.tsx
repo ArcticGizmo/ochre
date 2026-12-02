@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useReportSeen } from '../attention/useAttention';
 import { on, request, type AssistantPartDto, type PermissionDto, type SessionHeader, type SessionItemDto, type TaskListItem } from '../bridge';
 import { ConfirmDialog } from '../Dialog';
@@ -6,7 +6,7 @@ import { renderMarkdown } from '../markdown';
 import { ThreadTask, ToolPath, toolFile } from './fileLinks';
 import { PathText } from '../PathText';
 import { Menu } from '../Menu';
-import { agentWord, parkNoteLines, sessionName, statusOf } from '../tasks/present';
+import { agentWord, contextWindow, parkNoteLines, sessionName, statusOf, tokens } from '../tasks/present';
 import { RenameInput } from '../tasks/sections';
 import { LinkTaskDialog } from './LinkTaskDialog';
 
@@ -29,7 +29,8 @@ const modes = [
 ];
 const modeShort = (id: string) => modes.find((m) => m.id === id)?.short ?? id;
 
-export const modelLabel = (id: string) => models.find((m) => m.id === id)?.label ?? (id || 'Default model');
+// A transcript names the model with a date or [1m] on the end; the family's label still reads best.
+export const modelLabel = (id: string) => models.find((m) => id === m.id || id.startsWith(`${m.id}-`) || id.startsWith(`${m.id}[`))?.label ?? (id || 'Default model');
 
 export interface SessionThread {
   header: SessionHeader | null;
@@ -229,58 +230,6 @@ export function SessionView({ id, parkNote, onError, tasks, onOpenTask }: Props)
           )
         )}
         <span className="spacer" />
-        {!observed && (
-          <>
-            <Menu
-              ariaLabel={`Model: ${modelLabel(header.model)}`}
-              buttonClass="picker"
-              label={
-                <>
-                  {modelLabel(header.model)}
-                  <span className="chevron" aria-hidden="true" />
-                </>
-              }
-              items={models.map((m) => ({
-                key: m.id,
-                label: <span className="grow">{m.label}</span>,
-                current: m.id === header.model,
-                onSelect: () => request('sessions.setModel', { id, model: m.id }).catch((e: Error) => onError(e.message)),
-              }))}
-            />
-            <Menu
-              ariaLabel={`Effort: ${header.effort}`}
-              buttonClass="picker"
-              label={
-                <>
-                  effort {header.effort}
-                  <span className="chevron" aria-hidden="true" />
-                </>
-              }
-              items={efforts.map((level) => ({
-                key: level,
-                label: <span className="grow">{level}</span>,
-                current: level === header.effort,
-                onSelect: () => request('sessions.setEffort', { id, effort: level }).catch((e: Error) => onError(e.message)),
-              }))}
-            />
-            <Menu
-              ariaLabel={`Permissions: ${modeShort(header.permissionMode)}`}
-              buttonClass="picker"
-              label={
-                <>
-                  {modeShort(header.permissionMode)}
-                  <span className="chevron" aria-hidden="true" />
-                </>
-              }
-              items={modes.map((m) => ({
-                key: m.id,
-                label: <span className="grow">{m.label}</span>,
-                current: m.id === header.permissionMode,
-                onSelect: () => request('sessions.setPermissionMode', { id, mode: m.id }).catch((e: Error) => onError(e.message)),
-              }))}
-            />
-          </>
-        )}
         {!observed && !dormant && turnActive && <button onClick={() => request('sessions.interrupt', { id }).catch((e: Error) => onError(e.message))}>Interrupt</button>}
         {!observed && !dormant && (
           <button className="link danger" onClick={() => setConfirmStop(true)}>
@@ -290,12 +239,6 @@ export function SessionView({ id, parkNote, onError, tasks, onOpenTask }: Props)
       </header>
       <div className="session-meta">
         <PathText path={header.cwd} />
-        {header.branch && <span>{header.branch}</span>}
-        {header.contextTokens > 0 && (
-          <span title={header.costUsd > 0 ? `≈ $${header.costUsd.toFixed(2)} at API prices. On a Pro or Max plan nothing is billed per token.` : undefined}>
-            {Math.round(header.contextTokens / 1000)}k context
-          </span>
-        )}
         <code title={header.id}>{header.id.slice(0, 8)}</code>
       </div>
 
@@ -307,14 +250,33 @@ export function SessionView({ id, parkNote, onError, tasks, onOpenTask }: Props)
         </p>
       )}
       {observed && !dormant ? (
-        <p className="read-only-note muted">Running outside Ochre, so Ochre only follows it here. Carry on with it where it's running; once it closes, you can carry it on here.</p>
-      ) : observed ? (
-        <>
-          <p className="read-only-note muted">Started outside Ochre and closed since. Sending a message carries it on here as one of Ochre's agents{header.taskId ? ', working on this task' : ''}.</p>
-          <Composer sessionId={id} queued={header.queuedPrompts} dormant autoFocus={false} onError={onError} />
-        </>
+        <div className="composer">
+          <div className="composer-frame read-only">
+            <p className="read-only-note muted">Running outside Ochre, so Ochre only follows it here. Carry on with it where it's running; once it closes, you can carry it on here.</p>
+            <div className="composer-foot">
+              <Signals header={header} editable={false} onError={onError} />
+            </div>
+          </div>
+        </div>
       ) : (
-        <Composer sessionId={id} queued={header.queuedPrompts} dormant={dormant} autoFocus={dormant || header.status === 'idle' || items.length === 0} onError={onError} />
+        <Composer
+          sessionId={id}
+          queued={header.queuedPrompts}
+          dormant={dormant}
+          autoFocus={!observed && (dormant || header.status === 'idle' || items.length === 0)}
+          note={
+            dormant
+              ? [
+                  observed ? `Started outside Ochre and closed since. Sending carries it on here as one of Ochre's agents${header.taskId ? ', working on this task' : ''}.` : 'Dormant: sending resumes it.',
+                  header.contextTokens > 0 ? `Resuming re-sends ≈${tokens(header.contextTokens)} tokens of context.` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              : undefined
+          }
+          signals={<Signals header={header} editable={!observed} onError={onError} />}
+          onError={onError}
+        />
       )}
 
       <ConfirmDialog
@@ -526,6 +488,113 @@ function Permission({ sessionId, p, compact, onError }: { sessionId: string; p: 
   );
 }
 
+const Chevron = () => <span className="chevron" aria-hidden="true" />;
+
+function BranchIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.3">
+      <circle cx="3" cy="2.5" r="1.3" />
+      <circle cx="3" cy="9.5" r="1.3" />
+      <circle cx="9" cy="4" r="1.3" />
+      <path d="M3 3.8v4.4M9 5.3c0 2-6 1.5-6 2.9" />
+    </svg>
+  );
+}
+
+/**
+ * The session's settings and signals under the message box, after Perch's composer footer: one "model │ effort" pill
+ * (effort is per model), the permission mode, the branch, and how full its context is. They shape the next message,
+ * so they sit with it. Not editable for a session Ochre doesn't run (yet): they show what it ran with.
+ */
+function Signals({ header, editable, onError }: { header: SessionHeader; editable: boolean; onError: (m: string) => void }) {
+  const id = header.id;
+  const locked = "Carry it on here first; these apply once it's one of Ochre's agents.";
+  const fill = header.contextTokens > 0 ? header.contextTokens / contextWindow(header.model, header.contextTokens) : 0;
+  const pct = Math.min(100, Math.round(fill * 100));
+  const level = pct >= 80 ? 'red' : pct >= 65 ? 'orange' : pct >= 50 ? 'yellow' : 'ok';
+  const window = contextWindow(header.model, header.contextTokens);
+  const cost = header.costUsd > 0 ? ` ≈ $${header.costUsd.toFixed(2)} at API prices; on a Pro or Max plan nothing is billed per token.` : '';
+
+  return (
+    <div className="signals">
+      {editable ? (
+        <span className="sig joined">
+          <Menu
+            ariaLabel={`Model: ${modelLabel(header.model)}`}
+            buttonClass="sig-half"
+            label={
+              <>
+                {modelLabel(header.model)}
+                <Chevron />
+              </>
+            }
+            items={models.map((m) => ({
+              key: m.id,
+              label: <span className="grow">{m.label}</span>,
+              current: modelLabel(header.model) === m.label,
+              onSelect: () => request('sessions.setModel', { id, model: m.id }).catch((e: Error) => onError(e.message)),
+            }))}
+          />
+          <Menu
+            ariaLabel={`Effort: ${header.effort}`}
+            buttonClass="sig-half"
+            label={
+              <>
+                {header.effort}
+                <Chevron />
+              </>
+            }
+            items={efforts.map((level) => ({
+              key: level,
+              label: <span className="grow">{level}</span>,
+              current: level === header.effort,
+              onSelect: () => request('sessions.setEffort', { id, effort: level }).catch((e: Error) => onError(e.message)),
+            }))}
+          />
+        </span>
+      ) : (
+        header.model && (
+          <span className="sig" title={locked}>
+            {modelLabel(header.model)}
+          </span>
+        )
+      )}
+      {editable ? (
+        <Menu
+          ariaLabel={`Permissions: ${modeShort(header.permissionMode)}`}
+          buttonClass={`sig mode-${header.permissionMode}`}
+          label={
+            <>
+              {modeShort(header.permissionMode)}
+              <Chevron />
+            </>
+          }
+          items={modes.map((m) => ({
+            key: m.id,
+            label: <span className="grow">{m.label}</span>,
+            current: m.id === header.permissionMode,
+            onSelect: () => request('sessions.setPermissionMode', { id, mode: m.id }).catch((e: Error) => onError(e.message)),
+          }))}
+        />
+      ) : null}
+      {header.branch && (
+        <span className="sig" title="The git branch it's on">
+          <BranchIcon />
+          {header.branch}
+        </span>
+      )}
+      {header.contextTokens > 0 && (
+        <span className={`sig context ctx-${level}`} title={`${header.contextTokens.toLocaleString()} of a ${tokens(window)}-token context window.${cost}`}>
+          <span className="ctx-bar">
+            <span style={{ width: `${pct}%` }} />
+          </span>
+          {pct}%
+        </span>
+      )}
+    </div>
+  );
+}
+
 interface ComposerProps {
   sessionId: string;
   queued: number;
@@ -533,10 +602,14 @@ interface ComposerProps {
   autoFocus: boolean;
   /** One line with the button beside it, for a grid pane; named so several composers can be told apart. */
   compact?: { name: string; busy: boolean };
+  /** A line above the box, e.g. what sending a dormant session will do. */
+  note?: string;
+  /** The settings and signals row inside the box's frame (Signals). */
+  signals?: ReactNode;
   onError: (m: string) => void;
 }
 
-export function Composer({ sessionId, queued, dormant, autoFocus, compact, onError }: ComposerProps) {
+export function Composer({ sessionId, queued, dormant, autoFocus, compact, note, signals, onError }: ComposerProps) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -562,27 +635,52 @@ export function Composer({ sessionId, queued, dormant, autoFocus, compact, onErr
       ? 'This agent is dormant. Sending resumes it with its conversation.'
       : 'Message the agent. Enter sends, Shift+Enter adds a line.';
 
+  const box = (
+    <textarea
+      rows={compact ? 1 : 3}
+      autoFocus={autoFocus}
+      aria-label={compact ? `Message ${compact.name}` : 'Message the agent'}
+      value={text}
+      placeholder={placeholder}
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          void send();
+        }
+      }}
+    />
+  );
+  const button = (
+    <button className="primary" title="Send ↵ · new line ⇧↵" onClick={() => void send()} disabled={sending || !text.trim()}>
+      {dormant ? 'Resume and send' : 'Send'}
+    </button>
+  );
+
+  if (compact) {
+    return (
+      <div className="composer compact">
+        {box}
+        <div className="composer-actions">
+          {queued > 0 && <span className="muted">{queued} queued</span>}
+          {button}
+        </div>
+      </div>
+    );
+  }
+
+  // After Perch's composer: one frame holding the box and, under it, the settings and signals beside Send.
   return (
-    <div className={compact ? 'composer compact' : 'composer'}>
-      <textarea
-        rows={compact ? 1 : 3}
-        autoFocus={autoFocus}
-        aria-label={compact ? `Message ${compact.name}` : 'Message the agent'}
-        value={text}
-        placeholder={placeholder}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            void send();
-          }
-        }}
-      />
-      <div className="composer-actions">
-        {queued > 0 && <span className="muted">{queued} queued</span>}
-        <button className="primary" onClick={() => void send()} disabled={sending || !text.trim()}>
-          {dormant ? 'Resume and send' : 'Send'}
-        </button>
+    <div className="composer">
+      {note && <p className="composer-note muted">{note}</p>}
+      <div className="composer-frame">
+        {box}
+        <div className="composer-foot">
+          {signals}
+          <span className="spacer" />
+          {queued > 0 && <span className="muted small">{queued} queued</span>}
+          {button}
+        </div>
       </div>
     </div>
   );

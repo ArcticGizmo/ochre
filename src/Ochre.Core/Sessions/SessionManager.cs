@@ -350,6 +350,8 @@ internal sealed class SessionManager : IDisposable
         }
     }
 
+    private static string? LastBranch(IEnumerable<string> lines) => lines.Select(BranchOf).LastOrDefault(b => b is not null);
+
     // Every transcript record carries the branch the session was on; reading it needs no git call.
     private static string? BranchOf(string line)
     {
@@ -585,12 +587,12 @@ internal sealed class SessionManager : IDisposable
             return;
         }
         var claudeId = session.ClaudeId;
-        var (history, clipped, found, title) = await Task.Run(() =>
+        var (history, clipped, found, title, branch) = await Task.Run(() =>
         {
             var path = _system.ResolveTranscript(claudeId, session.Cwd);
-            if (path is null) return ((IReadOnlyList<SessionConversation.ParsedTranscriptLine>)[], false, false, (string?)null);
+            if (path is null) return ((IReadOnlyList<SessionConversation.ParsedTranscriptLine>)[], false, false, (string?)null, (string?)null);
             var (lines, clip) = TranscriptScan.LastLines(TranscriptChain.ActiveLines(() => TranscriptScan.ReadLines(path)), MaxHistoryLines);
-            return (SessionConversation.ParseHistory(lines, claudeId), clip, true, TranscriptTitles.Last(path));
+            return (SessionConversation.ParseHistory(lines, claudeId), clip, true, TranscriptTitles.Last(path), LastBranch(lines));
         }).ConfigureAwait(false);
 
         lock (session.Gate)
@@ -598,6 +600,11 @@ internal sealed class SessionManager : IDisposable
             if (title is not null && title != session.ClaudeTitle)
             {
                 session.ClaudeTitle = title;
+                session.HeaderDirty = true;
+            }
+            if (branch is not null && session.Branch is null)
+            {
+                session.Branch = branch;
                 session.HeaderDirty = true;
             }
             if (!found)
@@ -615,21 +622,26 @@ internal sealed class SessionManager : IDisposable
     // history goes in front of anything the scan appended meanwhile, so the order holds.
     private async Task LoadObservedThreadAsync(LiveSession session)
     {
-        var (history, clipped, found) = await Task.Run(() =>
+        var (history, clipped, found, branch) = await Task.Run(() =>
         {
             session.TranscriptPath ??= _system.ResolveTranscript(session.Id, session.Cwd);
-            if (session.TranscriptPath is not { } path) return ((IReadOnlyList<SessionConversation.ParsedTranscriptLine>)[], false, false);
+            if (session.TranscriptPath is not { } path) return ((IReadOnlyList<SessionConversation.ParsedTranscriptLine>)[], false, false, (string?)null);
             TailRead first;
             lock (session.TailGate)
             {
                 session.ThreadTail = new TranscriptTailReader(path, MaxHistoryLines);
                 first = session.ThreadTail.Read();
             }
-            return (SessionConversation.ParseHistory(first.Lines, session.Id), first.SkippedEarlier, true);
+            return (SessionConversation.ParseHistory(first.Lines, session.Id), first.SkippedEarlier, true, LastBranch(first.Lines));
         }).ConfigureAwait(false);
 
         lock (session.Gate)
         {
+            if (branch is not null && session.Branch is null)
+            {
+                session.Branch = branch;
+                session.HeaderDirty = true;
+            }
             if (!found)
             {
                 session.Conversation.AddNote("no transcript found for this session yet");

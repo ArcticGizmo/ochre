@@ -1997,13 +1997,160 @@ button.link.task-chip {
 }
 
 .composer {
-  border-top: 1px solid var(--line);
   padding-top: 10px;
 }
 
-.composer textarea {
+.composer.compact {
+  border-top: 1px solid var(--line);
+}
+
+.composer-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
+/* After Perch's composer: the box and its settings in one frame that lights up with focus. */
+.composer-frame {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  padding: 10px 12px 8px;
+}
+
+.composer-frame:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+
+.composer-frame textarea {
   width: 100%;
-  resize: vertical;
+  resize: none;
+  field-sizing: content;
+  min-height: 3.2em;
+  max-height: 180px;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0;
+}
+
+.composer-frame.read-only .read-only-note {
+  margin: 0 0 8px;
+  padding-top: 0;
+  border-top: none;
+}
+
+.composer-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.signals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sig,
+button.sig {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sig.joined {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.sig.joined .menu + .menu {
+  border-left: 1px solid var(--line);
+}
+
+button.sig-half {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+button.sig-half:hover,
+button.sig:hover {
+  color: var(--text);
+}
+
+button.sig.mode-plan {
+  color: var(--st-parked);
+}
+
+button.sig.mode-auto,
+button.sig.mode-acceptEdits {
+  color: var(--accent-text);
+}
+
+.signals .menu-list {
+  top: auto;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: auto;
+  min-width: 170px;
+}
+
+.sig.context {
+  font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  font-weight: 400;
+}
+
+.ctx-bar {
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.ctx-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--st-done);
+}
+
+/* Perch's context-pressure steps: yellow from 50%, orange from 65%, red from 80%. */
+.ctx-yellow .ctx-bar > span {
+  background: var(--warn);
+}
+
+.ctx-orange .ctx-bar > span {
+  background: #e0904a;
+}
+
+.ctx-red .ctx-bar > span {
+  background: var(--danger);
+}
+
+.ctx-red {
+  color: var(--danger);
 }
 
 .composer-actions {

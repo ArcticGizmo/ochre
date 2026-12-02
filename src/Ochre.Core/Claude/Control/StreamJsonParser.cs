@@ -200,12 +200,14 @@ internal static class StreamJsonParser
         // (The turn's `result` usage sums every round-trip, so it can't be read as occupancy; see
         // AssistantUsageEvent.) Emitted last so it lands after the message's own content.
         var usage = root["message"]?["usage"];
+        // Claude Code writes "<synthetic>" for messages it made up itself (an API error, an interrupt).
+        var model = TranscriptJson.AsString(root["message"]?["model"]) is { Length: > 0 } m && !m.StartsWith('<') ? m : null;
         if (usage is not null)
         {
             long ctx = TranscriptJson.AsLong(usage["input_tokens"])
                      + TranscriptJson.AsLong(usage["cache_read_input_tokens"])
                      + TranscriptJson.AsLong(usage["cache_creation_input_tokens"]);
-            if (ctx > 0) events.Add(new AssistantUsageEvent(ctx));
+            if (ctx > 0 || model is not null) events.Add(new AssistantUsageEvent(ctx, model));
         }
         return events;
     }

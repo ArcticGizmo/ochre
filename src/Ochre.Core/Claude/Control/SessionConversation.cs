@@ -503,6 +503,11 @@ internal sealed class SessionConversation
                     ContextTokens = usage.ContextTokens;
                     StateChanged?.Invoke();
                 }
+                if (usage.Model is { } answered && answered != Model)
+                {
+                    Model = answered;
+                    StateChanged?.Invoke();
+                }
                 break;
 
             case TurnResultEvent turn:
@@ -605,6 +610,11 @@ internal sealed class SessionConversation
         // history's launch cards and notices resolve their task ids here.
         scratch.BackgroundTasks.FinalizeHistory();
         BackgroundTasks.Adopt(scratch.BackgroundTasks);
+
+        // What the history last ran with, so a dormant thread shows its model and context before it resumes; a
+        // running process's own figures, if it already sent any, are newer.
+        if (Model.Length == 0 && scratch.Model.Length > 0) Model = scratch.Model;
+        if (ContextTokens == 0 && scratch.ContextTokens > 0) ContextTokens = scratch.ContextTokens;
 
         if (scratch._items.Count == 0) return 0;
         _items.InsertRange(0, scratch._items);

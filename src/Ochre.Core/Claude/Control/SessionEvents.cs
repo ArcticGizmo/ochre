@@ -139,8 +139,10 @@ internal sealed record CompactionCompletedEvent(long PreTokens, long PostTokens,
 /// response). Its input buckets summed are the size of that one prompt — i.e. the point-in-time context
 /// occupancy — which the newest such event tracks. This is the honest occupancy signal, unlike
 /// <see cref="TurnResultEvent"/>, whose usage is the turn <em>aggregate</em> summed across every tool-use
-/// round-trip in the turn (so an agentic turn's result can read many times a single prompt's size).</summary>
-internal sealed record AssistantUsageEvent(long ContextTokens) : SessionEvent;
+/// round-trip in the turn (so an agentic turn's result can read many times a single prompt's size).
+/// <see cref="Model"/> is the model that answered (<c>message.model</c>), so a thread read from a transcript, which
+/// has no start-up record, still knows its model.</summary>
+internal sealed record AssistantUsageEvent(long ContextTokens, string? Model = null) : SessionEvent;
 
 /// <summary>A turn finished (the <c>result</c> record): outcome plus cost/usage for the whole session so far.
 /// The three input buckets are kept apart because they price very differently — fresh

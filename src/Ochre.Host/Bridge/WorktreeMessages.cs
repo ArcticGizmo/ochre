@@ -33,6 +33,24 @@ public sealed record WorktreePathRequest(string TaskId, string Path);
 /// <param name="RemoveDescription">What removing does to the folder, from its provider.</param>
 public sealed record WorktreeCheckDto(bool Exists, string? Branch, int Changed, int? UnpushedCommits, int RunningAgents, bool ProviderRunning, bool CanDiscardChanges, string RemoveLabel, string RemoveDescription);
 
+/// <param name="Repo">One of the task's repos.</param>
+public sealed record ExistingWorktreesRequest(string TaskId, string Repo);
+
+/// <param name="Provider">The provider that would own it on the task, and remove it.</param>
+/// <param name="ProviderName">That provider's name ("Sprig slot").</param>
+/// <param name="Branch">What it has checked out; null when detached.</param>
+/// <param name="Key">The provider's own name for it, e.g. a sprig workspace key.</param>
+/// <param name="Unavailable">Why it can't be linked (a free sprig slot); null when it can.</param>
+public sealed record ExistingWorktreeDto(string Path, string? Branch, string Provider, string ProviderName, string? Key, string? Unavailable);
+
+/// <param name="Worktrees">The repo's checkouts the task doesn't have yet.</param>
+/// <param name="Problems">Providers that couldn't answer. Nothing can be linked until they can, so a sprig slot is never recorded as a plain worktree.</param>
+public sealed record ExistingWorktreesDto(IReadOnlyList<ExistingWorktreeDto> Worktrees, IReadOnlyList<string> Problems);
+
+/// <param name="Repo">One of the task's repos.</param>
+/// <param name="Path">One of the folders worktrees.existing listed for that repo.</param>
+public sealed record LinkWorktreeRequest(string TaskId, string Repo, string Path);
+
 /// <param name="DiscardChanges">Remove it even with uncommitted changes (the user saw the count).</param>
 /// <param name="DeleteBranch">Also delete its branch.</param>
 public sealed record RemoveWorktreeRequest(string TaskId, string Path, bool DiscardChanges, bool DeleteBranch);

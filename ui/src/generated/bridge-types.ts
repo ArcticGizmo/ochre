@@ -232,6 +232,25 @@ export interface EditorWriteRequest {
 
 export type Empty = Record<string, never>;
 
+export interface ExistingWorktreeDto {
+  path: string;
+  branch: string | null;
+  provider: string;
+  providerName: string;
+  key: string | null;
+  unavailable: string | null;
+}
+
+export interface ExistingWorktreesDto {
+  worktrees: ExistingWorktreeDto[];
+  problems: string[];
+}
+
+export interface ExistingWorktreesRequest {
+  taskId: string;
+  repo: string;
+}
+
 export interface FolderCompleteRequest {
   text: string;
 }
@@ -420,6 +439,12 @@ export interface LinkDto {
   ref: string;
   title: string | null;
   summary: string | null;
+}
+
+export interface LinkWorktreeRequest {
+  taskId: string;
+  repo: string;
+  path: string;
 }
 
 export interface ModuleChoiceDto {
@@ -1082,6 +1107,9 @@ export interface Requests {
   'worktrees.create': { req: WorktreeRequest; res: WorktreeDto };
   'worktrees.check': { req: WorktreePathRequest; res: WorktreeCheckDto };
   'worktrees.remove': { req: RemoveWorktreeRequest; res: Ack };
+  'worktrees.existing': { req: ExistingWorktreesRequest; res: ExistingWorktreesDto };
+  'worktrees.link': { req: LinkWorktreeRequest; res: WorktreeDto };
+  'worktrees.unlink': { req: WorktreePathRequest; res: Ack };
   'window.get': { req: Empty; res: WindowInfo };
   'window.setTask': { req: WindowTaskRequest; res: Ack };
   'window.setUnsaved': { req: WindowUnsavedRequest; res: Ack };

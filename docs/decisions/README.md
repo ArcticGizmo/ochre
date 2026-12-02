@@ -41,3 +41,4 @@ Template:
 | [0022](0022-description-headings-at-file-levels.md) | The description is edited at the file's own heading levels | accepted |
 | [0023](0023-agents-without-a-task-and-agent-names.md) | Agents can start without a task; an agent has a name, not a role | accepted |
 | [0024](0024-perch-recognises-ochre-sessions.md) | Perch recognises Ochre's agents and jumps into Ochre | proposed |
+| [0025](0025-link-existing-worktrees.md) | A task can link a worktree that already exists; the module that manages it owns it | accepted |

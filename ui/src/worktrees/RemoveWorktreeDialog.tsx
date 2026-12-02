@@ -60,6 +60,20 @@ export function RemoveWorktreeDialog({ taskId, worktree, onClose }: Props) {
     }
   }
 
+  async function unlink() {
+    if (!worktree) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await request('worktrees.unlink', { taskId, path: worktree.path });
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Dialog
       open={worktree !== null}
@@ -70,6 +84,9 @@ export function RemoveWorktreeDialog({ taskId, worktree, onClose }: Props) {
         <>
           <button type="button" onClick={onClose}>
             Cancel
+          </button>
+          <button type="button" disabled={busy} title="Take it off the task and leave the folder and its branch as they are" onClick={() => void unlink()}>
+            Only unlink
           </button>
           <button type="submit" className="danger" disabled={busy || blocked}>
             {check?.providerRunning ? check.removeLabel : 'Remove worktree'}
@@ -83,7 +100,7 @@ export function RemoveWorktreeDialog({ taskId, worktree, onClose }: Props) {
         </p>
       )}
       {!check && !error && <p className="muted">Checking what's in it...</p>}
-      {check && !check.providerRunning && <p>It was made by {worktree?.provider}, which isn't running. Turn its module on in Settings to remove it from here.</p>}
+      {check && !check.providerRunning && <p>It belongs to {worktree?.provider}, which isn't running. Turn its module on in Settings to remove it from here, or only unlink it from the task.</p>}
       {check && check.runningAgents > 0 && <p className="error">{plural(check.runningAgents, 'agent')} working in this folder. Stop them first.</p>}
       {check && check.providerRunning && (
         <>

@@ -51,22 +51,23 @@ export function TaskFolders({ taskId, repos, worktrees, statuses, ctx, onSaveRep
             </button>
           </li>
         ))}
-        {worktrees.map((w) => (
-          <li key={w.path}>
-            <span className="kind" title={`Made by ${w.provider} from ${w.repo}`}>
-              worktree
-            </span>
-            <PathText path={w.path} />
-            {w.exists ? <FolderStatus statuses={statuses} taskId={taskId} path={w.path} worktree ctx={ctx} /> : <span className="muted">folder gone</span>}
-            {/* With the module that made it off, it's a plain folder: show the branch it was made on. */}
-            {!providers.some((p) => p.id === w.provider) && w.branch && <code className="muted">{w.branch}</code>}
-            {providers.some((p) => p.id === w.provider) && (
+        {worktrees.map((w) => {
+          const provider = providers.find((p) => p.id === w.provider);
+          return (
+            <li key={w.path}>
+              <span className="kind" title={`${w.provider}${w.key ? ` ${w.key}` : ''}, from ${w.repo}`}>
+                {provider?.name ?? 'worktree'}
+              </span>
+              <PathText path={w.path} />
+              {w.exists ? <FolderStatus statuses={statuses} taskId={taskId} path={w.path} worktree ctx={ctx} /> : <span className="muted">folder gone</span>}
+              {/* With the module that owns it off, it's a plain folder: show the branch it was recorded with. */}
+              {!provider && w.branch && <code className="muted">{w.branch}</code>}
               <button className="link" onClick={() => setRemoving(w)}>
-                Remove...
+                {provider ? 'Remove...' : 'Unlink...'}
               </button>
-            )}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
       <RemoveWorktreeDialog taskId={taskId} worktree={removing} onClose={() => setRemoving(null)} />
     </div>

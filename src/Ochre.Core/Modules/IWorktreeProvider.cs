@@ -20,6 +20,14 @@ internal sealed record WorktreePlan(string? Path, string Branch, bool NewBranch,
 /// be committed or stashed first.</param>
 internal sealed record WorktreeCheck(bool Exists, string? Branch, int Changed, int? UnpushedCommits, bool CanDiscardChanges = true);
 
+/// <summary>A checkout of a repo that already exists, which a task can take on as its own.</summary>
+/// <param name="Branch">What it has checked out; null when detached.</param>
+/// <param name="Key">The provider's own name for it (a sprig workspace key). A key means a tool beyond git manages the
+/// folder, so that provider claims it over one that only sees a plain git worktree (<see cref="ExistingWorktrees"/>).</param>
+/// <param name="Unavailable">Why the provider claims the folder but a task can't take it (a free sprig slot); null
+/// when it can.</param>
+internal sealed record ExistingWorktree(string Path, string? Branch, string? Key = null, string? Unavailable = null);
+
 /// <summary>A refusal worth showing the user as it is ("not a git repository", git's own error).</summary>
 internal sealed class WorktreeException(string message) : Exception(message);
 
@@ -46,6 +54,11 @@ internal interface IWorktreeProvider
 
     /// <summary>Makes the checkout <see cref="PlanAsync"/> describes, worked out afresh.</summary>
     Task<WorktreePlan> CreateAsync(string repo, string branch, CancellationToken ct);
+
+    /// <summary>The checkouts of <paramref name="repo"/> this provider could remove, made by anyone. A folder the
+    /// provider manages but a task mustn't take is listed with <see cref="ExistingWorktree.Unavailable"/>, so no other
+    /// provider offers it instead.</summary>
+    Task<IReadOnlyList<ExistingWorktree>> ExistingAsync(string repo, CancellationToken ct);
 
     Task<WorktreeCheck> CheckAsync(TaskWorktree worktree, CancellationToken ct);
 

@@ -82,17 +82,99 @@ internal static class WorktreeApi
             }
             return new Ack();
         });
+
+        bridge.Handle("worktrees.existing", j.ExistingWorktreesRequest, j.ExistingWorktreesDto, async r =>
+        {
+            var (doc, repo) = TaskRepo(r.TaskId, r.Repo, store);
+            var (found, problems) = await Existing(doc, repo, modules).ConfigureAwait(true);
+            return new ExistingWorktreesDto(
+                found.Select(c => new ExistingWorktreeDto(c.Worktree.Path, c.Worktree.Branch, c.Provider.Id, c.Provider.Name, c.Worktree.Key, c.Worktree.Unavailable)).ToList(),
+                problems);
+        });
+
+        // The folder must be one the providers list for the repo now: the renderer only picks from that list.
+        bridge.Handle("worktrees.link", j.LinkWorktreeRequest, j.WorktreeDto, async r =>
+        {
+            var (doc, repo) = TaskRepo(r.TaskId, r.Repo, store);
+            var (found, problems) = await Existing(doc, repo, modules).ConfigureAwait(true);
+            if (problems.Count > 0) throw new BridgeRejectException($"not every kind of worktree could be checked, so this one can't be linked yet: {problems[0]}");
+            var pick = found.FirstOrDefault(c => ExistingWorktrees.SamePath(c.Worktree.Path, r.Path))
+                ?? throw new BridgeRejectException("that folder isn't a worktree of this repo that the task can link");
+            if (pick.Worktree.Unavailable is { } why) throw new BridgeRejectException($"it can't be linked: {why}");
+            var worktree = new TaskWorktree(pick.Worktree.Path, repo, pick.Provider.Id, pick.Worktree.Branch, DateTimeOffset.UtcNow, pick.Worktree.Key);
+            try
+            {
+                await store.UpdateAsync(r.TaskId, UserAuthor, d =>
+                {
+                    if (d.Worktrees.Any(w => ExistingWorktrees.SamePath(w.Path, worktree.Path))) return null;
+                    d.AddWorktree(worktree);
+                    return $"linked worktree {worktree.Branch ?? worktree.Path} ({pick.Provider.Id})";
+                }).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is KeyNotFoundException or TaskFormatException)
+            {
+                throw new BridgeRejectException($"the task couldn't record the worktree: {ex.Message}");
+            }
+            return ToDto(worktree);
+        });
+
+        bridge.Handle("worktrees.unlink", j.WorktreePathRequest, j.Ack, async r =>
+        {
+            var worktree = Find(r.TaskId, r.Path, store);
+            try
+            {
+                await store.UpdateAsync(r.TaskId, UserAuthor, d =>
+                    d.RemoveWorktree(worktree.Path) ? $"unlinked worktree {worktree.Branch ?? worktree.Path}; its folder stays" : null).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is KeyNotFoundException or TaskFormatException)
+            {
+                throw new BridgeRejectException($"the task couldn't be updated: {ex.Message}");
+            }
+            return new Ack();
+        });
     }
 
     public static WorktreeDto ToDto(TaskWorktree w) =>
         new(w.Path, w.Repo, w.Provider, w.Branch, w.Created?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture), Directory.Exists(w.Path), w.Key);
 
+    private static (TaskDocument Doc, string Repo) TaskRepo(string taskId, string repo, TaskStore store)
+    {
+        if (!TaskStore.IsTaskId(taskId)) throw new BridgeRejectException("invalid task id");
+        var doc = store.Get(taskId) ?? throw new BridgeRejectException("no such task");
+        var match = doc.Repos.FirstOrDefault(x => string.Equals(x, repo, StringComparison.OrdinalIgnoreCase))
+            ?? throw new BridgeRejectException("choose one of the task's repos");
+        return (doc, match);
+    }
+
+    // Every running provider's answer, merged so each folder has one owner; a provider that can't answer is a problem
+    // rather than a failure, so the others still show.
+    private sealed record Found(IWorktreeProvider Provider, ExistingWorktree Worktree);
+
+    private static async Task<(IReadOnlyList<Found> Found, IReadOnlyList<string> Problems)> Existing(
+        TaskDocument doc, string repo, ModuleHost modules)
+    {
+        var providers = modules.WorktreeProviders;
+        var listed = new List<ClaimedWorktree>();
+        var problems = new List<string>();
+        foreach (var p in providers)
+        {
+            try
+            {
+                var found = await p.ExistingAsync(repo, CancellationToken.None).ConfigureAwait(true);
+                listed.AddRange(found.Select(w => new ClaimedWorktree(p.Id, w)));
+            }
+            catch (WorktreeException ex)
+            {
+                problems.Add($"{p.Name}: {ex.Message}");
+            }
+        }
+        var merged = ExistingWorktrees.Merge(listed, doc.Repos.Concat(doc.Worktrees.Select(w => w.Path)));
+        return (merged.Select(c => new Found(providers.First(p => p.Id == c.Provider), c.Worktree)).ToList(), problems);
+    }
+
     private static (string Id, string Repo, IWorktreeProvider Provider, string Branch) Check(WorktreeRequest r, TaskStore store, ModuleHost modules)
     {
-        if (!TaskStore.IsTaskId(r.TaskId)) throw new BridgeRejectException("invalid task id");
-        var doc = store.Get(r.TaskId) ?? throw new BridgeRejectException("no such task");
-        var repo = doc.Repos.FirstOrDefault(x => string.Equals(x, r.Repo, StringComparison.OrdinalIgnoreCase))
-            ?? throw new BridgeRejectException("choose one of the task's repos");
+        var (_, repo) = TaskRepo(r.TaskId, r.Repo, store);
         var provider = modules.WorktreeProvider(r.Provider) ?? throw new BridgeRejectException("that kind of worktree isn't available");
         var branch = r.Branch.Trim();
         if (branch.Length == 0 || branch.Length > MaxBranch) throw new BridgeRejectException($"a branch name is 1 to {MaxBranch} characters");

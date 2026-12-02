@@ -147,6 +147,7 @@ public sealed class ModuleHostTests : IDisposable
         public string RemoveDescription => "";
         public Task<WorktreePlan> PlanAsync(string repo, string branch, CancellationToken ct) => throw new NotSupportedException();
         public Task<WorktreePlan> CreateAsync(string repo, string branch, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<ExistingWorktree>> ExistingAsync(string repo, CancellationToken ct) => throw new NotSupportedException();
         public Task<WorktreeCheck> CheckAsync(TaskWorktree worktree, CancellationToken ct) => throw new NotSupportedException();
         public Task RemoveAsync(TaskWorktree worktree, bool discardChanges, bool deleteBranch, CancellationToken ct) => throw new NotSupportedException();
     }

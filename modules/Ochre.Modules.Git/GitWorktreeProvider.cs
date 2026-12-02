@@ -37,6 +37,9 @@ internal sealed class GitWorktreeProvider : IWorktreeProvider
         return plan;
     }, ct);
 
+    public Task<IReadOnlyList<ExistingWorktree>> ExistingAsync(string repo, CancellationToken ct) => Task.Run(() =>
+        (IReadOnlyList<ExistingWorktree>)RepoOf(repo).Set.Linked.Select(w => new ExistingWorktree(w.Path, w.Branch)).ToList(), ct);
+
     public Task<WorktreeCheck> CheckAsync(TaskWorktree worktree, CancellationToken ct) => Task.Run(() =>
     {
         var registered = IsRegistered(worktree);

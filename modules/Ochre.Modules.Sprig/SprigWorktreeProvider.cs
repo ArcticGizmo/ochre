@@ -33,21 +33,34 @@ internal sealed class SprigWorktreeProvider(SprigWatch watch) : IWorktreeProvide
         return new WorktreePlan(made.Folder, plan.Branch, plan.NewBranch, plan.Base, made.Key);
     }, ct);
 
-    // The slot sprig holds for this branch and repo, from the watch (which may trail the checkout by a moment). Only a
-    // slot folder beside the repo counts, never the repo's own checkout.
+    // The slot sprig holds for this branch and repo, from the watch (which may trail the checkout by a moment).
     private (string Folder, string Key)? MadeSlot(string repo, string branch, CancellationToken ct)
     {
-        var slotPrefix = SprigFolders.Normalize(repo) + "--";
-        var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        bool InSlot(string dir) => SprigFolders.Normalize(dir) is { } d && d.StartsWith(slotPrefix, cmp);
         for (var waited = TimeSpan.Zero; ; waited += TimeSpan.FromMilliseconds(250))
         {
-            var slot = watch.Current.Workspaces.FirstOrDefault(w => !w.IsFree && w.Branch == branch && w.Dirs.Any(InSlot));
-            if (slot?.Dirs.FirstOrDefault(InSlot) is { } folder) return (folder, slot.Key);
+            var slot = watch.Current.Workspaces.FirstOrDefault(w => !w.IsFree && w.Branch == branch && w.Dirs.Any(d => InSlotOf(d, repo)));
+            if (slot?.Dirs.FirstOrDefault(d => InSlotOf(d, repo)) is { } folder) return (folder, slot.Key);
             if (waited >= TimeSpan.FromSeconds(5) || ct.IsCancellationRequested) return null;
             Thread.Sleep(250);
         }
     }
+
+    // Free slots are listed too: their worktrees are detached git worktrees, and git would otherwise offer them as
+    // plain ones. Before the first snapshot nothing can be said, and saying nothing would let git claim every slot.
+    public Task<IReadOnlyList<ExistingWorktree>> ExistingAsync(string repo, CancellationToken ct) => Task.Run(() =>
+    {
+        var status = watch.Current;
+        if (!status.Seen)
+        {
+            if (watch.Feed == SprigFeed.NotInstalled) return (IReadOnlyList<ExistingWorktree>)[];
+            throw new WorktreeException("Ochre hasn't heard from sprig yet; try again in a moment");
+        }
+        return status.Workspaces
+            .SelectMany(w => w.Dirs.Where(d => InSlotOf(d, repo)).Select(d => w.IsFree
+                ? new ExistingWorktree(d, null, w.Key, "a free sprig slot; make a new worktree to check a branch out in it")
+                : new ExistingWorktree(d, w.Branch, w.Key)))
+            .ToList();
+    }, ct);
 
     public Task<WorktreeCheck> CheckAsync(TaskWorktree worktree, CancellationToken ct) => Task.Run(() =>
     {
@@ -111,6 +124,15 @@ internal sealed class SprigWorktreeProvider(SprigWatch watch) : IWorktreeProvide
         if (d is null || r is null) return false;
         var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         return string.Equals(d, r, cmp) || d.StartsWith(r + "--", cmp);
+    }
+
+    // A slot folder beside the repo, never the repo's own checkout (which sprig's main workspace runs in place).
+    private static bool InSlotOf(string dir, string repo)
+    {
+        var d = SprigFolders.Normalize(dir);
+        var r = SprigFolders.Normalize(repo);
+        if (d is null || r is null) return false;
+        return d.StartsWith(r + "--", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
     internal static string Explain(SprigActionResult result) =>

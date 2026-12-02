@@ -1017,6 +1017,7 @@ span.head-end {
   font-size: 11px;
   text-transform: uppercase;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .path {
@@ -1550,6 +1551,18 @@ button.link.task-chip {
 .link-choice.on {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.link-worktree-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.link-choice.off {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .link-choice input {

@@ -1,6 +1,6 @@
 # 0015: The editor is a module; the host reads and writes only inside a task's folders
 
-- Status: accepted
+- Status: accepted; which folders are the task's is superseded by [0027](0027-tasks-own-branches-and-one-resolver.md)
 - Date: 2026-11-26
 
 ## Context

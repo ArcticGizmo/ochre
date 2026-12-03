@@ -31,7 +31,7 @@ Template:
 | [0012](0012-module-contracts.md) | Module contracts, first cut | accepted |
 | [0013](0013-attention-inbox-and-roost.md) | The attention inbox is kernel; the Roost grid and notifications are modules | accepted |
 | [0014](0014-velopack-distribution.md) | Ochre ships with Velopack from GitHub releases, as Perch does | accepted |
-| [0015](0015-editor-module-and-file-access.md) | The editor is a module; the host reads and writes only inside a task's folders | accepted |
+| [0015](0015-editor-module-and-file-access.md) | The editor is a module; the host reads and writes only inside a task's folders | accepted; which folders superseded by 0027 |
 | [0016](0016-task-sections-and-markers.md) | A task is the user's document; reserved markers give sections their meaning | accepted |
 | [0017](0017-description-cards-and-log-in-menu.md) | A pinned description, sections drawn as cards, the log in the task's menu | accepted |
 | [0018](0018-repo-picker-folder-names.md) | Choosing a repo lists folder names, and can use the OS folder picker | accepted |
@@ -40,6 +40,7 @@ Template:
 | [0021](0021-known-sections-in-a-fixed-order.md) | Ochre's sections keep a fixed order; every other section is plain markdown | accepted |
 | [0022](0022-description-headings-at-file-levels.md) | The description is edited at the file's own heading levels | accepted |
 | [0023](0023-agents-without-a-task-and-agent-names.md) | Agents can start without a task; an agent has a name, not a role | accepted |
-| [0024](0024-perch-recognises-ochre-sessions.md) | Perch recognises Ochre's agents and jumps into Ochre | proposed |
-| [0025](0025-link-existing-worktrees.md) | A task can link a worktree that already exists; the module that manages it owns it | accepted |
+| [0024](0024-perch-recognises-ochre-sessions.md) | Perch recognises Ochre's agents and jumps into Ochre | accepted |
+| [0025](0025-link-existing-worktrees.md) | A task can link a worktree that already exists; the module that manages it owns it | accepted; linking superseded by 0027 |
 | [0026](0026-agent-rows-and-taking-over-closed-sessions.md) | Agents show on one line with live status; Ochre takes over an outside session once it has closed | accepted |
+| [0027](0027-tasks-own-branches-and-one-resolver.md) | A task owns branches; its folders are found from them, and one resolver links everything to a task | accepted |

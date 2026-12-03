@@ -1,6 +1,6 @@
 # 0025: A task can link a worktree that already exists; the module that manages it owns it
 
-- Status: accepted
+- Status: accepted; Link worktree is superseded by [0027](0027-tasks-own-branches-and-one-resolver.md) (the provider ownership rules stay)
 - Date: 2026-12-02
 
 ## Context

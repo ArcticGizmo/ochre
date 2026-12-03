@@ -624,6 +624,57 @@ Planned 2026-11-27 with the user, after the M6 hand run showed a `##` typed in t
 - Walk the exit criterion with a real agent, write `docs/testing/task-sections-testing.md` up to date.
 - Walked 2026-11-27 headless on a throwaway profile with a real agent in `../ochre-test`: every step passed. Two fixes came out of it: Edit on a folded section opened the editor out of sight (editing now unfolds it), and `ochre task show` called a renamed plan "Plan" (it now says "Steps (the plan)"). What a person must check is listed in the testing doc.
 
+## Task graph (ADR 0027)
+
+Exit, walked on `../ochre-test`:
+
+- A task on `ochre-test` claims a branch. A worktree made for that branch in a terminal shows under the repo on the Repos card with no link. Its files open in Files, its changes in Changes, and its branch pill opens Git.
+- Checking out another branch in it moves it to "unclaimed" with Claim.
+- A second task claiming the same branch shows a warning on both, and Release on one clears it.
+- Renaming the branch in a terminal gives a warning with Rename.
+- A terminal opened on one task in a folder on the other task's branch warns, with Move and Keep.
+- An agent relinked to another task while it runs writes its next note to the new task, with a note in its thread.
+- A task file from before ADR 0027 opens and behaves as before.
+
+Planned 2026-12-03 with the user, from the link map (`docs/design/task-graph/`, published as "Ochre link map") and its decisions; the rules are [ADR 0027](decisions/0027-tasks-own-branches-and-one-resolver.md).
+
+### Slice 1: branches and folders in Core, used by the host
+
+- `TaskDocument` reads and writes `branches: [{repo, name, seen}]`. Unknown keys are kept. A task's owned branches are those entries plus its recorded worktrees' branches.
+- `TaskFolders` (Core) resolves a task's folders: its repos; its recorded worktrees; and every checkout of a task repo whose `HEAD` is an owned branch, from git's records in the repo's own git directory and from sprig's slot list where the module offers one (a new optional provider call, so Core stays sprig-free). File reads only, cached about two seconds per repo and dropped when a folder watcher fires. Each folder carries how it was found and any warning (a recorded worktree now on another branch).
+- `TaskPaths.Folders` and every other place that builds a task's folder list (`GraphApi`, `GitModule`, `SprigModule`, `WorktreeApi`) use it, so Files, Changes, Git, Ctrl+P and paths in threads all accept a found checkout.
+- The branch pill opens Git when the agent's folder is the task's; for an unclaimed checkout of a task repo it offers Claim (a `tasks.claimBranch` message the host checks against git's records), then opens Git. The Link-worktree prompt from `b622bf5` goes.
+- **Tests** (security boundary):
+  - a checkout on an owned branch is a task folder;
+  - one on another branch isn't;
+  - a folder whose own `.git` file points into the repo but which the repo doesn't list isn't;
+  - ADR 0015's path rules hold inside a found checkout;
+  - a hand-written duplicate, missing branch or default branch gives warnings and never throws;
+  - `branches` round-trips byte for byte.
+
+### Slice 2: the Repos card and claiming
+
+- Each repo lists its checkouts:
+  - the main checkout;
+  - the task's worktrees, with their kind (Git worktree, Sprig slot);
+  - checkouts on the task's other branches;
+  - folded behind a count, the rest, each marked with its owner ("on T-0012") or "no task" with Claim.
+- Owned branches show under the repo: Claim branch… (a dialog listing the repo's branches, the default one left out), Release, and Rename when the name is gone (suggesting a branch at or after `seen`).
+- Warnings in one shared style, each naming its routes and carrying its fix: a branch two tasks own (Release), a missing branch (Rename), a recorded worktree on another branch, a hand-written default branch.
+- Link worktree… goes from the Repos card; Only unlink stays in the remove dialog.
+
+### Slice 3: one resolver for everything else
+
+- `TaskResolver` (Core) answers for an Ochre agent, an outside session, a terminal, a grid pane, a window and a CLI call. It returns every task found with its route and strength (ADR 0027's table) and a verdict: one task, several (a warning), or none.
+- Bind suggestions come from it, gaining "branch is one of the task's".
+- Terminals and grid panes show the warning with Move and Keep.
+- An agent's CLI writes to the task its session is bound to now (`OCHRE_SESSION` then the ledger), with a note in its thread when that isn't its `OCHRE_TASK`.
+- **Tests**: the verdict rules, including a stored id that disagrees with two strong routes, and the CLI's choice of task (security: an agent writes only to its bound task).
+
+### Slice 4: exit run
+
+- Walk the exit above headless with a real agent; testing docs and hand checklist rows for each slice.
+
 ## M7 onwards (outline)
 
 Re-plan each milestone in detail when it starts. Notes worth keeping now:

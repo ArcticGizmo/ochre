@@ -99,3 +99,65 @@ Checked headless on 2026-12-03 (profile `task-graph`, scratch-built host), with 
 - The card showed the shared branch on both tasks, the deleted branch with Release only, and the renamed one with exactly "Rename to tg-renamed".
 - Rename, Release, Claim from the other checkouts, and Claim through the dialog each changed the task and redrew the card.
 - The dialog left out `main` and marked the owners.
+
+## Slice 3: one resolver for terminals, agents and grid panes
+
+What changed:
+
+- **One resolver** (`TaskResolver`, Core) answers "which task is this thing's?" by walking every route: a stored binding, a worktree a task made, a checkout on a branch a task owns (all strong), a repo a task lists or a Jira key it links named in the branch (weak). Weak routes count only when no strong one answers, and done tasks are never found through a folder.
+- **Terminals** keep their stored task and are also resolved by their folder. When the folder is another task's worktree or on another task's branch, the terminal shows a warning on the task's Terminals section and in the Terminals view (its tab chip turns amber):
+  - "This terminal is on T-0001, but it also points at T-0002 (folder is on its branch tg-b)."
+  - **Move to T-0002** attaches it there.
+  - **Keep** leaves it and remembers that (`keepTask` in `terminals.json`) until its task or folder changes, also across a restart.
+- **Agents** (Ochre's own and linked outside sessions) get the same warning on their row on the task, in their thread under the header, and in their grid pane, with **Move to T-…** and, when the agent's own task lists the repo, **Claim `<branch>` for T-…**.
+- **Move to another task…** in an agent's ⋯ menu (task page and grid pane) moves any agent, running or not. One of Ochre's own stays `launched`, so its `ochre task` commands go to the new task from its very next one, even with its old `OCHRE_TASK`. Its thread notes the move, and notes once when its commands first go to a task other than the one it was started on. The old task's file drops it; the new one records it, before the old one lets it go.
+- **Bind suggestions** for a session with no task come from the resolver, so "folder is on its branch feature/x" now outranks "folder is in ochre".
+- A grid pane follows its agent's task already: a moved agent leaves the old task's grid and joins the new one's, so the pane only needs the folder warning.
+
+## Checks (slice 3)
+
+Start from two fresh tasks on `../ochre-test`, `Exit walk A` (T-A) and `Exit walk B` (T-B). In a terminal:
+
+```
+git -C ../ochre-test worktree add ../ochre-test.worktrees/tg-b -b tg-b
+```
+
+On T-B: Claim branch…, `tg-b`.
+
+| Try | Before | After |
+|---|---|---|
+| On T-A: Open terminal, folder `ochre-test.worktrees\tg-b` | No sign it's T-B's folder | Under the terminal on T-A: "This terminal is on T-A, but it also points at T-B (folder is on its branch tg-b). Move to T-B  Keep". The same strip in the Terminals view, and its tab chip is amber |
+| Keep | | The warning goes; `terminals.json` has `"keepTask": true`; quit and start Ochre: still gone |
+| Open a second terminal the same way, then Move to T-B in its warning | | It's on T-B, no warning |
+| On T-A: Start agent, Another folder… `ochre-test.worktrees\tg-b`, first message `Run exactly this one command and nothing else: ochre-cli task note "first note". Then reply done.` (`ochre task note` in an installed Ochre) | | The note lands on T-A. The agent row, its thread and its grid pane say "This agent is on T-A, but it also points at T-B (folder is on its branch tg-b). Move to T-B  Claim tg-b for T-A" |
+| Move to T-B in the thread's warning, then send `Run exactly this one command and nothing else: ochre-cli task note "second note". Then reply done.` | The agent kept writing to T-A | "second note" lands on T-B, T-A is unchanged. The thread shows "moved to T-B from T-A", then once "its task commands went to T-B, not T-A it was started on". The warning has gone |
+| On T-B, the agent's ⋯, Move to another task…, pick T-A | Only Unlink, for outside sessions | It's back on T-A; its grid pane on T-A shows the warning again |
+| An outside `claude` started in `ochre-test.worktrees\tg-b`: Agents, Link to task… | T-B and T-A both "folder is in ochre-test" | T-B first and alone: "folder is on its branch tg-b" |
+
+Afterwards: stop the agent, close the terminals, `git -C ../ochre-test worktree remove --force ../ochre-test.worktrees/tg-b`, `git -C ../ochre-test branch -D tg-b`.
+
+Automated:
+- `TaskResolverTests` (8 cases): a stored task disagreeing with two strong routes names both; weak routes count only without a strong one; the main checkout on an owned branch is strong; done tasks are never found by folder, but a binding stored on one counts; a worktree a task made stays strong after another branch is checked out in it; a Jira key is weak; bind suggestions rank a branch above a shared repo; hand-edited oddities give routes or none and never throw.
+- `SessionLifecycleTests`: an agent moved while running writes only to its new task, the launch task's file stays byte for byte the same, its thread says so once, and a restart brings it back on the new task (security boundary).
+- `AgentCommandsTests`: the host's binding decides the task, but the task file still has to list the session: a stale binding writes nowhere (security boundary).
+- `BindSuggestionsTests` keep passing through the resolver.
+
+Checked headless on 2026-12-03 (profile `tg3`, scratch-built host with `OCHRE_CLI_EXE` set, a real agent): every row above except the outside `claude` one. Captures `captures/20261203-tg3-*.png` show the warning on the Terminals section, the Terminals view, the agent row, the thread before and after the move, and the grid pane.
+
+For the user: the rows above by hand, the outside-`claude` row (it needs a session started in a terminal), and how the warning reads to you: its wording and where its buttons sit.
+
+## Slice 4: the exit run
+
+Walked headless on 2026-12-03 on `../ochre-test` (profile `tg3`, scratch-built host, a real agent), against the exit in `docs/implementation-plan.md`:
+
+| Exit check | Result |
+|---|---|
+| A task claims a branch; a worktree made for it in a terminal shows under the repo with no link; its files open in Files, its changes in Changes, and its branch pill opens Git | Passed. `tasks.repos` listed `tg-exit` as found; `editor.list` and `editor.changes` served it (a new file showed in Changes); `tasks.locateFolder` gave the folder, so the pill opens Git. Another checkout was still refused |
+| Checking out another branch in it moves it to "unclaimed" with Claim | Passed: kind `other` with no owner, and the pill's lookup offered Claim for the new branch |
+| A second task claiming the same branch warns on both, and Release on one clears it | Passed: `alsoOwnedBy` named the other task on each; after Release, neither |
+| Renaming the branch in a terminal gives a warning with Rename | Passed: "isn't in ochre-test any more", Rename to `tg-exit-renamed`; after Rename the checkout was the task's again |
+| A terminal opened on one task in a folder on the other task's branch warns, with Move and Keep | Passed, on screen (slice 3 above) |
+| An agent relinked to another task while it runs writes its next note to the new task, with a note in its thread | Passed with a real agent (slice 3 above) |
+| A task file from before ADR 0027 opens and behaves as before | Passed: a hand-written T-0003 with `repos` and `worktrees` and no `branches` showed its worktree as recorded, its branch as owned, served its files and Git status, and reading it never rewrote the file |
+
+Waiting for the user: every slice's checks by hand, the outside-`claude` bind suggestion, and how the warnings look and read on their own screen.

@@ -9,6 +9,7 @@ import { Menu } from '../Menu';
 import { agentWord, contextWindow, parkNoteLines, sessionName, statusOf, tokens } from '../tasks/present';
 import { RenameInput } from '../tasks/sections';
 import { LinkTaskDialog } from './LinkTaskDialog';
+import { AgentRouteWarning } from './AgentRouteWarning';
 
 // The latest of each family. The host accepts any model id, so this list is only what's offered.
 const models = [
@@ -250,6 +251,7 @@ export function SessionView({ id, parkNote, onError, tasks, onOpenTask }: Props)
         <PathText path={header.cwd} />
         <code title={header.id}>{header.id.slice(0, 8)}</code>
       </div>
+      <AgentRouteWarning session={header} tasks={tasks ?? []} openTask={onOpenTask} onError={onError} />
 
       <ThreadItems sessionId={id} taskId={header.taskId} items={items} turnActive={turnActive} emptyText="Nothing yet. Write the first message below." onError={onError} />
 

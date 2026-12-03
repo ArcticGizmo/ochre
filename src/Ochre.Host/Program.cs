@@ -77,7 +77,8 @@ internal static class Program
         host.RegistersHotkeys = !shellOptions.Unattended;
         // Waits inside the shell for the message loop that owns the hotkey.
         _ = host.ApplyJumpHotkeyAsync();
-        var agents = new AgentCommands(host.Tasks, host.ParkRequests, id => host.Sessions.Get(id) is { Observed: false } s ? s.TaskId : null);
+        var agents = new AgentCommands(host.Tasks, host.ParkRequests, id => host.Sessions.Get(id) is { Observed: false } s ? s.TaskId : null,
+            host.Sessions.NoteWritingElsewhere);
         using var ending = new SessionEnding();
         ending.Ending += () =>
         {

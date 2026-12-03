@@ -70,6 +70,33 @@ public sealed class AgentCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_hosts_binding_decides_the_task_but_the_task_file_still_has_to_list_the_session()
+    {
+        // ADR 0027: an agent moved while running writes where the host has it now, and only if that task records it.
+        var launched = await NewTask("Launched on");
+        var other = await _store.CreateAsync("Other", "user", doc => doc.AddItem("Theirs"));
+        var told = new List<(string, string, string)>();
+        var agents = new AgentCommands(_store, null, _ => other, (s, from, to) => told.Add((s, from, to)));
+        var launchedBefore = await File.ReadAllTextAsync(Path.Combine(_root, "tasks", launched + ".md"));
+        var otherBefore = await File.ReadAllTextAsync(Path.Combine(_root, "tasks", other + ".md"));
+
+        Assert.StartsWith("error:", await agents.HandleAsync(new AgentRequest(Bound, launched, "note", ["Sneaky"])));
+        Assert.Equal(launchedBefore, await File.ReadAllTextAsync(Path.Combine(_root, "tasks", launched + ".md")));
+        Assert.Equal(otherBefore, await File.ReadAllTextAsync(Path.Combine(_root, "tasks", other + ".md")));
+        Assert.Empty(told);
+
+        await _store.UpdateAsync(other, "user", doc =>
+        {
+            doc.AddSession(new TaskSessionRef(Bound, @"C:\repo", null, "launched", null));
+            return "moved";
+        });
+        Assert.Equal("noted", await agents.HandleAsync(new AgentRequest(Bound, launched, "note", ["Here now"])));
+        Assert.Contains("Here now", _store.Get(other)!.Notes, StringComparison.Ordinal);
+        Assert.DoesNotContain("Here now", _store.Get(launched)!.Notes, StringComparison.Ordinal);
+        Assert.Equal([(Bound, launched, other)], told);
+    }
+
+    [Fact]
     public async Task A_bound_session_cannot_reach_another_task_by_naming_it()
     {
         var mine = await NewTask("Mine");

@@ -1,7 +1,9 @@
-import { memo, type CSSProperties, type DragEvent } from 'react';
+import { memo, useState, type CSSProperties, type DragEvent } from 'react';
 import { useReportSeen } from '../../attention/useAttention';
-import type { RoostRegionDto } from '../../bridge';
+import type { RoostRegionDto, TaskListItem } from '../../bridge';
 import { Menu } from '../../Menu';
+import { AgentRouteWarning } from '../../sessions/AgentRouteWarning';
+import { LinkTaskDialog } from '../../sessions/LinkTaskDialog';
 import { Composer, modelLabel, ThreadItems, useSessionThread } from '../../sessions/SessionView';
 import { agentWord, sessionName, statusOf } from '../../tasks/present';
 
@@ -40,14 +42,18 @@ interface Props {
   onRemove: (sessionId: string) => void;
   onOpenThread: (sessionId: string) => void;
   onError: (message: string) => void;
+  /** For the warning when the agent's folder points at another task. */
+  tasks: TaskListItem[];
+  openTask: (taskId: string) => void;
 }
 
 /**
  * One agent in the grid: a header to drag, zoom and act on it, and its live thread with the composer and prompts.
  * Memoised so a change elsewhere in the grid (focus, another pane's status) doesn't re-render this thread.
  */
-export const Pane = memo(function Pane({ region, sessionId, focused, needsYou, zoomed, hidden, dropping, drop, onFocus, onZoom, onRemove, onOpenThread, onError }: Props) {
+export const Pane = memo(function Pane({ region, sessionId, focused, needsYou, zoomed, hidden, dropping, drop, onFocus, onZoom, onRemove, onOpenThread, onError, tasks, openTask }: Props) {
   const { header, items, turnActive, gone } = useSessionThread(sessionId, onError);
+  const [moving, setMoving] = useState(false);
   useReportSeen(hidden ? null : sessionId);
 
   const name = header ? sessionName(header) : sessionId.slice(0, 8);
@@ -96,6 +102,7 @@ export const Pane = memo(function Pane({ region, sessionId, focused, needsYou, z
           label={<span aria-hidden="true">⋯</span>}
           items={[
             { key: 'open', label: 'Open thread', onSelect: () => onOpenThread(sessionId) },
+            { key: 'move', label: 'Move to another task…', onSelect: () => setMoving(true) },
             { key: 'remove', label: 'Remove from grid', onSelect: () => onRemove(sessionId) },
           ]}
         />
@@ -106,6 +113,7 @@ export const Pane = memo(function Pane({ region, sessionId, focused, needsYou, z
         <p className="empty roost-gone">Loading...</p>
       ) : (
         <>
+          <AgentRouteWarning session={header} tasks={tasks} openTask={openTask} onError={onError} />
           <ThreadItems sessionId={sessionId} taskId={header.taskId} items={items} turnActive={turnActive} compact hidden={hidden} emptyText="Nothing yet." onError={onError} />
           {observed && header.status !== 'dormant' ? (
             <p className="read-only-note muted">Read-only: running outside Ochre. Carry on with it there; once it closes, you can carry it on here.</p>
@@ -114,6 +122,7 @@ export const Pane = memo(function Pane({ region, sessionId, focused, needsYou, z
           )}
         </>
       )}
+      {moving && <LinkTaskDialog sessionId={sessionId} tasks={tasks} onClose={() => setMoving(false)} onError={onError} />}
     </section>
   );
 });

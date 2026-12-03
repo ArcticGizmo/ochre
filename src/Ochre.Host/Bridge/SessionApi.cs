@@ -55,6 +55,29 @@ internal static partial class SessionApi
             return new Ack();
         });
 
+        // A session on a task moves to another (ADR 0027): the warning's fix when its folder belongs to that task.
+        bridge.Handle("sessions.move", j.BindSessionRequest, j.Ack, async r =>
+        {
+            if (!TaskStore.IsTaskId(r.TaskId)) throw new BridgeRejectException("invalid task id");
+            try
+            {
+                await sessions.MoveAsync(Find(sessions, r.Id), r.TaskId).ConfigureAwait(true);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new BridgeRejectException(ex.Message);
+            }
+            catch (KeyNotFoundException)
+            {
+                throw new BridgeRejectException("no such task");
+            }
+            catch (TaskFormatException ex)
+            {
+                throw new BridgeRejectException($"the task file can't be read: {ex.Message}");
+            }
+            return new Ack();
+        });
+
         bridge.Handle("sessions.rename", j.RenameSessionRequest, j.Ack, async r =>
         {
             try
@@ -252,7 +275,7 @@ internal static partial class SessionApi
         {
             var status = Status(s);
             return new SessionSummary(s.Id, s.TaskId, s.Cwd, s.DisplayName, status, s.StartedAt.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                Activity(s), Subagents(s), s.Observed, s.Branch, suggestions.Select(b => new BindSuggestionDto(b.TaskId, b.Reason)).ToList(), Since(s, status));
+                Activity(s), Subagents(s), s.Observed, s.Branch, suggestions.Select(b => new BindSuggestionDto(b.TaskId, b.Reason)).ToList(), Since(s, status), Elsewhere(s));
         }
     }
 
@@ -283,8 +306,11 @@ internal static partial class SessionApi
         var inUse = ClaudeEffort.Resolve(s.Effort, model, s.Cwd);
         var fallback = s.Effort is null ? inUse : ClaudeEffort.Resolve(null, model, s.Cwd);
         return new SessionHeader(s.Id, s.TaskId, s.Cwd, s.DisplayName, status, model, s.Effort ?? "auto", inUse.Level, inUse.From, fallback.Level, mode,
-            ClaudeSettings.DefaultPermissionMode(s.Cwd), c.TotalCostUsd, c.ContextTokens, c.QueuedPrompts, Activity(s), Subagents(s), s.Observed, s.Branch, Since(s, status));
+            ClaudeSettings.DefaultPermissionMode(s.Cwd), c.TotalCostUsd, c.ContextTokens, c.QueuedPrompts, Activity(s), Subagents(s), s.Observed, s.Branch, Since(s, status), Elsewhere(s));
     }
+
+    // Callers hold the session's gate. Worked out by the manager's scan, which marks the header when it changes.
+    private static IReadOnlyList<TaskRouteDto> Elsewhere(LiveSession s) => (s.Elsewhere ?? []).Select(TaskRouteDto.From).ToList();
 
     private static bool IsAgentTool(string name) => name is "Agent" or "Task";
 

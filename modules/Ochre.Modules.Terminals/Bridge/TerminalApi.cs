@@ -57,7 +57,12 @@ internal static class TerminalApi
         });
 
         bridge.Handle("terminals.list", j.Empty, j.IReadOnlyListTerminalDto, _ =>
-            (IReadOnlyList<TerminalDto>)terminals.All.Select(Dto).ToList());
+        {
+            var all = tasks.List();
+            return (IReadOnlyList<TerminalDto>)terminals.All.Select(t => TerminalApi.Dto(t, all)).ToList();
+        });
+
+        TerminalDto Dto(Terminal t) => TerminalApi.Dto(t, tasks.List());
 
         bridge.Handle("terminals.open", j.OpenTerminalRequest, j.TerminalDto, r =>
         {
@@ -131,6 +136,13 @@ internal static class TerminalApi
             return Dto(t);
         });
 
+        bridge.Handle("terminals.keepTask", j.TerminalIdRequest, j.TerminalDto, r =>
+        {
+            var t = Find(terminals, r.Id);
+            terminals.KeepItsTask(t);
+            return Dto(t);
+        });
+
         bridge.Handle("terminals.setKeepScrollback", j.TerminalKeepScrollbackRequest, j.TerminalDto, r =>
         {
             var t = Find(terminals, r.Id);
@@ -193,7 +205,7 @@ internal static class TerminalApi
     private static Terminal Find(TerminalManager terminals, string id) =>
         terminals.Get(id) ?? throw new BridgeRejectException("no such terminal");
 
-    public static TerminalDto Dto(Terminal t) => new(
+    public static TerminalDto Dto(Terminal t, IReadOnlyList<TaskSummary> tasks) => new(
         t.Id,
         t.Profile.Id,
         t.Profile.Name,
@@ -206,5 +218,10 @@ internal static class TerminalApi
         t.OpenedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
         t.KeepScrollback,
         t.RestoredFrom?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
-        t.OfferRerun);
+        t.OfferRerun,
+        Elsewhere(t, tasks));
+
+    // The terminal keeps its stored task, and is also resolved by its folder (ADR 0027); a disagreement is a warning.
+    private static IReadOnlyList<TaskRouteDto> Elsewhere(Terminal t, IReadOnlyList<TaskSummary> tasks) =>
+        t.TaskId is null || t.KeepTask ? [] : TaskResolver.Resolve(t.TaskId, "opened on it", t.Folder, null, tasks).Besides(t.TaskId).Select(TaskRouteDto.From).ToList();
 }

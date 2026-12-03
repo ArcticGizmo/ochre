@@ -355,6 +355,44 @@ public sealed class SessionLifecycleTests : IDisposable
     }
 
     [Fact]
+    public async Task An_agent_moved_while_running_writes_only_to_its_new_task_and_its_thread_says_so_once()
+    {
+        // ADR 0027, security: the CLI follows the host's binding, never the OCHRE_TASK the process was started with.
+        var sessions = NewManager();
+        var agents = new AgentCommands(_store, null, id => sessions.Get(id) is { Observed: false } live ? live.TaskId : null, sessions.NoteWritingElsewhere);
+        var first = await NewTask();
+        var second = await NewTask();
+        var (started, _) = await sessions.StartAsync(first, _repo, "mover", null, null, false);
+        var s = started!;
+        var launchTask = _claude.Launches[^1].Launch.Environment["OCHRE_TASK"];
+        Assert.Equal(first, launchTask);
+
+        await sessions.MoveAsync(s, second);
+
+        Assert.Equal(second, s.TaskId);
+        Assert.Empty(_store.Get(first)!.Sessions);
+        var moved = Assert.Single(_store.Get(second)!.Sessions);
+        Assert.Equal(("launched", "mover"), (moved.Binding, moved.Name));
+        var before = await File.ReadAllTextAsync(Path.Combine(_root, "tasks", first + ".md"));
+
+        // Still running with its old OCHRE_TASK: both commands land on the new task.
+        Assert.Equal("noted", await agents.HandleAsync(new AgentRequest(s.Id, launchTask, "note", ["one"])));
+        Assert.Equal("noted", await agents.HandleAsync(new AgentRequest(s.Id, launchTask, "note", ["two"])));
+        Assert.Contains("two", _store.Get(second)!.Notes, StringComparison.Ordinal);
+        Assert.Equal(before, await File.ReadAllTextAsync(Path.Combine(_root, "tasks", first + ".md")));
+
+        var notes = Locked(s, c => c.Items.OfType<NoteItem>().Select(n => n.Text).ToList());
+        Assert.Contains($"moved to {second} from {first}", notes);
+        Assert.Single(notes, n => n.Contains($"went to {second}", StringComparison.Ordinal));
+
+        // The ledger follows, so a restart brings it back on the new task.
+        sessions.Dispose();
+        var again = NewManager();
+        again.LoadDormant();
+        Assert.Equal(second, again.Get(s.Id)!.TaskId);
+    }
+
+    [Fact]
     public async Task A_renamed_agent_keeps_its_name_on_its_task_and_after_a_restart()
     {
         var first = NewManager();

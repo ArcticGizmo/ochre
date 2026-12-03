@@ -84,7 +84,7 @@ public sealed class TerminalPersistence : IDisposable
             var all = _terminals.All;
             try
             {
-                _store.SaveList(all.Select(t => new SavedTerminal(t.Id, t.Profile.Id, t.Folder, t.TaskId, t.StartupCommand, t.Title, t.KeepScrollback)), DateTimeOffset.UtcNow);
+                _store.SaveList(all.Select(t => new SavedTerminal(t.Id, t.Profile.Id, t.Folder, t.TaskId, t.StartupCommand, t.Title, t.KeepScrollback, t.KeepTask)), DateTimeOffset.UtcNow);
                 foreach (var t in all) _known.Add(t.Id);
                 // A closed tab, or one switched to keep nothing, loses its saved scrollback.
                 var keep = all.Where(t => t.KeepScrollback).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);

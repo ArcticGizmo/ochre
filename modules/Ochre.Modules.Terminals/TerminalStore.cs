@@ -9,7 +9,8 @@ using Ochre.Core.Platform;
 namespace Ochre.Modules.Terminals;
 
 /// <summary>A terminal tab as saved for the next start: where it ran and how, never what it printed.</summary>
-public sealed record SavedTerminal(string Id, string ProfileId, string Folder, string? TaskId, string? StartupCommand, string? Title, bool KeepScrollback);
+/// <param name="KeepTask">The user kept its task although its folder points at another (ADR 0027).</param>
+public sealed record SavedTerminal(string Id, string ProfileId, string Folder, string? TaskId, string? StartupCommand, string? Title, bool KeepScrollback, bool KeepTask = false);
 
 /// <summary>What <see cref="TerminalStore.Load"/> found.</summary>
 /// <param name="ReadFailed">The list exists but couldn't be read; it must not be overwritten this session.</param>
@@ -49,7 +50,8 @@ public sealed partial class TerminalStore(string folder, IDataProtector protecto
                     if (S("id") is not { } id || !IdPattern().IsMatch(id) || list.Any(t => t.Id == id)) continue;
                     if (S("profile") is not { Length: > 0 } profile || S("folder") is not { Length: > 0 } dir) continue;
                     var keep = node?["keepScrollback"] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : true;
-                    list.Add(new SavedTerminal(id, profile, dir, S("task"), S("command"), S("title"), keep));
+                    var keepTask = node?["keepTask"] is JsonValue k && k.TryGetValue<bool>(out var kt) && kt;
+                    list.Add(new SavedTerminal(id, profile, dir, S("task"), S("command"), S("title"), keep, keepTask));
                 }
             }
         }
@@ -70,6 +72,7 @@ public sealed partial class TerminalStore(string folder, IDataProtector protecto
             if (t.TaskId is not null) o["task"] = t.TaskId;
             if (t.StartupCommand is not null) o["command"] = t.StartupCommand;
             if (t.Title is not null) o["title"] = t.Title;
+            if (t.KeepTask) o["keepTask"] = true;
             items.Add((JsonNode)o);
         }
         var root = new JsonObject { ["savedAt"] = savedAt.ToString("O", CultureInfo.InvariantCulture), ["terminals"] = items };

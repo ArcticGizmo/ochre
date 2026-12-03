@@ -3250,6 +3250,11 @@ small.warn {
   color: var(--accent-text);
 }
 
+.term-chip.warn {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
 button.link.term-close {
   display: inline-flex;
   padding: 3px;
@@ -4135,6 +4140,33 @@ summary .section-chip {
   border-radius: 6px;
   padding: 4px 8px;
   margin: 0 0 8px;
+}
+
+.route-warning button.link {
+  margin-right: 10px;
+}
+
+/* A warning under an agent or terminal row, inside its list. */
+li.agent-row-warning {
+  display: block;
+  padding: 0 8px;
+}
+
+li.agent-row-warning .warn-line {
+  margin: 0 0 4px;
+}
+
+.session > .route-warning,
+.roost-pane > .route-warning {
+  margin: 4px 12px 8px;
+}
+
+.terminals > .route-warning {
+  margin: 0;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  padding: 6px 16px;
 }
 
 .grid-link {

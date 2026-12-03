@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Ochre.Core.Bridge;
 
 namespace Ochre.Host.Bridge;
 
@@ -98,6 +99,8 @@ public sealed record BindSuggestionDto(string TaskId, string Reason);
 /// <param name="Branch">The git branch its transcript last recorded (observed sessions).</param>
 /// <param name="Suggestions">Tasks a session with no task looks like it belongs to, best first.</param>
 /// <param name="Since">When its current status began, as this host saw it.</param>
+/// <param name="Elsewhere">For a session on a task: routes that tie it to other tasks too (its folder is another
+/// task's worktree, or on another task's branch). Empty when they agree.</param>
 public sealed record SessionSummary(
     string Id,
     string TaskId,
@@ -110,7 +113,8 @@ public sealed record SessionSummary(
     bool Observed,
     string? Branch,
     IReadOnlyList<BindSuggestionDto> Suggestions,
-    string Since);
+    string Since,
+    IReadOnlyList<TaskRouteDto> Elsewhere);
 
 /// <param name="Model">The model the user picked, else the one the CLI reported; empty before either.</param>
 /// <param name="Effort">The effort level the user picked, or "auto".</param>
@@ -138,7 +142,8 @@ public sealed record SessionHeader(
     IReadOnlyList<SubagentDto> Subagents,
     bool Observed,
     string? Branch,
-    string Since);
+    string Since,
+    IReadOnlyList<TaskRouteDto> Elsewhere);
 
 /// <param name="Diff">For an edit or write: the change as diff lines ("+", "-" or " " followed by the text).</param>
 public sealed record AssistantPartDto(

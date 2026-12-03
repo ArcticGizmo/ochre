@@ -5,6 +5,7 @@ import { Menu, type MenuItem } from '../../Menu';
 import { PathText } from '../../PathText';
 import type { AppContext } from '../types';
 import { OpenTerminalDialog } from './OpenTerminalDialog';
+import { TerminalRouteWarning } from './TerminalRouteWarning';
 import { folderLeaf, terminalName, useTerminals } from './useTerminals';
 
 // xterm.js is only fetched once a terminal is shown, keeping it off the window-open path.
@@ -82,7 +83,11 @@ export function TerminalsView({ selected, onSelect, ctx }: Props) {
               </span>
               <span className="term-tab-name">{terminalName(t)}</span>
               {t.running ? <span className="muted term-tab-sub">{folderLeaf(t.folder)}</span> : <span className="muted term-tab-sub">exited {t.exitCode}</span>}
-              {t.taskId && <span className="term-chip">{t.taskId}</span>}
+              {t.taskId && (
+                <span className={t.elsewhere.length > 0 ? 'term-chip warn' : 'term-chip'} title={t.elsewhere.length > 0 ? `Its folder also points at ${[...new Set(t.elsewhere.map((r) => r.taskId))].join(', ')}` : undefined}>
+                  {t.taskId}
+                </span>
+              )}
             </button>
             <button className="link term-close" aria-label={`Close ${terminalName(t)}`} title="Close" onClick={() => close(t)}>
               <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -129,6 +134,8 @@ export function TerminalsView({ selected, onSelect, ctx }: Props) {
         )}
         <Menu ariaLabel="Terminal actions" buttonClass="link more" label={<span aria-hidden="true">⋯</span>} items={menu} />
       </div>
+
+      <TerminalRouteWarning terminal={current} tasks={tasks} openTask={ctx.openTask} onError={onError} />
 
       {current.restoredFrom && (
         <div className="term-restored" role="status">

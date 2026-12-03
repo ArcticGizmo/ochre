@@ -51,6 +51,7 @@ public static class BridgeContract
         new("sessions.bind", typeof(BindSessionRequest), typeof(Ack)),
         new("sessions.history", typeof(Empty), typeof(IReadOnlyList<PastSessionDto>)),
         new("sessions.unbind", typeof(SessionIdRequest), typeof(Ack)),
+        new("sessions.move", typeof(BindSessionRequest), typeof(Ack)),
         new("sessions.forget", typeof(SessionIdRequest), typeof(Ack)),
         new("sessions.rename", typeof(RenameSessionRequest), typeof(Ack)),
         new("attention.list", typeof(Empty), typeof(AttentionSnapshot)),

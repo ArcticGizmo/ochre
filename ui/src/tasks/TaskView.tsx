@@ -8,6 +8,8 @@ import { PathText } from '../PathText';
 import { SessionView } from '../sessions/SessionView';
 import { StartAgentDialog } from '../sessions/StartAgentDialog';
 import { LinkAgentDialog } from '../sessions/LinkAgentDialog';
+import { LinkTaskDialog } from '../sessions/LinkTaskDialog';
+import { AgentRouteWarning } from '../sessions/AgentRouteWarning';
 import { AgentRow } from '../sessions/AgentRow';
 import { NewWorktreeDialog } from '../worktrees/NewWorktreeDialog';
 import { useWorktreeProviders } from '../worktrees/useWorktreeProviders';
@@ -44,6 +46,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   const [startingAgent, setStartingAgent] = useState(false);
   const [addingWorktree, setAddingWorktree] = useState(false);
   const [linkingAgent, setLinkingAgent] = useState(false);
+  const [movingAgent, setMovingAgent] = useState<string | null>(null);
   const providers = useWorktreeProviders();
   const [parking, setParking] = useState(false);
   const [confirmDone, setConfirmDone] = useState(false);
@@ -233,19 +236,22 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
             <p className="empty">No agents yet.</p>
           ) : (
             <ul className="plain agent-rows">
-              {task.sessions.map((s) => (
-                <AgentRow
-                  key={s.id}
-                  agent={s}
-                  live={live.find((l) => l.id === s.id)}
-                  onOpen={() => onOpenSession(s.id)}
-                  menu={
-                    s.binding === 'confirmed'
-                      ? [{ key: 'unlink', label: 'Unlink from task', title: 'Take this session off the task; it carries on outside Ochre', onSelect: () => request('sessions.unbind', { id: s.id }).catch((e: Error) => onError(e.message)) }]
-                      : undefined
-                  }
-                />
-              ))}
+              {task.sessions.map((s) => {
+                const l = live.find((x) => x.id === s.id);
+                const menu: MenuItem[] = l ? [{ key: 'move', label: 'Move to another task…', onSelect: () => setMovingAgent(s.id) }] : [];
+                if (s.binding === 'confirmed')
+                  menu.push({ key: 'unlink', label: 'Unlink from task', title: 'Take this session off the task; it carries on outside Ochre', onSelect: () => request('sessions.unbind', { id: s.id }).catch((e: Error) => onError(e.message)) });
+                return (
+                  <Fragment key={s.id}>
+                    <AgentRow agent={s} live={l} onOpen={() => onOpenSession(s.id)} menu={menu} />
+                    {l && l.elsewhere.length > 0 && (
+                      <li className="agent-row-warning">
+                        <AgentRouteWarning session={l} tasks={ctx.tasks} openTask={ctx.openTask} onError={onError} />
+                      </li>
+                    )}
+                  </Fragment>
+                );
+              })}
             </ul>
           )}
           <div className="split-button start-agent">
@@ -580,6 +586,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
       />
 
       <LinkAgentDialog open={linkingAgent} taskId={task.id} onClose={() => setLinkingAgent(false)} />
+      <LinkTaskDialog sessionId={movingAgent} tasks={ctx.tasks} onClose={() => setMovingAgent(null)} onError={onError} />
 
       <StartAgentDialog
         open={startingAgent}

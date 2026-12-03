@@ -1,5 +1,7 @@
 # Handover: task graph (ADR 0027), slices 3 and 4
 
+**Picked up and finished later on 2026-12-03:** slices 3 and 4 are built and walked; see "Task graph" in `docs/implementation-plan.md` and `docs/testing/task-graph-testing.md`. The follow-ups and hand checks below are still open.
+
 Written 2026-12-03 at the end of a session, for the next one to pick up cold. Branch `rename-to-ochre`, working tree clean after the commit that adds this file. Nothing is pushed; commit each finished slice without asking, never push unless asked. The user tests everything at the end, so finish slice 3 and walk slice 4 without waiting for them.
 
 ## Where things stand

@@ -684,10 +684,19 @@ Planned 2026-12-03 with the user, from the link map (`docs/design/task-graph/`, 
 - Terminals and grid panes show the warning with Move and Keep.
 - An agent's CLI writes to the task its session is bound to now (`OCHRE_SESSION` then the ledger), with a note in its thread when that isn't its `OCHRE_TASK`.
 - **Tests**: the verdict rules, including a stored id that disagrees with two strong routes, and the CLI's choice of task (security: an agent writes only to its bound task).
+- Done 2026-12-03; see `docs/testing/task-graph-testing.md`. 8 cases in `TaskResolverTests`, and the move covered in `SessionLifecycleTests` and `AgentCommandsTests` (816 tests). Decisions made while building:
+  - **`TaskResolver.Resolve(stored, folder, branch, tasks)`** returns every route and a `TaskVerdict`: the counted routes (strong ones when there are any), the tasks they reach, `One`, `Several`, and `Besides(own)` for a warning. The main checkout of a task repo counts as a strong branch route when it's on a branch the task owns. A checkout of a task repo on nobody's branch is a weak route. A binding stored on a done task still counts; a done task is never found through a folder.
+  - **Warnings ride the shapes that already carry the thing:** `elsewhere` (a list of `TaskRouteDto`, in `Ochre.Core.Bridge` so modules share it) on `SessionSummary`, `SessionHeader` and `TerminalDto`. The session manager's two-second scan works out each session's routes and marks its header when they change, so a claim, release or checkout shows within a scan. The terminals module rebroadcasts `terminals.changed` when a task changes.
+  - **Moving an agent** is `sessions.move` (`SessionManager.MoveAsync`), for Ochre's agents and linked outside sessions alike: the new task records it (keeping `launched` or `confirmed`) before the old one drops it, the ledger follows, and the thread notes it. "Move to another task…" is in the agent's ⋯ menu on the task and in the grid, and the warnings' Move uses it.
+  - **The CLI note** is raised by `AgentCommands` only after a command succeeded on a task other than its `OCHRE_TASK`, and the thread shows it once per move.
+  - **Terminals' Keep** is `keepTask` in `terminals.json`, cleared when the terminal's task or reported folder changes. A terminal with no task gets no warning: nothing disagrees.
+  - **Grid panes** needed no resolver of their own: a grid follows its task's sessions, so a moved agent leaves one grid and joins the other. The pane shows the agent's folder warning.
+  - **Windows and CLI calls** resolve by their stored binding alone: a window shows one task, and the CLI asks the host's binding (`OCHRE_SESSION`, then the ledger) before `OCHRE_TASK`.
 
 ### Slice 4: exit run
 
 - Walk the exit above headless with a real agent; testing docs and hand checklist rows for each slice.
+- Done 2026-12-03: every exit check passed headless on `../ochre-test` with a real agent (profile `tg3`); the results are in `docs/testing/task-graph-testing.md`. The checks by hand, the outside-`claude` bind suggestion and the look of the warnings wait for the user.
 
 ## M7 onwards (outline)
 

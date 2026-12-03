@@ -117,7 +117,7 @@ Agents reach their task through the `ochre` CLI, whose task commands run without
 | `ochre task park-note "<text>"` | Write this session's state + next step (used during park) |
 
 Rules:
-- An agent can only write to the task it is bound to.
+- An agent can only write to the task it is bound to. The host's binding for its `OCHRE_SESSION` decides which task that is, before `OCHRE_TASK`, so an agent moved to another task while it runs (ADR 0027) writes there from its next command, and its thread says so once. The task file must still list the session as `launched`.
 - Agents cannot change `state` (no marking done) or remove links.
 - Every write is logged with the session id, and plan changes by agents are highlighted for review in the UI.
 

@@ -82,6 +82,13 @@ public static class TaskFolders
         return null;
     }
 
+    /// <summary>True when <paramref name="task"/> owns <paramref name="branch"/> in <paramref name="repo"/>: claimed, or
+    /// the branch of a worktree it made.</summary>
+    public static bool Owns(TaskSummary task, string repo, string branch) => Owned(repo, task.Worktrees, task.Branches).Contains(branch);
+
+    /// <summary>What the repo's main checkout has checked out, from the cached records; null when bare, detached or unreadable.</summary>
+    public static string? MainBranch(string repo) => Scan(repo) is { Bare: false } set ? set.MainBranch : null;
+
     /// <summary>Drops cached records so the next call reads the repo again, e.g. after Ochre made or removed a worktree.</summary>
     public static void Forget(string repo)
     {
@@ -108,7 +115,7 @@ public static class TaskFolders
         return set;
     }
 
-    private static bool SamePath(string a, string b)
+    internal static bool SamePath(string a, string b)
     {
         try
         {

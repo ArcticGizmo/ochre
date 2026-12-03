@@ -82,6 +82,14 @@ internal sealed class LiveSession
     internal string? StatusShown { get; set; }
     internal DateTimeOffset StatusSince { get; set; }
 
+    /// <summary>Routes that also tie it to tasks other than its own (ADR 0027), as last worked out; null until then.
+    /// Touch only while holding <see cref="Gate"/>.</summary>
+    internal IReadOnlyList<TaskRoute>? Elsewhere { get; set; }
+
+    /// <summary>The task its CLI was last noted writing to instead of the one it was launched on, so the thread says
+    /// so once per move rather than on every command.</summary>
+    internal string? NotedWritingTo { get; set; }
+
     /// <summary>No process: it ended, or the host started after it ran. Sending resumes it.</summary>
     public bool Dormant { get; set; }
 
@@ -289,6 +297,11 @@ internal sealed class SessionManager : IDisposable
                 }
             }
 
+            // A branch claimed, released or checked out elsewhere can change which tasks an agent's folder ties it to.
+            var tasks = _tasks.List();
+            foreach (var session in All)
+                if (Place(session, tasks)) listChanged = true;
+
             if (listChanged) ListChanged?.Invoke();
         }
         catch (Exception ex)
@@ -386,6 +399,7 @@ internal sealed class SessionManager : IDisposable
         lock (session.Gate)
         {
             session.TaskId = taskId;
+            session.Elsewhere = null;
             session.HeaderDirty = true;
         }
         ListChanged?.Invoke();
@@ -517,6 +531,7 @@ internal sealed class SessionManager : IDisposable
         lock (session.Gate)
         {
             session.TaskId = "";
+            session.Elsewhere = null;
             session.HeaderDirty = true;
         }
         if (session.ObservedStatus == "closed")
@@ -528,6 +543,100 @@ internal sealed class SessionManager : IDisposable
     /// links it.</summary>
     public IReadOnlyList<BindSuggestion> Suggest(LiveSession session) =>
         session.TaskId.Length == 0 ? BindSuggestions.For(session.Cwd, session.Branch, _tasks.List()) : [];
+
+    /// <summary>
+    /// Routes that tie a session on a task to other tasks too: its folder is another task's worktree, or a checkout
+    /// on another task's branch (ADR 0027). Empty when they agree, or it has no task. Shown as a warning with Move and
+    /// Claim; nothing is changed here. Kept from the last scan, since every header asks.
+    /// </summary>
+    public IReadOnlyList<TaskRoute> Elsewhere(LiveSession session)
+    {
+        lock (session.Gate)
+            if (session.Elsewhere is { } known) return known;
+        Place(session, _tasks.List());
+        lock (session.Gate) return session.Elsewhere ?? [];
+    }
+
+    // Works out the session's other routes; true when they changed since they were last shown.
+    private static bool Place(LiveSession session, IReadOnlyList<TaskSummary> tasks)
+    {
+        string taskId;
+        string? branch;
+        lock (session.Gate)
+        {
+            taskId = session.TaskId;
+            branch = session.Branch;
+        }
+        IReadOnlyList<TaskRoute> routes = taskId.Length == 0 ? [] : TaskResolver.Resolve(taskId, "linked to it", session.Cwd, branch, tasks).Besides(taskId);
+        lock (session.Gate)
+        {
+            var was = session.Elsewhere;
+            session.Elsewhere = routes;
+            if (was is null ? routes.Count == 0 : was.SequenceEqual(routes)) return false;
+            session.HeaderDirty = true;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Moves a session from its task to <paramref name="taskId"/> (ADR 0027), keeping its binding: one of Ochre's own
+    /// stays <c>launched</c>, so its CLI writes to the new task from its next command, even while it runs; an outside
+    /// one stays <c>confirmed</c> and read-only. The new task records it before the old one lets it go, so the agent
+    /// is never on no task. The thread notes the move.
+    /// </summary>
+    public async Task MoveAsync(LiveSession session, string taskId)
+    {
+        var from = session.TaskId;
+        if (from.Length == 0)
+        {
+            await BindAsync(session, taskId).ConfigureAwait(false);
+            return;
+        }
+        if (string.Equals(from, taskId, StringComparison.OrdinalIgnoreCase)) return;
+        var binding = session.Observed ? "confirmed" : "launched";
+        await _tasks.UpdateAsync(taskId, "user", doc =>
+        {
+            if (doc.Sessions.Any(s => s.Id == session.Id)) return null;
+            doc.AddSession(new TaskSessionRef(session.Id, session.Cwd, null, binding, session.Observed ? null : session.Name));
+            return $"moved agent {Short(session.Id)} here from {from}";
+        }).ConfigureAwait(false);
+        if (!session.Observed) _ledger.SetTask(session.Id, taskId);
+        lock (session.Gate)
+        {
+            session.TaskId = taskId;
+            session.Elsewhere = null;
+            session.NotedWritingTo = null;
+            session.Conversation.AddNote($"moved to {taskId} from {from}");
+            session.HeaderDirty = true;
+        }
+        try
+        {
+            await _tasks.UpdateAsync(from, "user", doc => doc.RemoveSession(session.Id) ? $"moved agent {Short(session.Id)} to {taskId}" : null).ConfigureAwait(false);
+        }
+        catch (KeyNotFoundException)
+        {
+            // The old task went; there's nothing to let go of.
+        }
+        catch (TaskFormatException ex)
+        {
+            // Its file is broken in an editor; the agent has moved, and the old file can be tidied by hand.
+            _log.Warn($"agent {Short(session.Id)} moved to {taskId}, but {from} still lists it: {ex.Message}");
+        }
+        ListChanged?.Invoke();
+    }
+
+    /// <summary>Notes in an agent's thread, once per move, that its CLI wrote to a task other than the one it was
+    /// launched on (its <c>OCHRE_TASK</c>).</summary>
+    public void NoteWritingElsewhere(string sessionId, string launchedOn, string writingTo)
+    {
+        if (Get(sessionId) is not { } session) return;
+        lock (session.Gate)
+        {
+            if (string.Equals(session.NotedWritingTo, writingTo, StringComparison.OrdinalIgnoreCase)) return;
+            session.NotedWritingTo = writingTo;
+            session.Conversation.AddNote($"its task commands went to {writingTo}, not {launchedOn} it was started on");
+        }
+    }
 
     /// <summary>
     /// Starts an agent in <paramref name="cwd"/>, on <paramref name="taskId"/> (recorded on the task) or on no task

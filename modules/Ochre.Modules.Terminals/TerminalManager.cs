@@ -26,6 +26,10 @@ public sealed class Terminal
 
     public string? TaskId { get; internal set; }
 
+    /// <summary>The user chose to keep its task although its folder points at another one (ADR 0027), so that warning
+    /// stays away until the task or the folder changes.</summary>
+    public bool KeepTask { get; internal set; }
+
     /// <summary>Typed into the shell when it first started.</summary>
     public string? StartupCommand { get; }
 
@@ -153,6 +157,7 @@ public sealed class TerminalManager : IDisposable
         {
             Title = saved.Title,
             KeepScrollback = saved.KeepScrollback,
+            KeepTask = saved.KeepTask,
             RestoredFrom = savedAt ?? DateTimeOffset.UtcNow,
             OfferRerun = saved.StartupCommand is not null,
         };
@@ -267,6 +272,7 @@ public sealed class TerminalManager : IDisposable
         {
             if (folder == terminal.Folder) return;
             terminal.Folder = folder;
+            terminal.KeepTask = false;
             terminal.MetadataChanged = true;
         };
         lock (terminal.Gate)
@@ -305,6 +311,15 @@ public sealed class TerminalManager : IDisposable
     public void SetTask(Terminal terminal, string? taskId)
     {
         terminal.TaskId = taskId;
+        terminal.KeepTask = false;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Keeps the terminal on its task although its folder points elsewhere: the warning's Keep.</summary>
+    public void KeepItsTask(Terminal terminal)
+    {
+        if (terminal.KeepTask) return;
+        terminal.KeepTask = true;
         Changed?.Invoke();
     }
 

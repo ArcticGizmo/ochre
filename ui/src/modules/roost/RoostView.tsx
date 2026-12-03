@@ -348,6 +348,8 @@ function Grid({ taskId, ctx, onChooseTask }: { taskId: string; ctx: AppContext; 
               onRemove={remove}
               onOpenThread={openOne}
               onError={onError}
+              tasks={ctx.tasks}
+              openTask={ctx.openTask}
             />
           ) : (
             !zoomedRegion && (

@@ -54,6 +54,8 @@ public sealed record ShellIdRequest(string Id);
 /// <param name="KeepScrollback">Its scrollback is saved, encrypted, for the next start.</param>
 /// <param name="RestoredFrom">Brought back after Ochre restarted: when it was last saved. Null once dismissed.</param>
 /// <param name="OfferRerun">Restored with a startup command that hasn't been run again.</param>
+/// <param name="Elsewhere">Routes by which its folder points at tasks other than its own (ADR 0027), for a warning with
+/// Move and Keep; empty when they agree, it has no task, or the user kept its task.</param>
 public sealed record TerminalDto(
     string Id,
     string Profile,
@@ -67,7 +69,8 @@ public sealed record TerminalDto(
     string OpenedAt,
     bool KeepScrollback,
     string? RestoredFrom,
-    bool OfferRerun);
+    bool OfferRerun,
+    IReadOnlyList<TaskRouteDto> Elsewhere);
 
 public sealed record TerminalKeepScrollbackRequest(string Id, bool Keep);
 

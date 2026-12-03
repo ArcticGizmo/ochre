@@ -739,6 +739,7 @@ export interface SessionHeader {
   observed: boolean;
   branch: string | null;
   since: string;
+  elsewhere: TaskRouteDto[];
 }
 
 export interface SessionIdRequest {
@@ -781,6 +782,7 @@ export interface SessionSummary {
   branch: string | null;
   suggestions: BindSuggestionDto[];
   since: string;
+  elsewhere: TaskRouteDto[];
 }
 
 export interface SessionUpdateEvent {
@@ -980,6 +982,15 @@ export interface TaskListItem {
   file: string;
 }
 
+export interface TaskRouteDto {
+  taskId: string;
+  route: string;
+  strong: boolean;
+  reason: string;
+  repo: string | null;
+  branch: string | null;
+}
+
 export interface TaskSectionDto {
   name: string;
   id: string | null;
@@ -1003,6 +1014,7 @@ export interface TerminalDto {
   keepScrollback: boolean;
   restoredFrom: string | null;
   offerRerun: boolean;
+  elsewhere: TaskRouteDto[];
 }
 
 export interface TerminalIdRequest {
@@ -1178,6 +1190,7 @@ export interface Requests {
   'sessions.bind': { req: BindSessionRequest; res: Ack };
   'sessions.history': { req: Empty; res: PastSessionDto[] };
   'sessions.unbind': { req: SessionIdRequest; res: Ack };
+  'sessions.move': { req: BindSessionRequest; res: Ack };
   'sessions.forget': { req: SessionIdRequest; res: Ack };
   'sessions.rename': { req: RenameSessionRequest; res: Ack };
   'attention.list': { req: Empty; res: AttentionSnapshot };
@@ -1227,6 +1240,7 @@ export interface Requests {
   'terminals.resize': { req: TerminalResizeRequest; res: Ack };
   'terminals.restart': { req: TerminalIdRequest; res: TerminalDto };
   'terminals.setTask': { req: TerminalSetTaskRequest; res: TerminalDto };
+  'terminals.keepTask': { req: TerminalIdRequest; res: TerminalDto };
   'terminals.setKeepScrollback': { req: TerminalKeepScrollbackRequest; res: TerminalDto };
   'terminals.rerun': { req: TerminalIdRequest; res: Ack };
   'terminals.dismissRestore': { req: TerminalIdRequest; res: Ack };

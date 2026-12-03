@@ -64,9 +64,15 @@ public sealed class AgentRefusedException(string message) : Exception(message);
 /// </summary>
 /// <param name="taskOfSession">
 /// The task the host has an agent of Ochre's on, by its session id: "" for one with no task, null for a session it
-/// doesn't know. It's asked before the request's own task, so an agent linked while running finds its task (ADR 0023).
+/// doesn't know. It's asked before the request's own task, so an agent linked or moved while running finds its task
+/// (ADR 0023, ADR 0027).
 /// </param>
-public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = null, Func<string, string?>? taskOfSession = null)
+/// <param name="writingElsewhere">
+/// Told (session, the task it was launched on, the task it wrote to) after a command reached a task other than the
+/// <c>OCHRE_TASK</c> it was started with, because it was moved while running; the host notes that in its thread.
+/// </param>
+public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = null, Func<string, string?>? taskOfSession = null,
+    Action<string, string, string>? writingElsewhere = null)
 {
     public const int MaxStep = 500;
     public const int MaxNote = 10_000;
@@ -107,20 +113,30 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
             null => r.TaskId,
         };
         if (string.IsNullOrEmpty(taskId) || !TaskStore.IsTaskId(taskId)) throw new AgentRefusedException("no task for this session (OCHRE_TASK is not set)");
-        r = r with { TaskId = taskId };
-        var author = "session " + (r.SessionId.Length > 8 ? r.SessionId[..8] : r.SessionId);
+        var launchedOn = r.TaskId;
+        var sessionId = r.SessionId;
+        var reply = await RunOnAsync(r with { TaskId = taskId }, taskId, sessionId).ConfigureAwait(false);
+        // Told only once the command went through, so a refused one never claims the agent writes somewhere.
+        if (!string.IsNullOrEmpty(launchedOn) && !string.Equals(launchedOn, taskId, StringComparison.OrdinalIgnoreCase))
+            writingElsewhere?.Invoke(sessionId, launchedOn, taskId);
+        return reply;
+    }
+
+    private async Task<string> RunOnAsync(AgentRequest r, string taskId, string sessionId)
+    {
+        var author = "session " + (sessionId.Length > 8 ? sessionId[..8] : sessionId);
 
         switch (r.Op, r.Args.Count)
         {
             case ("current", 0):
-                RequireBound(store.Get(taskId) ?? throw new KeyNotFoundException(), r.SessionId);
+                RequireBound(store.Get(taskId) ?? throw new KeyNotFoundException(), sessionId);
                 return taskId;
 
             case ("show", 0):
             case ("show", 1) when r.Args[0] == "--plan":
             {
                 var doc = store.Get(taskId) ?? throw new KeyNotFoundException();
-                RequireBound(doc, r.SessionId);
+                RequireBound(doc, sessionId);
                 return Show(taskId, doc, planOnly: r.Args.Count == 1);
             }
 
@@ -128,7 +144,7 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
             {
                 var itemId = r.Args[0];
                 var done = r.Op == "check";
-                await Write(taskId, author, r.SessionId, doc =>
+                await Write(taskId, author, sessionId, doc =>
                 {
                     if (doc.FindItem(itemId) is null) throw new AgentRefusedException($"no plan item '{itemId}'; run task show to see the ids");
                     return doc.SetItemDone(itemId, done) ? $"{r.Op}ed {itemId}" : null;
@@ -142,7 +158,7 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
                 var text = Clean(r.Args[0], MaxStep, "step");
                 var parent = r.Args.Count == 3 ? r.Args[2] : null;
                 string? added = null;
-                await Write(taskId, author, r.SessionId, doc =>
+                await Write(taskId, author, sessionId, doc =>
                 {
                     if (parent is not null && doc.FindItem(parent) is null) throw new AgentRefusedException($"no plan item '{parent}'");
                     added = doc.AddItem(text, parent);
@@ -154,7 +170,7 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
             case ("note", 1):
             {
                 var text = Clean(r.Args[0], MaxNote, "note");
-                await Write(taskId, author, r.SessionId, doc =>
+                await Write(taskId, author, sessionId, doc =>
                 {
                     doc.AppendNote(text);
                     return "added a note";
@@ -166,7 +182,6 @@ public sealed class AgentCommands(TaskStore store, ParkRequests? parkRequests = 
             {
                 // One line per agent in the task's park note, so newlines in what it wrote are folded away.
                 var text = Clean(string.Join(' ', r.Args[0].Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)), MaxParkNote, "park note");
-                var sessionId = r.SessionId;
                 if (!_park.IsOpen(taskId, sessionId))
                     throw new AgentRefusedException("a park note is only taken while the user is parking the task, once per agent; use task note for anything else");
                 await Write(taskId, author, sessionId, doc =>

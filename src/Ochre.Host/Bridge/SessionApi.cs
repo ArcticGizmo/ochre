@@ -283,7 +283,7 @@ internal static partial class SessionApi
         var inUse = ClaudeEffort.Resolve(s.Effort, model, s.Cwd);
         var fallback = s.Effort is null ? inUse : ClaudeEffort.Resolve(null, model, s.Cwd);
         return new SessionHeader(s.Id, s.TaskId, s.Cwd, s.DisplayName, status, model, s.Effort ?? "auto", inUse.Level, inUse.From, fallback.Level, mode,
-            c.TotalCostUsd, c.ContextTokens, c.QueuedPrompts, Activity(s), Subagents(s), s.Observed, s.Branch, Since(s, status));
+            ClaudeSettings.DefaultPermissionMode(s.Cwd), c.TotalCostUsd, c.ContextTokens, c.QueuedPrompts, Activity(s), Subagents(s), s.Observed, s.Branch, Since(s, status));
     }
 
     private static bool IsAgentTool(string name) => name is "Agent" or "Task";

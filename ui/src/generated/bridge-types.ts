@@ -672,6 +672,7 @@ export interface SessionHeader {
   effortFrom: string;
   effortDefault: string;
   permissionMode: string;
+  permissionModeDefault: string;
   costUsd: number;
   contextTokens: number;
   queuedPrompts: number;

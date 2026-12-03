@@ -117,6 +117,7 @@ public sealed record SessionSummary(
 /// <param name="EffortInUse">The level it runs at, as Claude Code works it out; empty when its model takes none or isn't known.</param>
 /// <param name="EffortFrom">What decided <paramref name="EffortInUse"/>.</param>
 /// <param name="EffortDefault">The level it would run at with none picked.</param>
+/// <param name="PermissionModeDefault">The mode Claude starts in when none is passed (settings' <c>permissions.defaultMode</c>, else "default").</param>
 public sealed record SessionHeader(
     string Id,
     string TaskId,
@@ -129,6 +130,7 @@ public sealed record SessionHeader(
     string EffortFrom,
     string EffortDefault,
     string PermissionMode,
+    string PermissionModeDefault,
     double CostUsd,
     long ContextTokens,
     int QueuedPrompts,

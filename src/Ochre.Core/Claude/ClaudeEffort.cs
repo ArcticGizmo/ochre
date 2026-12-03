@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Ochre.Core.Claude;
@@ -24,8 +23,6 @@ public static class ClaudeEffort
     public static EffortInUse Resolve(string? picked, string? model, string cwd, string? envLevel = null, string? claudeDir = null, string? managedFile = null)
     {
         envLevel ??= Environment.GetEnvironmentVariable("CLAUDE_CODE_EFFORT_LEVEL");
-        claudeDir ??= ClaudePaths.ClaudeDir;
-        managedFile ??= ManagedSettingsFile;
         model = string.IsNullOrWhiteSpace(model) ? null : model.Trim();
 
         if (!string.IsNullOrWhiteSpace(envLevel))
@@ -37,16 +34,8 @@ public static class ClaudeEffort
 
         if (IsLevel(picked)) return new EffortInUse(Fit(picked!, model), "picked for this agent");
 
-        var scopes = new (string File, string Name, bool User)[]
+        foreach (var (settings, name, user) in ClaudeSettings.For(cwd, claudeDir, managedFile))
         {
-            (managedFile, "managed settings", false),
-            (Path.Combine(cwd, ".claude", "settings.local.json"), "the project's local settings", false),
-            (Path.Combine(cwd, ".claude", "settings.json"), "the project's settings", false),
-            (Path.Combine(claudeDir, "settings.json"), "your settings", true),
-        };
-        foreach (var (file, name, user) in scopes)
-        {
-            if (Read(file) is not JsonObject settings) continue;
             if (model is not null && SavedForModel(settings, model) is { } saved) return new EffortInUse(Fit(saved, model), $"saved for this model in {name}");
             // In user settings the plain key is a legacy one that the newest models ignore until a level is saved for them.
             if (Str(settings["effortLevel"]) is { } plain && IsLevel(plain) && !(user && IgnoresLegacyKey(model)))
@@ -59,12 +48,6 @@ public static class ClaudeEffort
                 ? new EffortInUse(level, "the model's default")
                 : new EffortInUse("", "this model takes no effort level");
     }
-
-    /// <summary>Where an administrator's settings live on this OS.</summary>
-    public static string ManagedSettingsFile =>
-        OperatingSystem.IsWindows() ? @"C:\Program Files\ClaudeCode\managed-settings.json"
-        : OperatingSystem.IsMacOS() ? "/Library/Application Support/ClaudeCode/managed-settings.json"
-        : "/etc/claude-code/managed-settings.json";
 
     public static bool IsLevel(string? s) => s is not null && Array.IndexOf(Levels, s) >= 0;
 
@@ -102,30 +85,4 @@ public static class ClaudeEffort
 
     private static string? Str(JsonNode? node) =>
         node is JsonValue v && v.TryGetValue<string>(out var s) ? s.Trim().ToLowerInvariant() : null;
-
-    // The header is rebuilt on every flush, so each file is read at most every couple of seconds.
-    private static readonly Dictionary<string, (DateTime At, JsonNode? Node)> Cache = new(ClaudePaths.PathComparer);
-    private static readonly Lock CacheGate = new();
-    private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(2);
-
-    private static JsonNode? Read(string file)
-    {
-        var now = DateTime.UtcNow;
-        lock (CacheGate)
-            if (Cache.TryGetValue(file, out var hit) && now - hit.At < Fresh) return hit.Node;
-
-        JsonNode? node = null;
-        try
-        {
-            if (File.Exists(file))
-            {
-                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                node = JsonNode.Parse(stream, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            }
-        }
-        catch { /* unreadable or mid-write: unset until the next read */ }
-
-        lock (CacheGate) Cache[file] = (now, node);
-        return node;
-    }
 }

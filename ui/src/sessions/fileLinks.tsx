@@ -17,10 +17,12 @@ function inFolders(task: TaskListItem, path: string): boolean {
   return [...task.repos, ...task.worktrees.map((w) => w.path)].some((f) => p.startsWith(norm(f) + '\\'));
 }
 
+/** `path` is `folder` or inside it. */
+export const pathHolds = (folder: string, path: string) => norm(path) === norm(folder) || norm(path).startsWith(norm(folder) + '\\');
+
 /** The task folder that is `path` or holds it, the deepest when a worktree sits inside a repo. Null outside them all. */
 export function taskFolderOf(task: TaskListItem, path: string): { path: string; worktree: boolean } | null {
-  const p = norm(path);
-  const holds = (f: string) => p === norm(f) || p.startsWith(norm(f) + '\\');
+  const holds = (f: string) => pathHolds(f, path);
   const folders = [...task.repos.map((r) => ({ path: r, worktree: false })), ...task.worktrees.map((w) => ({ path: w.path, worktree: true }))];
   return folders.filter((f) => holds(f.path)).sort((a, b) => b.path.length - a.path.length)[0] ?? null;
 }

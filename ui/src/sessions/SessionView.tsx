@@ -1,9 +1,9 @@
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useReportSeen } from '../attention/useAttention';
-import { on, request, type AssistantPartDto, type PermissionDto, type SessionHeader, type SessionItemDto, type TaskListItem } from '../bridge';
-import { ConfirmDialog } from '../Dialog';
+import { on, request, type AssistantPartDto, type ExistingWorktreeDto, type PermissionDto, type SessionHeader, type SessionItemDto, type TaskListItem } from '../bridge';
+import { ConfirmDialog, Dialog } from '../Dialog';
 import { renderMarkdown } from '../markdown';
-import { FileLinks, taskFolderOf, ThreadTask, ToolPath, toolFile } from './fileLinks';
+import { FileLinks, pathHolds, taskFolderOf, ThreadTask, ToolPath, toolFile } from './fileLinks';
 import { PathText } from '../PathText';
 import { Menu } from '../Menu';
 import { agentWord, contextWindow, parkNoteLines, sessionName, statusOf, tokens } from '../tasks/present';
@@ -20,14 +20,23 @@ const models = [
 
 const efforts = ['auto', 'low', 'medium', 'high', 'xhigh', 'max'];
 
-// The host's permission modes, worded as what the agent will do.
+// The host's permission modes, in Perch's order and words; the tooltip says what each lets the agent do.
 const modes = [
-  { id: 'default', label: 'Ask before edits and commands', short: 'ask first' },
-  { id: 'acceptEdits', label: 'Accept edits, ask before commands', short: 'accept edits' },
-  { id: 'plan', label: 'Plan first', short: 'plan first' },
-  { id: 'auto', label: 'Auto', short: 'auto' },
+  { id: 'default', short: 'ask', title: 'Asks before edits and commands' },
+  { id: 'auto', short: 'auto', title: 'Decides for itself which actions need asking' },
+  { id: 'plan', short: 'plan mode', title: 'Plans first and changes nothing until the plan is approved' },
+  { id: 'acceptEdits', short: 'accept edits', title: 'Makes edits without asking; asks before commands' },
 ];
 const modeShort = (id: string) => modes.find((m) => m.id === id)?.short ?? id;
+
+/** Perch's mode badge: two chevrons in the mode's colour. */
+function ModeGlyph({ mode }: { mode: string }) {
+  return (
+    <svg className={`mode-glyph mode-${mode}`} width="12" height="10" viewBox="0 0 12 10" aria-hidden="true">
+      <path d="M0.5 1L5.5 5L0.5 9ZM6.5 1L11.5 5L6.5 9Z" fill="currentColor" />
+    </svg>
+  );
+}
 
 // A transcript names the model with a date or [1m] on the end; the family's label still reads best.
 export const modelLabel = (id: string) => models.find((m) => id === m.id || id.startsWith(`${m.id}-`) || id.startsWith(`${m.id}[`))?.label ?? (id || 'Default model');
@@ -254,7 +263,7 @@ export function SessionView({ id, parkNote, onError, tasks, onOpenTask }: Props)
           <div className="composer-frame read-only">
             <p className="read-only-note muted">Running outside Ochre, so Ochre only follows it here. Carry on with it where it's running; once it closes, you can carry it on here.</p>
             <div className="composer-foot">
-              <Signals header={header} editable={false} onError={onError} />
+              <Signals header={header} editable={false} onError={onError} onLinkTask={tasks ? () => setLinking(true) : undefined} />
             </div>
           </div>
         </div>
@@ -274,7 +283,7 @@ export function SessionView({ id, parkNote, onError, tasks, onOpenTask }: Props)
                   .join(' ')
               : undefined
           }
-          signals={<Signals header={header} editable={!observed} onError={onError} />}
+          signals={<Signals header={header} editable={!observed} onError={onError} onLinkTask={tasks ? () => setLinking(true) : undefined} />}
           onError={onError}
         />
       )}
@@ -506,7 +515,7 @@ function BranchIcon() {
  * (effort is per model), the permission mode, the branch, and how full its context is. They shape the next message,
  * so they sit with it. Not editable for a session Ochre doesn't run (yet): they show what it ran with.
  */
-function Signals({ header, editable, onError }: { header: SessionHeader; editable: boolean; onError: (m: string) => void }) {
+function Signals({ header, editable, onError, onLinkTask }: { header: SessionHeader; editable: boolean; onError: (m: string) => void; onLinkTask?: () => void }) {
   const id = header.id;
   const locked = "Carry it on here first; these apply once it's one of Ochre's agents.";
   const fill = header.contextTokens > 0 ? header.contextTokens / contextWindow(header.model, header.contextTokens) : 0;
@@ -514,9 +523,6 @@ function Signals({ header, editable, onError }: { header: SessionHeader; editabl
   const level = pct >= 80 ? 'red' : pct >= 65 ? 'orange' : pct >= 50 ? 'yellow' : 'ok';
   const window = contextWindow(header.model, header.contextTokens);
   const cost = header.costUsd > 0 ? ` ≈ $${header.costUsd.toFixed(2)} at API prices; on a Pro or Max plan nothing is billed per token.` : '';
-  const { tasks, openHistory } = useContext(FileLinks);
-  const task = header.taskId ? tasks.find((t) => t.id === header.taskId) : undefined;
-  const historyFolder = task ? taskFolderOf(task, header.cwd) : null;
   // Empty only before Claude names its model, or for a model that takes no level; the tooltip says which.
   const effortShown = header.effortInUse || '—';
   const effortTitle = header.effortInUse ? `${header.effortInUse}: ${header.effortFrom}` : header.effortFrom;
@@ -571,38 +577,31 @@ function Signals({ header, editable, onError }: { header: SessionHeader; editabl
       {editable ? (
         <Menu
           ariaLabel={`Permissions: ${modeShort(header.permissionMode)}`}
-          buttonClass={`sig mode-${header.permissionMode}`}
+          buttonClass="sig sig-mode"
+          title={modes.find((m) => m.id === header.permissionMode)?.title}
           label={
             <>
+              <ModeGlyph mode={header.permissionMode} />
               {modeShort(header.permissionMode)}
               <Chevron />
             </>
           }
           items={modes.map((m) => ({
             key: m.id,
-            label: <span className="grow">{m.label}</span>,
+            label: (
+              <span className="grow mode-item">
+                <ModeGlyph mode={m.id} />
+                {m.short}
+                {m.id === header.permissionModeDefault && <span className="muted">(default)</span>}
+              </span>
+            ),
+            title: m.title,
             current: m.id === header.permissionMode,
             onSelect: () => request('sessions.setPermissionMode', { id, mode: m.id }).catch((e: Error) => onError(e.message)),
           }))}
         />
       ) : null}
-      {header.branch &&
-        (historyFolder && openHistory && header.taskId ? (
-          <button
-            type="button"
-            className="sig sig-branch"
-            title={historyFolder.worktree ? `${header.branch}: this worktree's branch against its base, in Git` : `${header.branch}: the repo's branches and history, in Git`}
-            onClick={() => openHistory(header.taskId!, header.cwd)}
-          >
-            <BranchIcon />
-            {header.branch}
-          </button>
-        ) : (
-          <span className="sig" title={header.taskId ? "The git branch it's on. Its folder isn't one of the task's, so Git can't show it." : "The git branch it's on. Link it to a task to see the branch in Git."}>
-            <BranchIcon />
-            {header.branch}
-          </span>
-        ))}
+      {header.branch && <BranchPill header={header} onError={onError} onLinkTask={onLinkTask} />}
       {header.contextTokens > 0 && (
         <span className={`sig context ctx-${level}`} title={`${header.contextTokens.toLocaleString()} of a ${tokens(window)}-token context window.${cost}`}>
           <span className="ctx-bar">
@@ -612,6 +611,112 @@ function Signals({ header, editable, onError }: { header: SessionHeader; editabl
         </span>
       )}
     </div>
+  );
+}
+
+type BranchAsk = { kind: 'link'; taskId: string; repo: string; worktree: ExistingWorktreeDto } | { kind: 'info'; text: string; linkTask?: boolean };
+
+/**
+ * The agent's branch; a click shows it in Git. Git only draws a task's own folders, so an agent working in a worktree
+ * of the task's repo that the task doesn't list is offered the link first (explicit, as in Link worktree…).
+ */
+function BranchPill({ header, onError, onLinkTask }: { header: SessionHeader; onError: (m: string) => void; onLinkTask?: () => void }) {
+  const { tasks, openHistory } = useContext(FileLinks);
+  const [ask, setAsk] = useState<BranchAsk | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [openWhenLinked, setOpenWhenLinked] = useState(false);
+  const task = header.taskId ? tasks.find((t) => t.id === header.taskId) : undefined;
+  const folder = task ? taskFolderOf(task, header.cwd) : null;
+  const leaf = header.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? header.cwd;
+
+  // A link shows up in the task list a moment later; Git can only open the folder once it's there.
+  useEffect(() => {
+    if (!openWhenLinked || !folder || !task || !openHistory) return;
+    setOpenWhenLinked(false);
+    openHistory(task.id, header.cwd);
+  }, [openWhenLinked, folder, task, openHistory, header.cwd]);
+
+  async function show() {
+    if (!openHistory) return setAsk({ kind: 'info', text: 'The git module is off, so there is no graph to show. Turn it on in Settings.' });
+    if (!task) return setAsk({ kind: 'info', text: `Git shows a task's own folders. Link this agent to a task whose repo holds ${leaf} to see ${header.branch} there.`, linkTask: !!onLinkTask });
+    if (folder) return openHistory(task.id, header.cwd);
+    setBusy(true);
+    try {
+      for (const repo of task.repos) {
+        const found = (await request('worktrees.existing', { taskId: task.id, repo })).worktrees.find((w) => pathHolds(w.path, header.cwd));
+        if (!found) continue;
+        if (found.unavailable) return setAsk({ kind: 'info', text: `${leaf} can't be linked to ${task.id}: ${found.unavailable}` });
+        return setAsk({ kind: 'link', taskId: task.id, repo, worktree: found });
+      }
+      setAsk({ kind: 'info', text: `${leaf} isn't one of ${task.id}'s folders or a worktree of its repos. Add its repo to the task (Repos, +) to see it in Git.` });
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function link(a: Extract<BranchAsk, { kind: 'link' }>) {
+    setBusy(true);
+    try {
+      await request('worktrees.link', { taskId: a.taskId, repo: a.repo, path: a.worktree.path });
+      setAsk(null);
+      setOpenWhenLinked(true);
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="sig sig-branch"
+        disabled={busy}
+        title={folder ? (folder.worktree ? `${header.branch}: this worktree's branch against its base, in Git` : `${header.branch}: the repo's branches and history, in Git`) : `${header.branch}: show it in Git`}
+        onClick={() => void show()}
+      >
+        <BranchIcon />
+        {header.branch}
+      </button>
+      {ask?.kind === 'link' && (
+        <ConfirmDialog open title="Link this worktree to the task?" confirmLabel="Link and show in Git" busy={busy} onConfirm={() => void link(ask)} onClose={() => setAsk(null)}>
+          <p>
+            The agent works in <PathText path={ask.worktree.path} />, a {ask.worktree.providerName.toLowerCase()} of {ask.repo.split(/[\\/]/).pop()} on{' '}
+            <code>{ask.worktree.branch ?? header.branch}</code>. {ask.taskId} doesn't list it, and Git only shows a task's own folders.
+          </p>
+          <p className="muted">Linking adds it to the task's Repos, as Link worktree… does. The folder itself is left as it is.</p>
+        </ConfirmDialog>
+      )}
+      {ask?.kind === 'info' && (
+        <Dialog
+          open
+          title={`${header.branch} in Git`}
+          onClose={() => setAsk(null)}
+          actions={
+            <>
+              {ask.linkTask && onLinkTask && (
+                <button
+                  onClick={() => {
+                    setAsk(null);
+                    onLinkTask();
+                  }}
+                >
+                  Link to task…
+                </button>
+              )}
+              <button className="primary" onClick={() => setAsk(null)}>
+                OK
+              </button>
+            </>
+          }
+        >
+          <p>{ask.text}</p>
+        </Dialog>
+      )}
+    </>
   );
 }
 

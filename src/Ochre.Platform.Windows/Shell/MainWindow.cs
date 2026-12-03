@@ -212,7 +212,16 @@ internal sealed class MainWindow : Form, IShellWindow
         if (_options.Headless) return new SavedWindow(_task, desktop, _saved?.Placement, _saved?.Maximized ?? false);
 
         var normal = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-        var screen = Screen.FromRectangle(normal);
+        // RestoreBounds stays where the window was last normal-sized: Windows moving a maximized window to another
+        // monitor (Win+Shift+arrow, or snapping it there) doesn't update it, so the monitor comes from the window itself.
+        var screen = WindowState == FormWindowState.Normal ? Screen.FromRectangle(normal) : Screen.FromHandle(Handle);
+        if (!screen.WorkingArea.IntersectsWith(normal))
+        {
+            var work = screen.WorkingArea;
+            var w = Math.Min(normal.Width, work.Width);
+            var h = Math.Min(normal.Height, work.Height);
+            normal = new Rectangle(work.X + (work.Width - w) / 2, work.Y + (work.Height - h) / 2, w, h);
+        }
         var placement = new SavedPlacement(Screens.Rect(normal), Screens.Rect(screen.Bounds), Screens.Rect(screen.WorkingArea), Screens.ScaleOf(screen.Bounds));
         return new SavedWindow(_task, desktop, placement, WindowState == FormWindowState.Maximized);
     }

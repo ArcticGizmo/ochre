@@ -2117,13 +2117,28 @@ button.sig:hover {
   color: var(--text);
 }
 
-button.sig.mode-plan {
+/* Perch's mode colours: ask grey, auto amber, plan blue, accept edits violet. */
+.mode-glyph {
+  flex: none;
+  color: var(--muted);
+}
+
+.mode-glyph.mode-auto {
+  color: var(--warn);
+}
+
+.mode-glyph.mode-plan {
   color: var(--st-parked);
 }
 
-button.sig.mode-auto,
-button.sig.mode-acceptEdits {
-  color: var(--accent-text);
+.mode-glyph.mode-acceptEdits {
+  color: #a78bfa;
+}
+
+.mode-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .signals .menu-list {

@@ -60,7 +60,7 @@ ul.tight li{margin:4px 0}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="nav" aria-label="Sections"><a href="#map">The map</a><a href="#links">Every link</a><a href="#pathways">Pathways per question</a><a href="#conflicts">Where they disagree</a><a href="#branch">Branch as the anchor</a></nav>
+<nav class="nav" aria-label="Sections"><a href="#map">The map</a><a href="#links">Every link</a><a href="#pathways">Pathways per question</a><a href="#conflicts">Where they disagree</a><a href="#branch">Branch as the anchor</a><a href="#resolver">One resolver</a></nav>
 
 <section class="band" id="map"><div class="wrap">
 <h1>A task reaches its folders, agents and terminals by many routes, and nothing records the one that lasts: its branch</h1>
@@ -116,8 +116,72 @@ ul.tight li{margin:4px 0}
 <li><strong>Typed</strong> on the Repos card: "this task works on <code>feature/x</code> in Safety".</li>
 <li>The repo's default branch (<code>main</code>) can't be claimed. A task that works on main has a repo and no branch, and only the main checkout is its folder.</li>
 </ul>
-<h3>What still needs deciding</h3>
+<h3>Decided (2026-12-03)</h3>
+<ul class="tight">
+<li><strong>Warn, don't prevent.</strong> People edit their own task files, so Ochre never refuses a state they can make by hand. Two tasks naming one branch is allowed: both show it, with a warning and a way to resolve it. Refusals stay only at the security boundary (the host checking what the page may read).</li>
+<li><strong>Terminals and grids keep their task id and also resolve through the graph,</strong> so they reach a task by more than one route (below). When the routes disagree, that's a warning on the terminal or pane, not a silent pick.</li>
+</ul>
+<h3>Still to decide</h3>
 <ul class="tight" id="open"></ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="resolver" style="background:var(--panel)"><div class="wrap">
+<h2>One resolver: walk every route, collect the tasks, warn when they disagree</h2>
+<p>Every thing that can belong to a task would be resolved the same way: follow every route on the map from it to a task, collect each task found together with the route and how strong it is, and then decide. A stored binding never stops the other routes being walked. That's how a hand edit, a moved folder or a switched branch gets noticed.</p>
+<figure class="fig"><div class="scroll"><svg viewBox="0 0 940 262" role="img" aria-label="A terminal resolves to T-0009 by its stored task id and by its folder's branch; its folder's repo also names T-0012, weakly." style="min-width:720px">
+<g font-size="12.5" text-anchor="middle" style="paint-order:stroke;stroke-linejoin:round">
+<path d="M90 125V34H830V65" fill="none" stroke="var(--ink)" stroke-width="1.6"/>
+<text x="460" y="26" fill="var(--ink)" style="paint-order:stroke;stroke:var(--panel);stroke-width:5px">terminals.json task (stored)</text>
+<line x1="165" y1="150" x2="235" y2="150" stroke="var(--ink)" stroke-width="1.6"/>
+<text x="200" y="142" fill="var(--ink)" style="paint-order:stroke;stroke:var(--panel);stroke-width:5px">folder</text>
+<line x1="405" y1="140" x2="480" y2="98" stroke="var(--ochre)" stroke-width="2.4" stroke-dasharray="1 5" stroke-linecap="round"/>
+<text x="436" y="108" fill="var(--ochre)" style="paint-order:stroke;stroke:var(--panel);stroke-width:5px">HEAD</text>
+<line x1="405" y1="160" x2="480" y2="202" stroke="var(--ochre)" stroke-width="2.4" stroke-dasharray="1 5" stroke-linecap="round"/>
+<text x="434" y="202" fill="var(--ochre)" style="paint-order:stroke;stroke:var(--panel);stroke-width:5px">git dir</text>
+<line x1="640" y1="90" x2="755" y2="90" stroke="var(--blue)" stroke-width="3" stroke-dasharray="10 5"/>
+<text x="697" y="81" fill="var(--blue)" style="paint-order:stroke;stroke:var(--panel);stroke-width:5px">branches[]</text>
+<line x1="640" y1="198" x2="755" y2="106" stroke="var(--muted)" stroke-width="1.4"/>
+<text x="700" y="160" fill="var(--muted)" style="paint-order:stroke;stroke:var(--panel);stroke-width:5px">repos[] (weak)</text>
+<line x1="640" y1="215" x2="755" y2="215" stroke="var(--muted)" stroke-width="1.4"/>
+<text x="697" y="207" fill="var(--muted)" style="paint-order:stroke;stroke:var(--panel);stroke-width:5px">repos[] (weak)</text>
+</g>
+<g text-anchor="middle">
+<rect x="15" y="125" width="150" height="50" rx="10" fill="var(--bg)" stroke="var(--line)" stroke-width="1.4"/>
+<text x="90" y="147" font-size="15" font-weight="600" fill="var(--ink)">Terminal</text><text x="90" y="164" font-size="12" fill="var(--muted)">pwsh in Safety…--5</text>
+<rect x="235" y="125" width="170" height="50" rx="10" fill="var(--bg)" stroke="var(--ochre)" stroke-width="1.6" stroke-dasharray="2 4"/>
+<text x="320" y="147" font-size="15" font-weight="600" fill="var(--ink)">Folder</text><text x="320" y="164" font-size="12" fill="var(--muted)">Safety-Virtual--5</text>
+<rect x="480" y="65" width="160" height="50" rx="10" fill="var(--bg)" stroke="var(--blue)" stroke-width="2"/>
+<text x="560" y="87" font-size="15" font-weight="600" fill="var(--ink)">Branch</text><text x="560" y="104" font-size="12" fill="var(--muted)">feature/x</text>
+<rect x="480" y="187" width="160" height="50" rx="10" fill="var(--bg)" stroke="var(--ochre)" stroke-width="1.6" stroke-dasharray="2 4"/>
+<text x="560" y="209" font-size="15" font-weight="600" fill="var(--ink)">Repo</text><text x="560" y="226" font-size="12" fill="var(--muted)">Safety</text>
+<rect x="755" y="65" width="150" height="50" rx="10" fill="var(--ochre)"/>
+<text x="830" y="87" font-size="15" font-weight="600" fill="var(--bg)">T-0009</text><text x="830" y="104" font-size="12" fill="var(--bg)">2 strong routes</text>
+<rect x="755" y="190" width="150" height="50" rx="10" fill="var(--bg)" stroke="var(--line)" stroke-width="1.4"/>
+<text x="830" y="212" font-size="15" font-weight="600" fill="var(--ink)">T-0012</text><text x="830" y="229" font-size="12" fill="var(--muted)">weak only</text>
+</g>
+</svg></div></figure>
+<figcaption>The terminal's stored id and its folder's branch both name T-0009, so it's T-0009's. The shared repo also names T-0012, but a weak route only counts when nothing stronger answers. If the stored id had said T-0012, the terminal would show a warning naming both, with Move to T-0009 and Keep on T-0012.</figcaption>
+
+<div class="cols" style="margin-top:22px">
+<div>
+<h3>How a decision is made</h3>
+<ul class="tight">
+<li><strong>Strong routes:</strong> a stored binding (task id, confirmed session), a branch the task owns, a worktree the task made.</li>
+<li><strong>Weak routes:</strong> inside a task repo, a Jira key in the branch name. They only count when no strong route answers.</li>
+<li><strong>One task:</strong> it belongs there.</li>
+<li><strong>Several:</strong> a warning on the thing, naming each task and the route that found it, with the actions that would settle it (move, relink, claim the branch, release it). Nothing waits on the answer.</li>
+<li><strong>None:</strong> unclaimed, with Link or Claim.</li>
+<li>The host runs the same resolver for file access, so the page never decides what it may read.</li>
+</ul>
+</div>
+<div>
+<h3>Routes per thing</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Thing</th><th>Stored route</th><th>Graph routes</th></tr></thead>
+<tbody id="perThing"></tbody>
+</table></div>
 </div>
 </div>
 </div></section>
@@ -239,14 +303,24 @@ const resolve=[
 document.getElementById('resolve').innerHTML=resolve.map(t=>`<li>${t}</li>`).join('');
 
 const open=[
- 'A branch renamed or deleted: keep the name as history and suggest the branch now at its last commit, or drop it?',
+ 'A branch renamed or deleted: keep the name as history and suggest the branch now at its last commit (a warning with Rename), or drop it?',
  'A task with two repos owns one branch in each; can one task own two branches in the same repo (a spike branch and the real one)?',
- 'Shared ownership: allowed with a warning (two tasks on one branch), or one owner and a "hand over" action?',
- 'Agents whose cwd is unclaimed: do they still write to their task (yes, by their binding), and does the pill offer Claim for the branch?',
+ 'Agents whose cwd is unclaimed: they still write to their task (by their binding); does the pill offer Claim for the branch?',
  'Worktrees the task made: still recorded, so Remove is only offered for folders Ochre created, as ADR 0025 requires for sprig slots?',
- 'Terminals and grids: keep them keyed by task id (stored), or follow the folder?',
+ 'An agent\'s CLI writes by OCHRE_TASK, fixed at launch. When the ledger names another task (it was relinked), write to the ledger\'s task and warn, or keep the launch task until it restarts?',
 ];
 document.getElementById('open').innerHTML=open.map(t=>`<li>${t}</li>`).join('');
+
+const perThing=[
+ ['Folder','none','worktree the task made; HEAD on a task branch; inside a task repo (weak)'],
+ ['Ochre agent','<code>sessions.json</code> task, the task file\'s <code>sessions[]</code>','its cwd\'s folder routes; <code>OCHRE_TASK</code> in its process'],
+ ['Outside session','a confirmed binding','its cwd\'s folder routes; the transcript\'s <code>gitBranch</code>; a Jira key in the branch (weak)'],
+ ['Terminal','<code>terminals.json</code> task','its folder\'s routes'],
+ ['Grid pane','<code>roost.json</code> task','the routes of the agent it shows'],
+ ['Window','<code>windows.json</code> task','what its page reports it shows'],
+ ['Agent\'s CLI call','<code>OCHRE_TASK</code>','<code>OCHRE_SESSION</code> → the agent\'s routes'],
+];
+document.getElementById('perThing').innerHTML=perThing.map(r=>`<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
 }
 </script>
 </body>

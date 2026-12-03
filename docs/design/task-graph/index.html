@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ochre link map</title>
+<style>
+/* VOICE work: a design review for the person who has to decide the task model
+   IDEA an engineer's wiring map: every route from a task to a thing, each wire marked by how it's known
+   PICTURE the link graph, task at the centre, wires drawn stored / derived / live / proposed
+   COLOUR Ochre's own palette: warm charcoal or white ground, ochre for live lookups, blue for the proposal
+   TYPE Segoe UI (Ochre's face) with Inter as fallback, one weight step for headings
+   LAYOUT finding and graph first, full width; then the link table, the pathways per question, the conflicts, the proposal */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1a19);--panel:light-dark(#f6f4f1,#242322);--ink:light-dark(#1b1a19,#e8e4df);--muted:light-dark(#6b645d,#a39d96);--line:light-dark(#d9d4ce,#3a3836);--ochre:light-dark(#b25f12,#e8974a);--blue:light-dark(#2f6fc0,#8fb3e0);--red:light-dark(#b8432f,#e06c5a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Segoe UI',Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
+h3{font-size:18px;margin:22px 0 6px}
+p{max-width:72ch;margin:0 0 12px}
+.lede{font-size:18px;max-width:80ch}
+.muted{color:var(--muted)}
+.nav{display:flex;gap:18px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);white-space:nowrap}
+.nav a{color:var(--ink);text-decoration:none;font-size:14px;flex:none}
+.nav a:hover{color:var(--ochre)}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:2}}
+.fig{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:18px 0 8px}
+.scroll{overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:860px;height:auto}
+figcaption{font-size:14px;color:var(--muted);margin-top:6px;max-width:90ch}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;margin:10px 0 0}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.key svg{width:34px;height:10px;flex:none}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:9px;padding:1px 8px;border:1px solid;white-space:nowrap}
+.k-stored{color:var(--ink);border-color:var(--line)}
+.k-derived{color:var(--muted);border-color:var(--line);border-style:dashed}
+.k-live{color:var(--ochre);border-color:var(--ochre)}
+.k-proposed{color:var(--blue);border-color:var(--blue)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);font-weight:600}
+td code,p code,li code{font-family:'Cascadia Mono',Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+.qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;margin-top:14px}
+.q{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--panel)}
+.q h3{margin:0 0 8px;font-size:17px}
+.q ol{margin:0;padding-left:20px}
+.q li{margin:5px 0;font-size:15px}
+.q .now{font-size:14px;margin:10px 0 0;color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px 40px}
+ul.tight{padding-left:20px;margin:6px 0}
+ul.tight li{margin:4px 0}
+.callout{border-left:3px solid var(--blue);padding:4px 0 4px 14px;margin:14px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted);font-size:12px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="nav" aria-label="Sections"><a href="#map">The map</a><a href="#links">Every link</a><a href="#pathways">Pathways per question</a><a href="#conflicts">Where they disagree</a><a href="#branch">Branch as the anchor</a></nav>
+
+<section class="band" id="map"><div class="wrap">
+<h1>A task reaches its folders, agents and terminals by many routes, and nothing records the one that lasts: its branch</h1>
+<p class="lede">Ochre links a task to everything else through its own files (stored), sums it up from those without touching the disk (derived), or asks git, Claude or sprig at run time (live). Today the only stored link from a task to code is a folder path. A path is the most short-lived thing on this map. A branch outlives every folder it gets checked out in.</p>
+<figure class="fig"><div class="scroll"><svg id="graph" viewBox="0 0 1200 720" role="img" aria-label="Ochre's link graph: the task at the centre, linked to repos, worktrees, agents, terminals, sections and links by stored lists; git, Claude and sprig answer the live links; the proposed branch link is shown in blue."></svg></div></figure>
+<div class="key" aria-label="Line key">
+<span><svg viewBox="0 0 34 10"><line x1="1" y1="5" x2="33" y2="5" stroke="currentColor" stroke-width="2"/></svg>stored in Ochre's files</span>
+<span class="muted"><svg viewBox="0 0 34 10"><line x1="1" y1="5" x2="33" y2="5" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4"/></svg>derived from stored data, no disk read</span>
+<span style="color:var(--ochre)"><svg viewBox="0 0 34 10"><line x1="1" y1="5" x2="33" y2="5" stroke="currentColor" stroke-width="2.4" stroke-dasharray="1 4" stroke-linecap="round"/></svg>live: read from git, Claude, sprig or a process at run time</span>
+<span style="color:var(--blue)"><svg viewBox="0 0 34 10"><line x1="1" y1="5" x2="33" y2="5" stroke="currentColor" stroke-width="3" stroke-dasharray="10 4"/></svg>proposed</span>
+</div>
+<figcaption>Boxes with a solid edge are things Ochre records; boxes with a dotted edge exist outside Ochre and are read live. Labels name the field or the lookup.</figcaption>
+</div></section>
+
+<section class="band" id="links" style="background:var(--panel)"><div class="wrap">
+<h2>Every link today, and how it's known</h2>
+<p>Stored links are fast and survive a restart, but go stale silently when the world moves. Live links are always current but cost a read, can fail, and only describe the present.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>From → to</th><th>Where it lives</th><th>Kind</th><th>Set by</th><th>Goes stale when</th></tr></thead>
+<tbody id="linkRows"></tbody>
+</table></div>
+</div></section>
+
+<section class="band" id="pathways"><div class="wrap">
+<h2>The questions Ochre asks, and every route to an answer</h2>
+<p>Each card lists the routes in the order they'd be trusted, strongest first. "Today" says which one Ochre uses. Several questions are answered by more than one store at once, which is where the conflicts below come from.</p>
+<div class="qs" id="qs"></div>
+</div></section>
+
+<section class="band" id="conflicts" style="background:var(--panel)"><div class="wrap">
+<h2>Where the routes disagree</h2>
+<p>Each of these is a case where two routes give different answers. Today Ochre picks one route per screen, so different screens can answer differently.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Situation</th><th>Routes that disagree</th><th>What Ochre does now</th></tr></thead>
+<tbody id="conflictRows"></tbody>
+</table></div>
+</div></section>
+
+<section class="band" id="branch"><div class="wrap">
+<h2>Proposal: the task owns branches; folders are found, not recorded</h2>
+<div class="cols">
+<div>
+<p>A task would store <code>branches: [{repo, name}]</code> next to <code>repos</code>. Its folders would then be worked out live: <strong>any checkout of a task repo whose HEAD is one of the task's branches belongs to the task</strong>. That includes the main checkout, linked worktrees and sprig slots, and it doesn't matter who made them or moved them. The folder list stops being something you maintain and becomes something Ochre finds.</p>
+<div class="callout"><p>This answers the bind question too. Binding a worktree pins something short-lived. Naming the branch pins the work, and worktrees come and go under it.</p></div>
+<h3>How a folder would resolve</h3>
+<ol id="resolve"></ol>
+</div>
+<div>
+<h3>Where the branch comes from</h3>
+<ul class="tight">
+<li><strong>New worktree…</strong> already makes the branch (<code>t-0042-usage-readout</code>), so it's recorded at creation.</li>
+<li><strong>Claim</strong> from a suggestion: a folder in a task repo on a branch no task owns, or a branch named for the task's Jira key. Shown as a suggestion that you confirm, as bindings are today.</li>
+<li><strong>Typed</strong> on the Repos card: "this task works on <code>feature/x</code> in Safety".</li>
+<li>The repo's default branch (<code>main</code>) can't be claimed. A task that works on main has a repo and no branch, and only the main checkout is its folder.</li>
+</ul>
+<h3>What still needs deciding</h3>
+<ul class="tight" id="open"></ul>
+</div>
+</div>
+</div></section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chip=k=>`<span class="chip k-${k}">${k}</span>`;
+
+const nodes=[
+ {id:'task',x:600,y:360,w:190,h:74,t:'Task',s:'T-0009.md',core:1},
+ {id:'sections',x:600,y:78,w:220,h:58,t:'Description · plan · notes',s:'park note, log'},
+ {id:'links',x:600,y:648,w:200,h:58,t:'Links',s:'Jira key, PR'},
+ {id:'repo',x:290,y:170,w:170,h:58,t:'Repo',s:'C:\\git\\Safety'},
+ {id:'wt',x:150,y:372,w:184,h:58,t:'Worktree',s:'Safety-Virtual--5',live:1},
+ {id:'slot',x:150,y:590,w:170,h:58,t:'Sprig slot',s:'shop/2 · apps, ports',live:1},
+ {id:'branch',x:395,y:548,w:170,h:58,t:'Branch',s:'feature/x',live:1,prop:1},
+ {id:'agent',x:900,y:190,w:170,h:58,t:'Ochre agent',s:'sessions.json'},
+ {id:'outside',x:1090,y:74,w:170,h:58,t:'Outside session',s:'~/.claude/sessions',live:1},
+ {id:'claude',x:1070,y:372,w:180,h:58,t:'Claude session',s:'transcript .jsonl',live:1},
+ {id:'term',x:900,y:560,w:160,h:58,t:'Terminal',s:'terminals.json'},
+ {id:'win',x:1090,y:660,w:160,h:58,t:'Window',s:'windows.json'},
+];
+const edges=[
+ ['task','sections','stored','in the task file'],
+ ['task','links','stored','links[]'],
+ ['task','repo','stored','repos[]'],
+ ['task','wt','stored','worktrees[] made or linked',0,-12],
+ ['repo','wt','live','.git/worktrees records',-62,0],
+ ['wt','branch','live','HEAD',-6,12],
+ ['repo','branch','live','refs/heads',22,-30],
+ ['wt','slot','live','sprig watch',0,0],
+ ['task','branch','proposed','branches[]',26,8],
+ ['links','branch','derived','Jira key in name',-40,14],
+ ['task','agent','stored','sessions[] + ledger task',8,-10],
+ ['agent','wt','stored','cwd at launch',0,-14],
+ ['agent','claude','stored','claudeId (moves on /clear)',36,0],
+ ['outside','claude','live','pid file → session id',58,0],
+ ['outside','task','derived','suggested: cwd, branch, Jira',58,-30],
+ ['claude','branch','live','gitBranch per line',90,-6],
+ ['task','term','stored','terminals.json task',4,10],
+ ['term','wt','stored','folder',0,12],
+ ['win','task','stored','windows.json task',-46,0],
+];
+const s=document.getElementById('graph');
+const byId=Object.fromEntries(nodes.map(n=>[n.id,n]));
+const clip=(n,dx,dy)=>{const k=Math.min(Math.abs(dx)?(n.w/2+4)/Math.abs(dx):1e9,Math.abs(dy)?(n.h/2+4)/Math.abs(dy):1e9);return[n.x+dx*k,n.y+dy*k]};
+const style={stored:'stroke="var(--ink)" stroke-width="1.6"',derived:'stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="6 4"',live:'stroke="var(--ochre)" stroke-width="2.4" stroke-dasharray="1 5" stroke-linecap="round"',proposed:'stroke="var(--blue)" stroke-width="3" stroke-dasharray="10 5"'};
+const fill={stored:'var(--ink)',derived:'var(--muted)',live:'var(--ochre)',proposed:'var(--blue)'};
+let out='';
+for(const [a,b,k,l,ox=0,oy=0] of edges){
+ const A=byId[a],B=byId[b],dx=B.x-A.x,dy=B.y-A.y;
+ const [x1,y1]=clip(A,dx,dy),[x2,y2]=clip(B,-dx,-dy);
+ out+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${style[k]}/>`;
+ const mx=(x1+x2)/2+ox,my=(y1+y2)/2+oy;
+ out+=`<text x="${mx}" y="${my+4}" text-anchor="middle" font-size="12.5" fill="${fill[k]}" style="paint-order:stroke;stroke:var(--panel);stroke-width:5px">${esc(l)}</text>`;
+}
+for(const n of nodes){
+ const edge=n.prop?'stroke="var(--blue)" stroke-width="2"':n.live?'stroke="var(--ochre)" stroke-width="1.6" stroke-dasharray="2 4"':'stroke="var(--line)" stroke-width="1.4"';
+ const bg=n.core?'var(--ochre)':'var(--bg)';
+ const tc=n.core?'var(--bg)':'var(--ink)';
+ out+=`<rect x="${n.x-n.w/2}" y="${n.y-n.h/2}" width="${n.w}" height="${n.h}" rx="10" fill="${bg}" ${n.core?'':edge}/>`;
+ out+=`<text x="${n.x}" y="${n.y-(n.core?4:3)}" text-anchor="middle" font-size="${n.core?20:15}" font-weight="600" fill="${tc}">${esc(n.t)}</text>`;
+ out+=`<text x="${n.x}" y="${n.y+(n.core?18:16)}" text-anchor="middle" font-size="12" fill="${n.core?'var(--bg)':'var(--muted)'}">${esc(n.s)}</text>`;
+}
+s.innerHTML=out;
+
+const links=[
+ ['Task → repos','task file <code>repos[]</code>','stored','you (New task, Add a repo)','the repo moves or is deleted'],
+ ['Task → worktrees','task file <code>worktrees[]</code> (path, repo, provider, branch, created, sprig key)','stored','Ochre on New worktree…; you on Link worktree…','someone else removes or moves it, or checks out another branch in it (the stored branch is a snapshot)'],
+ ['Task → agents','task file <code>sessions[]</code> (id, cwd, binding) and <code>sessions.json</code> (task, cwd, claudeId, model, effort, mode)','stored','Ochre on Start agent; you on Link agent','two copies of one fact; an agent with no task is in the ledger only'],
+ ['Agent → Claude session','<code>sessions.json</code> claudeId','stored','Ochre, from the init message','<code>/clear</code> starts a new session (Ochre follows it)'],
+ ['Agent → folder','<code>cwd</code> at launch','stored','Ochre','never, but an agent can work in other folders than its cwd'],
+ ['Agent → branch','HEAD of its cwd; the transcript\'s <code>gitBranch</code>','live','git; Claude Code','HEAD read at start and after each turn; transcript lags until the next line'],
+ ['Agent process → task','<code>OCHRE_TASK</code>, <code>OCHRE_SESSION</code> in its environment','stored','Ochre at launch','never changes for the process: linking it to another task needs a restart'],
+ ['Outside session → Claude session','<code>~/.claude/sessions/&lt;pid&gt;.json</code>','live','Claude Code','the process exits (then dormant, read from the transcript)'],
+ ['Outside session → task','bind suggestions: folder in a worktree (strong), folder in a repo (weak), branch names a linked Jira key (strong)','derived','Ochre suggests, you confirm','a repo shared by tasks makes several suggestions'],
+ ['Repo → its worktrees','<code>&lt;repo&gt;/.git/worktrees/*/gitdir</code>','live','git (anyone)','always current; prunable ones are skipped'],
+ ['Repo → sprig slots','<code>sprig watch --json</code>','live','sprig','sprig not installed or not running'],
+ ['Folder → branch','<code>HEAD</code> of the folder\'s own git dir','live','git (anyone)','always current; detached gives none'],
+ ['Task → terminals','<code>terminals.json</code> task, folder','stored','Ochre on Open terminal','the folder goes, or the shell cds elsewhere'],
+ ['Task → grid','<code>roost.json</code> per task: session ids in regions','stored','you, in Grid','an agent is forgotten'],
+ ['Window → task','<code>windows.json</code> task, desktop; the page reports what it shows','stored + live','Ochre as you navigate','a task is deleted'],
+ ['Task → sections, plan, notes, park','the task file\'s body and <code>park</code>','stored','you; agents through <code>ochre task …</code> keyed by OCHRE_TASK','never (the host is the only writer)'],
+ ['Task → links','task file <code>links[]</code>','stored','you','the outside record changes (fetched on demand)'],
+ ['Perch → agent','<code>agents.json</code> (claude id, Ochre id, task, status)','derived','Ochre writes it from the above','rewritten ~300 ms after any change'],
+];
+document.getElementById('linkRows').innerHTML=links.map(r=>`<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2].split(' + ').map(chip).join(' ')}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+
+const qs=[
+ {q:'Which task does this folder belong to?',p:[['stored','It is a path in some task\'s <code>worktrees[]</code>'],['stored','It is inside some task\'s <code>repos[]</code> (weak: tasks share repos)'],['live','git says it is a worktree of a task repo'],['live','sprig says it is a slot of a task repo'],['proposed','Its HEAD is one of a task\'s <code>branches[]</code>'],['stored','An agent or terminal of the task runs there']],now:'Today: the first two only. Files, Changes and Git accept nothing else, so a worktree of the task\'s own repo is refused until it is linked.'},
+ {q:'What should the branch pill open?',p:[['derived','The task folder holding the agent\'s cwd'],['live','The worktree git lists for the cwd, under a task repo'],['proposed','The task worktree checked out on that branch']],now:'Today: the first; otherwise it offers to link the worktree.'},
+ {q:'Which worktrees are this task\'s?',p:[['stored','<code>worktrees[]</code>'],['live','Every worktree of each task repo (git and sprig), marked by who claims it'],['proposed','Those whose HEAD is a task branch']],now:'Today: the stored list only; New worktree… and Link worktree… are the only ways in.'},
+ {q:'Which task is this agent on?',p:[['stored','<code>sessions.json</code> task'],['stored','Some task file\'s <code>sessions[]</code> lists it'],['stored','<code>OCHRE_TASK</code> in its process (what its CLI writes to)']],now:'Today: the ledger, checked against the task file. The process keeps its launch task until it restarts.'},
+ {q:'Which task does this outside session belong to?',p:[['stored','A task\'s <code>sessions[]</code> lists it (confirmed)'],['derived','Suggestion: cwd in a task worktree or repo'],['derived','Suggestion: branch names a Jira key the task links'],['proposed','Suggestion: branch is a task branch (strong)']],now:'Today: the confirmed binding, else suggestions you confirm.'},
+ {q:'What branch is this agent on?',p:[['live','HEAD of its cwd'],['live','<code>gitBranch</code> on the transcript\'s last line'],['stored','The branch stored when its worktree was made']],now:'Today: HEAD for Ochre\'s agents (start and each turn), the transcript for outside sessions.'},
+ {q:'Which terminals and grids does this task have?',p:[['stored','<code>terminals.json</code> task id'],['stored','<code>roost.json</code> keyed by task'],['derived','A terminal whose folder is a task folder']],now:'Today: the stored task id only.'},
+];
+document.getElementById('qs').innerHTML=qs.map(c=>`<div class="q"><h3>${c.q}</h3><ol>${c.p.map(([k,t])=>`<li>${chip(k)} ${t}</li>`).join('')}</ol><p class="now">${c.now}</p></div>`).join('');
+
+const conflicts=[
+ ['A worktree of a task repo that the task doesn\'t list (your <code>Safety-Virtual--5</code>)','repos[] says the repo is the task\'s; git says the folder is the repo\'s; worktrees[] says nothing','Git, Files and Changes refuse it; the branch pill offers to link it'],
+ ['Someone checks out another branch in a task worktree','worktrees[].branch (stored) vs HEAD (live)','The folder stays the task\'s; the stored branch is stale'],
+ ['A worktree is removed or moved outside Ochre','worktrees[] vs git\'s records','The row shows the folder is missing'],
+ ['Two tasks share a repo, and an outside session runs in it','repos[] on both','Both are suggested, weakly'],
+ ['A sprig slot is handed to another branch','worktrees[] (sprig key) vs sprig watch vs HEAD','The slot stays recorded on the first task'],
+ ['An agent is linked to another task while it runs','sessions.json and the task files vs OCHRE_TASK in its process','Its CLI still writes to the old task until it restarts'],
+ ['A task\'s agent works in a folder that isn\'t a task folder','agent cwd vs repos[] and worktrees[]','The agent is the task\'s; its folder isn\'t, so its files and diffs don\'t open'],
+];
+document.getElementById('conflictRows').innerHTML=conflicts.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+const resolve=[
+ '<strong>Is it in a task repo?</strong> Find the repo whose git dir it shares (live: its <code>.git</code> file, or git\'s worktree records). If none, it isn\'t a task folder.',
+ '<strong>What is checked out?</strong> Read its HEAD (live).',
+ '<strong>Whose branch is that?</strong> Look the repo and branch up in every task\'s <code>branches[]</code> (stored). One owner: it\'s that task\'s. Two: it\'s shared, and both show it with a warning.',
+ '<strong>No owner?</strong> The main checkout on the default branch belongs to every task on that repo, as today. Anything else is unclaimed: shown under the repo as "on <code>feature/y</code>, no task", with Claim.',
+ '<strong>Access</strong> (Git, Files, Changes) follows from steps 1 to 3, all re-checked on the host, never taken from the page.',
+];
+document.getElementById('resolve').innerHTML=resolve.map(t=>`<li>${t}</li>`).join('');
+
+const open=[
+ 'A branch renamed or deleted: keep the name as history and suggest the branch now at its last commit, or drop it?',
+ 'A task with two repos owns one branch in each; can one task own two branches in the same repo (a spike branch and the real one)?',
+ 'Shared ownership: allowed with a warning (two tasks on one branch), or one owner and a "hand over" action?',
+ 'Agents whose cwd is unclaimed: do they still write to their task (yes, by their binding), and does the pill offer Claim for the branch?',
+ 'Worktrees the task made: still recorded, so Remove is only offered for folders Ochre created, as ADR 0025 requires for sprig slots?',
+ 'Terminals and grids: keep them keyed by task id (stored), or follow the folder?',
+];
+document.getElementById('open').innerHTML=open.map(t=>`<li>${t}</li>`).join('');
+}
+</script>
+</body>
+</html>

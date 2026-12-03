@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Ochre.Core.Bridge;
+using Ochre.Core.Files;
 using Ochre.Core.Git;
 using Ochre.Core.Modules;
 using Ochre.Core.Sessions;
@@ -62,8 +63,8 @@ internal sealed class GitModule : IModule
         {
             if (!TaskStore.IsTaskId(r.TaskId)) throw new BridgeRejectException("invalid task id");
             var doc = tasks.Get(r.TaskId) ?? throw new BridgeRejectException("no such task");
-            // Only folders the task names: the renderer never chooses where git runs.
-            var folders = doc.Repos.Concat(doc.Worktrees.Select(w => w.Path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            // Only the task's folders (ADR 0027): the renderer never chooses where git runs.
+            var folders = TaskPaths.Folders(doc);
             var statuses = await Task.WhenAll(folders.Select(f => Task.Run(() => cache.Get(f)))).ConfigureAwait(false);
             return (IReadOnlyList<GitFolderStatus>)statuses;
         });

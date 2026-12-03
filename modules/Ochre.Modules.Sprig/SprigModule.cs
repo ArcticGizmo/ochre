@@ -87,12 +87,12 @@ internal sealed class SprigModule : IModule
         });
     }
 
-    // The task's repos and worktrees, as it records them.
+    // The task's folders (ADR 0027), so a slot on a branch the task owns shows its apps.
     private static List<string> Folders(TaskStore tasks, string taskId)
     {
         if (!TaskStore.IsTaskId(taskId)) throw new BridgeRejectException("invalid task id");
         var doc = tasks.Get(taskId) ?? throw new BridgeRejectException("no such task");
-        return doc.Repos.Concat(doc.Worktrees.Select(w => w.Path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return TaskFolders.Of(doc).Select(f => f.Path).ToList();
     }
 
     /// <summary>The workspaces the folders are in, each with the folders inside it, in the folders' order.</summary>

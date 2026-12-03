@@ -65,6 +65,8 @@ public static class BridgeContract
         new("worktrees.existing", typeof(ExistingWorktreesRequest), typeof(ExistingWorktreesDto)),
         new("worktrees.link", typeof(LinkWorktreeRequest), typeof(WorktreeDto)),
         new("worktrees.unlink", typeof(WorktreePathRequest), typeof(Ack)),
+        new("tasks.locateFolder", typeof(LocateFolderRequest), typeof(LocatedFolderDto)),
+        new("tasks.claimBranch", typeof(ClaimBranchRequest), typeof(Ack)),
         new("window.get", typeof(Empty), typeof(WindowInfo)),
         new("window.setTask", typeof(WindowTaskRequest), typeof(Ack)),
         new("window.setUnsaved", typeof(WindowUnsavedRequest), typeof(Ack)),

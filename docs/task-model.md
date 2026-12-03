@@ -24,6 +24,10 @@ worktrees:
     provider: git-worktree     # the module that made it, and removes it
     branch: t-0042-usage-readout
     created: 2026-11-25T09:05:00Z
+branches:                      # branches the task owns (ADR 0027)
+  - repo: C:\git\example-app
+    name: feature/usage-bar
+    seen: 4f1c2a…              # the tip Ochre last saw, to find it again after a rename
 links:
   - id: l1
     kind: jira
@@ -78,6 +82,7 @@ Headings inside a section start at ##.
 - A file without markers finds the description, the plan and the log by name (`# Description`, `# Plan`, `# Log`). A heading with a block marker from before ADR 0021 (`{#agents}`) places nothing; text under it shows read-only. Ochre writes the markers into new tasks but never rewrites an old file just to add them.
 - Ochre edits one section at a time and leaves every other line as it was. It refuses a single `#` line inside a section (it would start a new one), a second description, plan or log, removing any of those three, and a heading that would place one of Ochre's blocks. A file edited by hand always opens: a second `{#plan}` shows as free text with a warning.
 - `worktrees` lists the checkouts made for the task by a worktree provider (ADR 0012): the git module's `git-worktree`, or the sprig module's `sprig`, whose entries also carry `key:` (the sprig workspace, e.g. `shop/2`). It is the one list of a task's checkouts; agents and terminals can start in any of them, and with the provider's module off they are plain folders. An entry is either made by Ochre or linked from a checkout that already exists ([ADR 0025](decisions/0025-link-existing-worktrees.md)), with the same keys either way; a sprig slot is always recorded as `sprig`, never as a plain `git-worktree`. Keys a provider adds that this version doesn't know are kept on every write.
+- `branches` lists the branches the task owns ([ADR 0027](decisions/0027-tasks-own-branches-and-one-resolver.md)); the branch of each recorded worktree counts as owned too. A task's **folders** are its repos, its recorded worktrees, and every checkout of one of its repos on an owned branch, found from the repo's own worktree records (sprig slots included) and each checkout's `HEAD`. Those are the folders Files, Changes and Git may read. A branch is added by Claim (from the branch pill or, later, the Repos card), never by Ochre on its own. Duplicates and entries written by hand are kept as written.
 - `links` is the **data-source hub**: kind + ref + a short title and summary. Detail is fetched on demand through the module that owns the link kind (`LinkResolver`).
 
 ## Lifecycle

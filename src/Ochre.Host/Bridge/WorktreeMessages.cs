@@ -51,6 +51,28 @@ public sealed record ExistingWorktreesDto(IReadOnlyList<ExistingWorktreeDto> Wor
 /// <param name="Path">One of the folders worktrees.existing listed for that repo.</param>
 public sealed record LinkWorktreeRequest(string TaskId, string Repo, string Path);
 
+/// <summary>A branch the task owns (ADR 0027).</summary>
+public sealed record BranchDto(string Repo, string Name);
+
+/// <summary>A checkout of a task repo on a branch the task owns, found from git's records rather than recorded.</summary>
+public sealed record CheckoutDto(string Path, string Repo, string? Branch);
+
+/// <param name="Path">An absolute path, e.g. an agent's folder.</param>
+public sealed record LocateFolderRequest(string TaskId, string Path);
+
+/// <param name="Folder">The task folder that is or holds the path, as the task spells it; null when none does.</param>
+/// <param name="Worktree">That folder is a worktree or checkout rather than one of the task's repos.</param>
+/// <param name="Unowned">When no task folder holds the path: the checkout of a task repo that does. Claiming its branch would make it the task's.</param>
+public sealed record LocatedFolderDto(string? Folder, bool Worktree, UnownedCheckoutDto? Unowned);
+
+/// <param name="Branch">What it has checked out; null when detached, which can't be claimed.</param>
+/// <param name="IsDefault">The repo's default branch, which every task on the repo shares, so Ochre doesn't offer it.</param>
+public sealed record UnownedCheckoutDto(string Path, string Repo, string? Branch, bool IsDefault);
+
+/// <param name="Repo">One of the task's repos.</param>
+/// <param name="Branch">A local branch of that repo.</param>
+public sealed record ClaimBranchRequest(string TaskId, string Repo, string Branch);
+
 /// <param name="DiscardChanges">Remove it even with uncommitted changes (the user saw the count).</param>
 /// <param name="DeleteBranch">Also delete its branch.</param>
 public sealed record RemoveWorktreeRequest(string TaskId, string Path, bool DiscardChanges, bool DeleteBranch);

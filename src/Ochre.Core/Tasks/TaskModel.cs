@@ -24,6 +24,10 @@ public sealed record ParkNote(DateTimeOffset At, string Note);
 /// <param name="Key">The provider's own name for it, e.g. a sprig workspace key (<c>shop/2</c>).</param>
 public sealed record TaskWorktree(string Path, string Repo, string Provider, string? Branch, DateTimeOffset? Created, string? Key = null);
 
+/// <summary>A branch the task owns (ADR 0027): any checkout of <paramref name="Repo"/> on it is one of the task's folders.</summary>
+/// <param name="Seen">The commit last seen at the branch's tip, to suggest where it went if the name disappears.</param>
+public sealed record TaskBranch(string Repo, string Name, string? Seen);
+
 /// <param name="Line">Index of the item's line in the task body; only valid for the document it came from.</param>
 public sealed record PlanItem(string? Id, string Text, bool Done, int Indent, int Line, IReadOnlyList<PlanItem> Children)
 {
@@ -53,7 +57,8 @@ public sealed record TaskSummary(
     IReadOnlyList<TaskLink> Links,
     IReadOnlyList<TaskSessionRef> Sessions,
     IReadOnlyList<string> Repos,
-    IReadOnlyList<TaskWorktree> Worktrees);
+    IReadOnlyList<TaskWorktree> Worktrees,
+    IReadOnlyList<TaskBranch> Branches);
 
 public sealed class TaskFormatException(string message) : Exception(message);
 

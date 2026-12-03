@@ -47,6 +47,7 @@ internal static class WorktreeApi
             {
                 throw new BridgeRejectException($"the worktree was made at {path}, but the task couldn't record it: {ex.Message}");
             }
+            TaskFolders.Forget(repo);
             return ToDto(worktree);
         });
 
@@ -80,6 +81,7 @@ internal static class WorktreeApi
             {
                 throw new BridgeRejectException($"the worktree was removed, but the task couldn't be updated: {ex.Message}");
             }
+            TaskFolders.Forget(worktree.Repo);
             return new Ack();
         });
 
@@ -116,6 +118,42 @@ internal static class WorktreeApi
                 throw new BridgeRejectException($"the task couldn't record the worktree: {ex.Message}");
             }
             return ToDto(worktree);
+        });
+
+        // Where the page should take a path (an agent's folder): the task folder holding it, or the checkout of a task
+        // repo whose branch a claim would add. Fresh from disk, since the page's task list may be a moment old.
+        bridge.Handle("tasks.locateFolder", j.LocateFolderRequest, j.LocatedFolderDto, async r =>
+        {
+            if (!TaskStore.IsTaskId(r.TaskId)) throw new BridgeRejectException("invalid task id");
+            var doc = store.Get(r.TaskId) ?? throw new BridgeRejectException("no such task");
+            if (r.Path.Length is 0 or > 1024 || !Path.IsPathFullyQualified(r.Path)) throw new BridgeRejectException("not a full path");
+            return await Task.Run(() =>
+            {
+                if (TaskFolders.Holding(TaskFolders.Of(doc), r.Path) is { } folder)
+                    return new LocatedFolderDto(folder.Path, folder.Kind != TaskFolderKind.Repo, null);
+                return new LocatedFolderDto(null, false,
+                    TaskFolders.Unowned(doc.Repos, r.Path) is { } c ? new UnownedCheckoutDto(c.Path, c.Repo, c.Branch, c.IsDefault) : null);
+            }).ConfigureAwait(true);
+        });
+
+        // A claim names one of the task's repos and a branch that exists in it now; the host records the tip it saw.
+        bridge.Handle("tasks.claimBranch", j.ClaimBranchRequest, j.Ack, async r =>
+        {
+            var (_, repo) = TaskRepo(r.TaskId, r.Repo, store);
+            if (!Core.Git.GitWorktreeScanner.IsValidBranchName(r.Branch)) throw new BridgeRejectException("that isn't a branch name");
+            var tip = await Task.Run(() => Core.Git.GitWorktreeScanner.BranchTip(repo, r.Branch)).ConfigureAwait(true)
+                ?? throw new BridgeRejectException($"{Path.GetFileName(repo)} has no branch {r.Branch}");
+            try
+            {
+                await store.UpdateAsync(r.TaskId, UserAuthor, d =>
+                    d.AddBranch(new TaskBranch(repo, r.Branch, tip)) ? $"claimed branch {r.Branch} in {Path.GetFileName(repo)}" : null).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is KeyNotFoundException or TaskFormatException)
+            {
+                throw new BridgeRejectException($"the task couldn't record the branch: {ex.Message}");
+            }
+            TaskFolders.Forget(repo);
+            return new Ack();
         });
 
         bridge.Handle("worktrees.unlink", j.WorktreePathRequest, j.Ack, async r =>
@@ -168,7 +206,7 @@ internal static class WorktreeApi
                 problems.Add($"{p.Name}: {ex.Message}");
             }
         }
-        var merged = ExistingWorktrees.Merge(listed, doc.Repos.Concat(doc.Worktrees.Select(w => w.Path)));
+        var merged = ExistingWorktrees.Merge(listed, TaskFolders.Of(doc).Select(f => f.Path));
         return (merged.Select(c => new Found(providers.First(p => p.Id == c.Provider), c.Worktree)).ToList(), problems);
     }
 

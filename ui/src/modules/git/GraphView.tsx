@@ -17,6 +17,7 @@ import { ChangeCounts, ChangeLetter } from '../../editor/changeMarks';
 import { DiffView, useWidthAtLeast } from '../../editor/CodeView';
 import { useMonaco } from '../../editor/loadMonaco';
 import { Menu } from '../../Menu';
+import { foldersOf } from '../../sessions/fileLinks';
 import { when } from '../../tasks/present';
 import type { AppContext } from '../types';
 
@@ -76,7 +77,7 @@ const fileOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 function taskFolders(tasks: TaskListItem[]): Folder[] {
   const open = [...tasks.filter((t) => t.state !== 'done'), ...tasks.filter((t) => t.state === 'done')];
-  return open.flatMap((t) => [...t.repos.map((path) => ({ task: t, path, worktree: false })), ...t.worktrees.map((w) => ({ task: t, path: w.path, worktree: true }))]);
+  return open.flatMap((t) => foldersOf(t).map((f) => ({ task: t, ...f })));
 }
 
 /** The git module's title-bar view: a task folder's commit graph, read-only. */
@@ -893,7 +894,7 @@ function openInFiles(diff: DiffTarget, task: TaskListItem | undefined, ctx: AppC
   if (diff.kind !== 'wip' || !task || !open) return undefined;
   const full = `${diff.worktree.replace(/[\\/]+$/, '')}\\${diff.path.replaceAll('/', '\\')}`;
   const lower = full.toLowerCase();
-  const inside = [...task.repos, ...task.worktrees.map((w) => w.path)].some((f) => lower.startsWith(f.replace(/[\\/]+$/, '').toLowerCase() + '\\'));
+  const inside = foldersOf(task).some((f) => lower.startsWith(f.path.replace(/[\\/]+$/, '').toLowerCase() + '\\'));
   return inside ? () => open(task.id, full, { diff: true }) : undefined;
 }
 

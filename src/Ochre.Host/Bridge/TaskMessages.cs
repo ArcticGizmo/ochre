@@ -22,6 +22,8 @@ public enum TaskStateDto
 
 /// <param name="FileProblem">Why the task's file can't be read right now, or null. A task whose file has never been readable since Ochre started is listed with what could be picked out of it (its id, and its title and state where they can be found) and nothing else.</param>
 /// <param name="File">The task's file, for opening it as text (the editor's task-file folder is its directory).</param>
+/// <param name="Branches">The branches the task owns, written in its file (ADR 0027).</param>
+/// <param name="Checkouts">Checkouts of the task's repos on branches it owns that it doesn't record: also its folders.</param>
 public sealed record TaskListItem(
     string Id,
     string Title,
@@ -36,6 +38,8 @@ public sealed record TaskListItem(
     IReadOnlyList<SessionRefDto> Sessions,
     IReadOnlyList<string> Repos,
     IReadOnlyList<WorktreeDto> Worktrees,
+    IReadOnlyList<BranchDto> Branches,
+    IReadOnlyList<CheckoutDto> Checkouts,
     string? FileProblem,
     string File);
 

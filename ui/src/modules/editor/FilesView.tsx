@@ -5,6 +5,7 @@ import { CodeView, DiffView, useWidthAtLeast, type DiffNav } from '../../editor/
 import { useMonaco } from '../../editor/loadMonaco';
 import { renderMarkdown } from '../../markdown';
 import { Menu } from '../../Menu';
+import { foldersOf as taskFolders } from '../../sessions/fileLinks';
 import { StatePill } from '../../tasks/present';
 import type { AppContext } from '../types';
 import { ChangeCounts, ChangeLetter } from '../../editor/changeMarks';
@@ -74,12 +75,11 @@ export function parseParam(param: string | null): FilesTarget | null {
   }
 }
 
-const foldersOf = (t: TaskListItem | undefined): TreeFolder[] =>
-  t ? [...t.repos.map((path) => ({ path, worktree: false })), ...t.worktrees.map((w) => ({ path: w.path, worktree: true }))] : [];
+const foldersOf = (t: TaskListItem | undefined): TreeFolder[] => (t ? taskFolders(t) : []);
 
 /** Tasks with folders, open ones first: the Files view's task menu, and its task when the parameter names none. */
 function tasksWithFolders(tasks: TaskListItem[]) {
-  const withFolders = tasks.filter((t) => t.repos.length + t.worktrees.length > 0);
+  const withFolders = tasks.filter((t) => taskFolders(t).length > 0);
   return [...withFolders.filter((t) => t.state !== 'done'), ...withFolders.filter((t) => t.state === 'done')];
 }
 

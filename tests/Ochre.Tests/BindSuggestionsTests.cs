@@ -9,7 +9,7 @@ public sealed class BindSuggestionsTests
 {
     private static TaskSummary Task(string id, TaskState state = TaskState.Active, string[]? repos = null, TaskLink[]? links = null, int minutesAgo = 0, string[]? worktrees = null) =>
         new(id, id, state, DateTimeOffset.UtcNow.AddMinutes(-minutesAgo), null, 0, 0, null, null, null, links ?? [], [], repos ?? [],
-            (worktrees ?? []).Select(w => new TaskWorktree(w, repos?.FirstOrDefault() ?? "", "git-worktree", null, null)).ToList());
+            (worktrees ?? []).Select(w => new TaskWorktree(w, repos?.FirstOrDefault() ?? "", "git-worktree", null, null)).ToList(), []);
 
     [Fact]
     public void A_folder_in_a_tasks_worktree_outranks_a_repo_another_task_shares()

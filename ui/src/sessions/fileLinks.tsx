@@ -11,10 +11,22 @@ export const ThreadTask = createContext<string | null>(null);
 const norm = (p: string) => p.replaceAll('/', '\\').replace(/\\+$/, '').toLowerCase();
 const leaf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 
+/**
+ * A task's folders as the host last listed them (ADR 0027): its repos, its worktrees, then checkouts of its repos on
+ * branches it owns. For drawing only; the host decides again on every call.
+ */
+export function foldersOf(task: TaskListItem): { path: string; worktree: boolean }[] {
+  return [
+    ...task.repos.map((path) => ({ path, worktree: false })),
+    ...task.worktrees.map((w) => ({ path: w.path, worktree: true })),
+    ...task.checkouts.map((c) => ({ path: c.path, worktree: true })),
+  ];
+}
+
 // A hint for drawing the link only; the host checks the path again before anything is read.
 function inFolders(task: TaskListItem, path: string): boolean {
   const p = norm(path);
-  return [...task.repos, ...task.worktrees.map((w) => w.path)].some((f) => p.startsWith(norm(f) + '\\'));
+  return foldersOf(task).some((f) => p.startsWith(norm(f.path) + '\\'));
 }
 
 /** `path` is `folder` or inside it. */
@@ -22,9 +34,7 @@ export const pathHolds = (folder: string, path: string) => norm(path) === norm(f
 
 /** The task folder that is `path` or holds it, the deepest when a worktree sits inside a repo. Null outside them all. */
 export function taskFolderOf(task: TaskListItem, path: string): { path: string; worktree: boolean } | null {
-  const holds = (f: string) => pathHolds(f, path);
-  const folders = [...task.repos.map((r) => ({ path: r, worktree: false })), ...task.worktrees.map((w) => ({ path: w.path, worktree: true }))];
-  return folders.filter((f) => holds(f.path)).sort((a, b) => b.path.length - a.path.length)[0] ?? null;
+  return foldersOf(task).filter((f) => pathHolds(f.path, path)).sort((a, b) => b.path.length - a.path.length)[0] ?? null;
 }
 
 /** The file a tool call names, and where in it to open, when the tool is one that works on a single file. */

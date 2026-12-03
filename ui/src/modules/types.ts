@@ -25,10 +25,10 @@ export interface AppContext {
   /** Opens a file in one of the task's folders, by its absolute path, in this window. Absent when no module edits files. */
   openFile?: (taskId: string, path: string, at?: OpenFileAt) => void;
   /**
-   * Shows the history of the task folder that holds `path` in this window: a worktree's branch against its base, or a
-   * repo's whole graph. Absent when no module draws history.
+   * Shows the history of one of the task's folders in this window, as `tasks.locateFolder` named it: a worktree's
+   * branch against its base, or a repo's whole graph. Absent when no module draws history.
    */
-  openHistory?: (taskId: string, path: string) => void;
+  openHistory?: (taskId: string, folder: string, worktree: boolean) => void;
 }
 
 /** Where to open a file: at a line, at the first line holding some text, or as a diff against HEAD. */
@@ -80,7 +80,7 @@ export interface ModuleUi {
   /** Backs `AppContext.openFile`; the first running module that has it answers. */
   openFile?: (ctx: AppContext, taskId: string, path: string, at?: OpenFileAt) => void;
   /** Backs `AppContext.openHistory`; the first running module that has it answers. */
-  openHistory?: (ctx: AppContext, taskId: string, path: string) => void;
+  openHistory?: (ctx: AppContext, taskId: string, folder: string, worktree: boolean) => void;
   /** A section of the Settings dialog, under its own heading. Its changes apply at once, through the module's own calls. */
   SettingsSection?: { title: string; Section: ComponentType };
   /** The window's Ctrl+P: find a file in the task's folders. Drawn while open. */

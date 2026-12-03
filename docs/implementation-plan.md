@@ -651,6 +651,13 @@ Planned 2026-12-03 with the user, from the link map (`docs/design/task-graph/`, 
   - ADR 0015's path rules hold inside a found checkout;
   - a hand-written duplicate, missing branch or default branch gives warnings and never throws;
   - `branches` round-trips byte for byte.
+- Done 2026-12-03; see `docs/testing/task-graph-testing.md`. 28 cases in `TaskFoldersTests`. Decisions made while building:
+  - **No sprig provider call.** Sprig slots are git worktrees, so the repo's own records already list them, with their `HEAD`. Core needs nothing from the sprig module, and a slot is found even with sprig off.
+  - **`TaskFolders` (Core) is the one list.** `TaskPaths.Folders`, `graph.load`, `git.status`, sprig's folder list and `worktrees.existing` all use it. Each repo's records are cached two seconds, and Ochre's own worktree create, remove and claim drop the cache. There are no folder watchers yet: a checkout made in a terminal shows in the page's task list on its next refresh, and the host's own checks are never more than two seconds old.
+  - **`TaskListItem` gains `branches` and `checkouts`**, the found checkouts that aren't recorded, and the page's folder lists (`foldersOf`) include them: Files, Ctrl+P, paths in threads, the Git folder picker.
+  - **`tasks.locateFolder` and `tasks.claimBranch`** (kernel): the pill asks the host where the agent's folder belongs rather than trusting the page's list, and a claim must name one of the task's repos and a branch whose tip the host can read (`refs/heads` or `packed-refs`). Branch names are checked strictly, since they become a path under `refs/heads`.
+  - **`AppContext.openHistory(taskId, folder, worktree)`** now takes the folder the host named; the git module no longer resolves paths itself.
+  - **The default branch** is `origin/HEAD`'s target, else the main checkout's branch.
 
 ### Slice 2: the Repos card and claiming
 

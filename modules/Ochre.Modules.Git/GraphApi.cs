@@ -25,9 +25,7 @@ internal static partial class GraphApi
         {
             if (!TaskStore.IsTaskId(r.TaskId)) throw new BridgeRejectException("invalid task id");
             var doc = tasks.Get(r.TaskId) ?? throw new BridgeRejectException("no such task");
-            var folder = doc.Repos.Concat(doc.Worktrees.Select(w => w.Path))
-                .FirstOrDefault(f => string.Equals(f, r.Folder, StringComparison.OrdinalIgnoreCase))
-                ?? throw new BridgeRejectException("not one of the task's folders");
+            var folder = TaskPaths.FolderOf(doc, r.Folder) ?? throw new BridgeRejectException("not one of the task's folders");
             return await Task.Run(() => Load(loads, folder, r.Scope, r.Base)).ConfigureAwait(false);
         });
 

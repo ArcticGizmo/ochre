@@ -111,6 +111,73 @@ internal static class GitWorktreeScanner
         }
     }
 
+    /// <summary>The repo's default branch: what <c>origin/HEAD</c> points at, else the main working tree's branch.
+    /// Null when neither can be read.</summary>
+    public static string? DefaultBranch(string repo)
+    {
+        try
+        {
+            if (CommonDir(repo) is not { } common) return null;
+            var originHead = Path.Combine(common, "refs", "remotes", "origin", "HEAD");
+            if (File.Exists(originHead))
+            {
+                var line = File.ReadLines(originHead).FirstOrDefault()?.Trim() ?? "";
+                const string prefix = "ref: refs/remotes/origin/";
+                if (line.StartsWith(prefix, StringComparison.Ordinal) && line.Length > prefix.Length) return line[prefix.Length..];
+            }
+            return IsBare(common) ? null : BranchOfHead(Path.Combine(common, "HEAD"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The commit at the tip of local branch <paramref name="name"/> in <paramref name="repo"/>, from its
+    /// loose ref or <c>packed-refs</c>. Null when the branch doesn't exist, the name isn't a valid branch name, or
+    /// nothing can be read.</summary>
+    public static string? BranchTip(string repo, string name)
+    {
+        if (!IsValidBranchName(name)) return null;
+        try
+        {
+            if (CommonDir(repo) is not { } common) return null;
+            var loose = Path.Combine([common, "refs", "heads", .. name.Split('/')]);
+            if (File.Exists(loose) && File.ReadLines(loose).FirstOrDefault()?.Trim() is { Length: >= 40 } sha && IsSha(sha)) return sha;
+            var packed = Path.Combine(common, "packed-refs");
+            if (!File.Exists(packed)) return null;
+            var full = "refs/heads/" + name;
+            foreach (var line in File.ReadLines(packed))
+            {
+                var space = line.IndexOf(' ');
+                if (space >= 40 && line.AsSpan(space + 1).SequenceEqual(full) && IsSha(line[..space])) return line[..space];
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A branch name git would accept (<c>git check-ref-format --branch</c>, on the strict side). The name becomes part
+    /// of a path under <c>refs/heads</c>, so anything that could step out of it, or that Windows would read differently,
+    /// is refused.
+    /// </summary>
+    public static bool IsValidBranchName(string? name)
+    {
+        if (string.IsNullOrEmpty(name) || name.Length > 255 || name == "@" || name.Contains("..", StringComparison.Ordinal) || name.Contains("@{", StringComparison.Ordinal)) return false;
+        if (name[0] == '-' || name.EndsWith('.') || name.EndsWith('/')) return false;
+        foreach (var c in name)
+            if (char.IsControl(c) || c is ' ' or '~' or '^' or ':' or '?' or '*' or '[' or '\\' or '"' or '<' or '>' or '|') return false;
+        foreach (var segment in name.Split('/'))
+            if (segment.Length == 0 || segment[0] == '.' || segment.EndsWith(".lock", StringComparison.OrdinalIgnoreCase)) return false;
+        return true;
+    }
+
+    private static bool IsSha(string s) => s.Length is 40 or 64 && s.All(char.IsAsciiHexDigit);
+
     // "ref: refs/heads/<branch>" is the branch; detached (a bare sha) or unreadable is null.
     internal static string? BranchOfHead(string headFile)
     {

@@ -234,6 +234,24 @@ public sealed partial class TaskDocument
         return true;
     }
 
+    /// <summary>The branches the task owns (ADR 0027). Entries without a repo or name are left out here but kept in
+    /// the file; duplicates written by hand are returned as written, for the page to warn about.</summary>
+    public IReadOnlyList<TaskBranch> Branches => Mappings("branches")
+        .Select(m => new TaskBranch(Scalar(m, "repo") ?? "", Scalar(m, "name") ?? "", Scalar(m, "seen")))
+        .Where(b => b.Repo.Length > 0 && b.Name.Length > 0)
+        .ToList();
+
+    /// <summary>Adds a branch the task owns. False when it already owns that branch in that repo.</summary>
+    public bool AddBranch(TaskBranch branch)
+    {
+        if (Branches.Any(b => string.Equals(b.Repo, branch.Repo, StringComparison.OrdinalIgnoreCase) && b.Name == branch.Name)) return false;
+        var map = new YamlMappingNode { { "repo", SingleLine(branch.Repo) }, { "name", SingleLine(branch.Name) } };
+        if (branch.Seen is { } seen) map.Add("seen", SingleLine(seen));
+        SequenceFor("branches").Add(map);
+        _frontDirty = true;
+        return true;
+    }
+
     public ParkNote? Park
     {
         get
@@ -460,7 +478,8 @@ public sealed partial class TaskDocument
             Links,
             Sessions,
             Repos,
-            Worktrees);
+            Worktrees,
+            Branches);
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------

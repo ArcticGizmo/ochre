@@ -1,9 +1,9 @@
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useReportSeen } from '../attention/useAttention';
-import { on, request, type AssistantPartDto, type ExistingWorktreeDto, type PermissionDto, type SessionHeader, type SessionItemDto, type TaskListItem } from '../bridge';
+import { on, request, type AssistantPartDto, type UnownedCheckoutDto, type PermissionDto, type SessionHeader, type SessionItemDto, type TaskListItem } from '../bridge';
 import { ConfirmDialog, Dialog } from '../Dialog';
 import { renderMarkdown } from '../markdown';
-import { FileLinks, pathHolds, taskFolderOf, ThreadTask, ToolPath, toolFile } from './fileLinks';
+import { FileLinks, taskFolderOf, ThreadTask, ToolPath, toolFile } from './fileLinks';
 import { PathText } from '../PathText';
 import { Menu } from '../Menu';
 import { agentWord, contextWindow, parkNoteLines, sessionName, statusOf, tokens } from '../tasks/present';
@@ -614,41 +614,34 @@ function Signals({ header, editable, onError, onLinkTask }: { header: SessionHea
   );
 }
 
-type BranchAsk = { kind: 'link'; taskId: string; repo: string; worktree: ExistingWorktreeDto } | { kind: 'info'; text: string; linkTask?: boolean };
+type BranchAsk = { kind: 'claim'; taskId: string; checkout: UnownedCheckoutDto; branch: string } | { kind: 'info'; text: string; linkTask?: boolean };
 
 /**
- * The agent's branch; a click shows it in Git. Git only draws a task's own folders, so an agent working in a worktree
- * of the task's repo that the task doesn't list is offered the link first (explicit, as in Link worktree…).
+ * The agent's branch; a click shows it in Git. Git draws a task's own folders (ADR 0027), so when the agent works in
+ * a checkout of the task's repo on a branch the task doesn't own, the pill offers to claim the branch first.
  */
 function BranchPill({ header, onError, onLinkTask }: { header: SessionHeader; onError: (m: string) => void; onLinkTask?: () => void }) {
   const { tasks, openHistory } = useContext(FileLinks);
   const [ask, setAsk] = useState<BranchAsk | null>(null);
   const [busy, setBusy] = useState(false);
-  const [openWhenLinked, setOpenWhenLinked] = useState(false);
   const task = header.taskId ? tasks.find((t) => t.id === header.taskId) : undefined;
   const folder = task ? taskFolderOf(task, header.cwd) : null;
-  const leaf = header.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? header.cwd;
-
-  // A link shows up in the task list a moment later; Git can only open the folder once it's there.
-  useEffect(() => {
-    if (!openWhenLinked || !folder || !task || !openHistory) return;
-    setOpenWhenLinked(false);
-    openHistory(task.id, header.cwd);
-  }, [openWhenLinked, folder, task, openHistory, header.cwd]);
+  const leaf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 
   async function show() {
     if (!openHistory) return setAsk({ kind: 'info', text: 'The git module is off, so there is no graph to show. Turn it on in Settings.' });
-    if (!task) return setAsk({ kind: 'info', text: `Git shows a task's own folders. Link this agent to a task whose repo holds ${leaf} to see ${header.branch} there.`, linkTask: !!onLinkTask });
-    if (folder) return openHistory(task.id, header.cwd);
+    if (!task) return setAsk({ kind: 'info', text: `Git shows a task's own folders. Link this agent to a task whose repo holds ${leaf(header.cwd)} to see ${header.branch} there.`, linkTask: !!onLinkTask });
     setBusy(true);
     try {
-      for (const repo of task.repos) {
-        const found = (await request('worktrees.existing', { taskId: task.id, repo })).worktrees.find((w) => pathHolds(w.path, header.cwd));
-        if (!found) continue;
-        if (found.unavailable) return setAsk({ kind: 'info', text: `${leaf} can't be linked to ${task.id}: ${found.unavailable}` });
-        return setAsk({ kind: 'link', taskId: task.id, repo, worktree: found });
-      }
-      setAsk({ kind: 'info', text: `${leaf} isn't one of ${task.id}'s folders or a worktree of its repos. Add its repo to the task (Repos, +) to see it in Git.` });
+      // Asked fresh: the task list in the page may not have the checkout yet.
+      const at = await request('tasks.locateFolder', { taskId: task.id, path: header.cwd });
+      if (at.folder) return openHistory(task.id, at.folder, at.worktree);
+      const c = at.unowned;
+      if (!c) return setAsk({ kind: 'info', text: `${leaf(header.cwd)} isn't one of ${task.id}'s folders or a checkout of its repos. Add its repo to the task (Repos, +) to see it in Git.` });
+      if (!c.branch) return setAsk({ kind: 'info', text: `${leaf(c.path)} has no branch checked out (a detached HEAD), so there's no branch for ${task.id} to claim.` });
+      if (c.isDefault)
+        return setAsk({ kind: 'info', text: `${leaf(c.path)} is on ${c.branch}, ${leaf(c.repo)}'s default branch, which every task on the repo shares, so ${task.id} doesn't claim it. Open the repo's own graph from the task's Repos card.` });
+      setAsk({ kind: 'claim', taskId: task.id, checkout: c, branch: c.branch });
     } catch (e) {
       onError((e as Error).message);
     } finally {
@@ -656,12 +649,12 @@ function BranchPill({ header, onError, onLinkTask }: { header: SessionHeader; on
     }
   }
 
-  async function link(a: Extract<BranchAsk, { kind: 'link' }>) {
+  async function claim(a: Extract<BranchAsk, { kind: 'claim' }>) {
     setBusy(true);
     try {
-      await request('worktrees.link', { taskId: a.taskId, repo: a.repo, path: a.worktree.path });
+      await request('tasks.claimBranch', { taskId: a.taskId, repo: a.checkout.repo, branch: a.branch });
       setAsk(null);
-      setOpenWhenLinked(true);
+      openHistory?.(a.taskId, a.checkout.path, true);
     } catch (e) {
       onError((e as Error).message);
     } finally {
@@ -681,13 +674,14 @@ function BranchPill({ header, onError, onLinkTask }: { header: SessionHeader; on
         <BranchIcon />
         {header.branch}
       </button>
-      {ask?.kind === 'link' && (
-        <ConfirmDialog open title="Link this worktree to the task?" confirmLabel="Link and show in Git" busy={busy} onConfirm={() => void link(ask)} onClose={() => setAsk(null)}>
+      {ask?.kind === 'claim' && (
+        <ConfirmDialog open title={`Claim ${ask.branch} for ${ask.taskId}?`} confirmLabel="Claim and show in Git" busy={busy} onConfirm={() => void claim(ask)} onClose={() => setAsk(null)}>
           <p>
-            The agent works in <PathText path={ask.worktree.path} />, a {ask.worktree.providerName.toLowerCase()} of {ask.repo.split(/[\\/]/).pop()} on{' '}
-            <code>{ask.worktree.branch ?? header.branch}</code>. {ask.taskId} doesn't list it, and Git only shows a task's own folders.
+            The agent works in <PathText path={ask.checkout.path} />, a checkout of {leaf(ask.checkout.repo)} on <code>{ask.branch}</code>, a branch {ask.taskId} doesn't own yet.
           </p>
-          <p className="muted">Linking adds it to the task's Repos, as Link worktree… does. The folder itself is left as it is.</p>
+          <p className="muted">
+            Once {ask.taskId} owns the branch, every checkout of it is one of the task's folders, wherever it is or whoever made it: in Git, Files and Changes. Nothing on disk changes.
+          </p>
         </ConfirmDialog>
       )}
       {ask?.kind === 'info' && (

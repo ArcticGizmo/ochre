@@ -21,9 +21,8 @@ internal static class TaskPaths
 
     private static readonly char[] Invalid = [.. Path.GetInvalidFileNameChars().Concat([':', '*', '?', '"', '<', '>', '|'])];
 
-    /// <summary>The task's folders: its repos, then its worktrees.</summary>
-    public static IReadOnlyList<string> Folders(TaskDocument doc) =>
-        doc.Repos.Concat(doc.Worktrees.Select(w => w.Path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    /// <summary>The task's folders (ADR 0027): its repos, its worktrees, then checkouts on branches it owns.</summary>
+    public static IReadOnlyList<string> Folders(TaskDocument doc) => TaskFolders.Of(doc).Select(f => f.Path).ToList();
 
     /// <summary>The task's own spelling of <paramref name="folder"/>, or null when the task doesn't record it.</summary>
     public static string? FolderOf(TaskDocument doc, string folder) =>

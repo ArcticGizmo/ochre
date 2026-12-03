@@ -121,6 +121,11 @@ export interface BindSuggestionDto {
   reason: string;
 }
 
+export interface BranchDto {
+  repo: string;
+  name: string;
+}
+
 export interface CheckItemRequest {
   id: string;
   itemId: string;
@@ -132,6 +137,18 @@ export interface ChecklistItemRequest {
   name: string;
   index: number;
   done: boolean;
+}
+
+export interface CheckoutDto {
+  path: string;
+  repo: string;
+  branch: string | null;
+}
+
+export interface ClaimBranchRequest {
+  taskId: string;
+  repo: string;
+  branch: string;
 }
 
 export interface CreateTaskRequest {
@@ -445,6 +462,17 @@ export interface LinkWorktreeRequest {
   taskId: string;
   repo: string;
   path: string;
+}
+
+export interface LocateFolderRequest {
+  taskId: string;
+  path: string;
+}
+
+export interface LocatedFolderDto {
+  folder: string | null;
+  worktree: boolean;
+  unowned: UnownedCheckoutDto | null;
 }
 
 export interface ModuleChoiceDto {
@@ -916,6 +944,8 @@ export interface TaskListItem {
   sessions: SessionRefDto[];
   repos: string[];
   worktrees: WorktreeDto[];
+  branches: BranchDto[];
+  checkouts: CheckoutDto[];
   fileProblem: string | null;
   file: string;
 }
@@ -980,6 +1010,13 @@ export interface TerminalSnapshot {
   id: string;
   data: string;
   seq: number;
+}
+
+export interface UnownedCheckoutDto {
+  path: string;
+  repo: string;
+  branch: string | null;
+  isDefault: boolean;
 }
 
 export interface UpdateDto {
@@ -1125,6 +1162,8 @@ export interface Requests {
   'worktrees.existing': { req: ExistingWorktreesRequest; res: ExistingWorktreesDto };
   'worktrees.link': { req: LinkWorktreeRequest; res: WorktreeDto };
   'worktrees.unlink': { req: WorktreePathRequest; res: Ack };
+  'tasks.locateFolder': { req: LocateFolderRequest; res: LocatedFolderDto };
+  'tasks.claimBranch': { req: ClaimBranchRequest; res: Ack };
   'window.get': { req: Empty; res: WindowInfo };
   'window.setTask': { req: WindowTaskRequest; res: Ack };
   'window.setUnsaved': { req: WindowUnsavedRequest; res: Ack };

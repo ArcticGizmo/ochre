@@ -213,7 +213,7 @@ export function App() {
       onError: setError,
       openSettings: () => setSettingsOpen(true),
       openFile: opener ? (taskId, path, at) => ctxRef.current && opener(ctxRef.current, taskId, path, at) : undefined,
-      openHistory: historian ? (taskId, path) => ctxRef.current && historian(ctxRef.current, taskId, path) : undefined,
+      openHistory: historian ? (taskId, folder, worktree) => ctxRef.current && historian(ctxRef.current, taskId, folder, worktree) : undefined,
     }),
     [tasks, openTask, openThread, reportViewing, openInWindow, setParam, opener, historian],
   );

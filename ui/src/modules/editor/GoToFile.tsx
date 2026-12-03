@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Dialog } from '../../Dialog';
 import { ChangeLetter } from '../../editor/changeMarks';
+import { foldersOf } from '../../sessions/fileLinks';
 import type { AppContext } from '../types';
 import { lettersOf, useChanges } from './changes';
 import { filesParam } from './FilesView';
@@ -50,7 +51,7 @@ function Marked({ text, at, length }: { text: string; at: number; length: number
 export function GoToFile({ taskId, ctx, onClose }: { taskId: string; ctx: AppContext; onClose: () => void }) {
   useSyncExternalStore(subscribe, storeVersion);
   const task = ctx.tasks.find((t) => t.id === taskId);
-  const folders = useMemo(() => (task ? [...task.repos, ...task.worktrees.map((w) => w.path)] : []), [task]);
+  const folders = useMemo(() => (task ? foldersOf(task).map((f) => f.path) : []), [task]);
   const [query, setQuery] = useState('');
   const [at, setAt] = useState(0);
   const list = useRef<HTMLUListElement>(null);

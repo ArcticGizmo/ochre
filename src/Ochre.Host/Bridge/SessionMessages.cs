@@ -114,6 +114,9 @@ public sealed record SessionSummary(
 
 /// <param name="Model">The model the user picked, else the one the CLI reported; empty before either.</param>
 /// <param name="Effort">The effort level the user picked, or "auto".</param>
+/// <param name="EffortInUse">The level it runs at, as Claude Code works it out; empty when its model takes none or isn't known.</param>
+/// <param name="EffortFrom">What decided <paramref name="EffortInUse"/>.</param>
+/// <param name="EffortDefault">The level it would run at with none picked.</param>
 public sealed record SessionHeader(
     string Id,
     string TaskId,
@@ -122,6 +125,9 @@ public sealed record SessionHeader(
     SessionStatusDto Status,
     string Model,
     string Effort,
+    string EffortInUse,
+    string EffortFrom,
+    string EffortDefault,
     string PermissionMode,
     double CostUsd,
     long ContextTokens,

@@ -1,9 +1,9 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useReportSeen } from '../attention/useAttention';
 import { on, request, type AssistantPartDto, type PermissionDto, type SessionHeader, type SessionItemDto, type TaskListItem } from '../bridge';
 import { ConfirmDialog } from '../Dialog';
 import { renderMarkdown } from '../markdown';
-import { ThreadTask, ToolPath, toolFile } from './fileLinks';
+import { FileLinks, taskFolderOf, ThreadTask, ToolPath, toolFile } from './fileLinks';
 import { PathText } from '../PathText';
 import { Menu } from '../Menu';
 import { agentWord, contextWindow, parkNoteLines, sessionName, statusOf, tokens } from '../tasks/present';
@@ -514,6 +514,12 @@ function Signals({ header, editable, onError }: { header: SessionHeader; editabl
   const level = pct >= 80 ? 'red' : pct >= 65 ? 'orange' : pct >= 50 ? 'yellow' : 'ok';
   const window = contextWindow(header.model, header.contextTokens);
   const cost = header.costUsd > 0 ? ` ≈ $${header.costUsd.toFixed(2)} at API prices; on a Pro or Max plan nothing is billed per token.` : '';
+  const { tasks, openHistory } = useContext(FileLinks);
+  const task = header.taskId ? tasks.find((t) => t.id === header.taskId) : undefined;
+  const historyFolder = task ? taskFolderOf(task, header.cwd) : null;
+  // Empty only before Claude names its model, or for a model that takes no level; the tooltip says which.
+  const effortShown = header.effortInUse || '—';
+  const effortTitle = header.effortInUse ? `${header.effortInUse}: ${header.effortFrom}` : header.effortFrom;
 
   return (
     <div className="signals">
@@ -536,17 +542,19 @@ function Signals({ header, editable, onError }: { header: SessionHeader; editabl
             }))}
           />
           <Menu
-            ariaLabel={`Effort: ${header.effort}`}
+            ariaLabel={`Effort: ${effortShown}`}
             buttonClass="sig-half"
+            title={effortTitle}
             label={
               <>
-                {header.effort}
+                {effortShown}
                 <Chevron />
               </>
             }
             items={efforts.map((level) => ({
               key: level,
-              label: <span className="grow">{level}</span>,
+              label: <span className="grow">{level === 'auto' ? `Default${header.effortDefault ? ` · ${header.effortDefault}` : ''}` : level}</span>,
+              title: level === 'auto' ? 'What Claude picks with no level set: your settings, else the model’s own default' : undefined,
               current: level === header.effort,
               onSelect: () => request('sessions.setEffort', { id, effort: level }).catch((e: Error) => onError(e.message)),
             }))}
@@ -554,8 +562,9 @@ function Signals({ header, editable, onError }: { header: SessionHeader; editabl
         </span>
       ) : (
         header.model && (
-          <span className="sig" title={locked}>
+          <span className="sig" title={`${locked} Effort: ${effortTitle}`}>
             {modelLabel(header.model)}
+            {header.effortInUse && <span className="sig-sub">{header.effortInUse}</span>}
           </span>
         )
       )}
@@ -577,12 +586,23 @@ function Signals({ header, editable, onError }: { header: SessionHeader; editabl
           }))}
         />
       ) : null}
-      {header.branch && (
-        <span className="sig" title="The git branch it's on">
-          <BranchIcon />
-          {header.branch}
-        </span>
-      )}
+      {header.branch &&
+        (historyFolder && openHistory && header.taskId ? (
+          <button
+            type="button"
+            className="sig sig-branch"
+            title={historyFolder.worktree ? `${header.branch}: this worktree's branch against its base, in Git` : `${header.branch}: the repo's branches and history, in Git`}
+            onClick={() => openHistory(header.taskId!, header.cwd)}
+          >
+            <BranchIcon />
+            {header.branch}
+          </button>
+        ) : (
+          <span className="sig" title={header.taskId ? "The git branch it's on. Its folder isn't one of the task's, so Git can't show it." : "The git branch it's on. Link it to a task to see the branch in Git."}>
+            <BranchIcon />
+            {header.branch}
+          </span>
+        ))}
       {header.contextTokens > 0 && (
         <span className={`sig context ctx-${level}`} title={`${header.contextTokens.toLocaleString()} of a ${tokens(window)}-token context window.${cost}`}>
           <span className="ctx-bar">

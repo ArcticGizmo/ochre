@@ -668,6 +668,9 @@ export interface SessionHeader {
   status: SessionStatusDto;
   model: string;
   effort: string;
+  effortInUse: string;
+  effortFrom: string;
+  effortDefault: string;
   permissionMode: string;
   costUsd: number;
   contextTokens: number;

@@ -2,8 +2,8 @@ import { createContext, useContext, type MouseEvent } from 'react';
 import type { TaskListItem } from '../bridge';
 import type { AppContext, OpenFileAt } from '../modules';
 
-/** What a thread needs to turn a tool's file path into a link: the tasks' folders, and a way to open files. */
-export const FileLinks = createContext<{ tasks: TaskListItem[]; openFile?: AppContext['openFile'] }>({ tasks: [] });
+/** What a thread needs to turn paths into links: the tasks' folders, and ways to open files and a folder's history. */
+export const FileLinks = createContext<{ tasks: TaskListItem[]; openFile?: AppContext['openFile']; openHistory?: AppContext['openHistory'] }>({ tasks: [] });
 
 /** The task the thread's agent works on, for its tool cards. */
 export const ThreadTask = createContext<string | null>(null);
@@ -15,6 +15,14 @@ const leaf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 function inFolders(task: TaskListItem, path: string): boolean {
   const p = norm(path);
   return [...task.repos, ...task.worktrees.map((w) => w.path)].some((f) => p.startsWith(norm(f) + '\\'));
+}
+
+/** The task folder that is `path` or holds it, the deepest when a worktree sits inside a repo. Null outside them all. */
+export function taskFolderOf(task: TaskListItem, path: string): { path: string; worktree: boolean } | null {
+  const p = norm(path);
+  const holds = (f: string) => p === norm(f) || p.startsWith(norm(f) + '\\');
+  const folders = [...task.repos.map((r) => ({ path: r, worktree: false })), ...task.worktrees.map((w) => ({ path: w.path, worktree: true }))];
+  return folders.filter((f) => holds(f.path)).sort((a, b) => b.path.length - a.path.length)[0] ?? null;
 }
 
 /** The file a tool call names, and where in it to open, when the tool is one that works on a single file. */

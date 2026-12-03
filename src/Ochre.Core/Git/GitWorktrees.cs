@@ -89,6 +89,28 @@ internal static class GitWorktreeScanner
         return Path.TrimEndingDirectorySeparator(gitDir);
     }
 
+    /// <summary>The branch checked out in the working tree that holds <paramref name="folder"/>, from its own HEAD (a
+    /// linked worktree's, not the main one's). Null outside a repo, when detached, or on any read failure.</summary>
+    public static string? BranchAt(string folder)
+    {
+        try
+        {
+            for (var dir = new DirectoryInfo(folder); dir is not null; dir = dir.Parent)
+            {
+                var git = Path.Combine(dir.FullName, ".git");
+                if (Directory.Exists(git)) return BranchOfHead(Path.Combine(git, "HEAD"));
+                if (!File.Exists(git)) continue;
+                var line = File.ReadLines(git).FirstOrDefault(l => l.StartsWith("gitdir:", StringComparison.OrdinalIgnoreCase));
+                return line is null ? null : BranchOfHead(Path.Combine(Path.GetFullPath(Path.Combine(dir.FullName, line["gitdir:".Length..].Trim())), "HEAD"));
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
     // "ref: refs/heads/<branch>" is the branch; detached (a bare sha) or unreadable is null.
     internal static string? BranchOfHead(string headFile)
     {

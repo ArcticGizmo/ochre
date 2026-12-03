@@ -7,7 +7,7 @@ What changed: an agent's thread no longer has the model, effort and permission p
 | Try | Before | After |
 |---|---|---|
 | Open one of Ochre's agents that's ready | Pickers top right; "41k context" under the title | Pickers gone from the header (Interrupt and Stop stay); under the box: `Opus 5.5 ▾ │ auto ▾`, `ask first ▾`, the branch, a context bar with its percentage, and Send |
-| Open each pill | | Its menu opens upwards; picking changes it as before (a note in the thread for a dormant one) |
+| Open each pill | | Its menu opens upwards; picking changes it as before (a note in the thread for a dormant one). The model and effort menus were clipped by the pill and didn't show; fixed in `composer-effort-branch-testing.md` |
 | Hover the context pill | | "N of a 1M-token context window." and, when known, the API-price cost |
 | Plan mode | | The mode pill is blue; accept edits and auto are amber |
 | Open a dormant agent | "This agent is dormant" only in the box | "Dormant: sending resumes it. Resuming re-sends ≈Nk tokens of context." above the box; its model and context show before it runs |

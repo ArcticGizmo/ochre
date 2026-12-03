@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Ochre.Core.Claude;
 using Ochre.Core.Claude.Control;
+using Ochre.Core.Git;
 using Ochre.Core.Tasks;
 
 namespace Ochre.Core.Sessions;
@@ -732,7 +733,7 @@ internal sealed class SessionManager : IDisposable
             session.Effort = effort;
             model = session.Model;
             if (!session.Dormant) session.Controller.SetEffort(level);
-            session.Conversation.AddNote($"effort → {level}");
+            session.Conversation.AddNote($"effort → {(level == "auto" ? "default" : level)}");
             session.HeaderDirty = true;
         }
         _ledger.SetChoices(session.Id, model, effort);
@@ -845,6 +846,19 @@ internal sealed class SessionManager : IDisposable
                 _ledger.Rebind(session.Id, now);
             }
             ControlledSessions.SetActivity(session.Controller.SessionId ?? session.Id, ActivityOf(session.Conversation));
+        }
+        // A session Ochre runs has no transcript scan to report its branch, and a turn may switch it.
+        if (ev is SessionInitEvent or TurnResultEvent) RefreshBranch(session);
+    }
+
+    private static void RefreshBranch(LiveSession session)
+    {
+        if (GitWorktreeScanner.BranchAt(session.Cwd) is not { } branch) return;
+        lock (session.Gate)
+        {
+            if (branch == session.Branch) return;
+            session.Branch = branch;
+            session.HeaderDirty = true;
         }
     }
 

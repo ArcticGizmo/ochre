@@ -16,11 +16,12 @@ interface Props {
   label: ReactNode;
   ariaLabel?: string;
   buttonClass?: string;
+  title?: string;
   items: MenuItem[];
 }
 
 /** A button that drops down a short list of actions. Closes on a pick, a click outside, or Esc. */
-export function Menu({ label, ariaLabel, buttonClass, items }: Props) {
+export function Menu({ label, ariaLabel, buttonClass, title, items }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -42,7 +43,7 @@ export function Menu({ label, ariaLabel, buttonClass, items }: Props) {
 
   return (
     <div className="menu" ref={root}>
-      <button type="button" className={buttonClass} aria-haspopup="menu" aria-expanded={open} aria-label={ariaLabel} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={buttonClass} aria-haspopup="menu" aria-expanded={open} aria-label={ariaLabel} title={title} onClick={() => setOpen((o) => !o)}>
         {label}
       </button>
       {open && (

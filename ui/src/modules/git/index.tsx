@@ -1,4 +1,5 @@
-import type { FolderStatusProps, ModuleUi } from '../types';
+import { taskFolderOf } from '../../sessions/fileLinks';
+import type { AppContext, FolderStatusProps, ModuleUi } from '../types';
 import { graphParam, graphTask, GraphView } from './GraphView';
 import { useGitStatus } from './useGitStatus';
 
@@ -42,6 +43,16 @@ function GitFolderStatus({ taskId, path, worktree, ctx }: FolderStatusProps) {
   );
 }
 
+function openHistory(ctx: AppContext, taskId: string, path: string) {
+  const task = ctx.tasks.find((t) => t.id === taskId);
+  const folder = task && taskFolderOf(task, path);
+  if (!folder) {
+    ctx.onError(`${path} isn't in one of the task's folders.`);
+    return;
+  }
+  ctx.showView('git', graphParam({ task: taskId, folder: folder.path, scope: folder.worktree ? 'branch' : 'all' }));
+}
+
 export const gitUi: ModuleUi = {
   id: 'git',
   view: {
@@ -51,4 +62,5 @@ export const gitUi: ModuleUi = {
     taskOf: (param, ctx) => graphTask(param, ctx.tasks),
   },
   FolderStatus: GitFolderStatus,
+  openHistory,
 };

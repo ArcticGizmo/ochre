@@ -279,8 +279,11 @@ internal static partial class SessionApi
         // A dormant agent's thread holds the mode it last ran in; the one it will resume in is the session's.
         var mode = s.Dormant && s.PermissionMode is { } m ? m : c.PermissionMode;
         var status = Status(s);
-        return new SessionHeader(s.Id, s.TaskId, s.Cwd, s.DisplayName, status, s.Model ?? c.Model, s.Effort ?? "auto", mode, c.TotalCostUsd,
-            c.ContextTokens, c.QueuedPrompts, Activity(s), Subagents(s), s.Observed, s.Branch, Since(s, status));
+        var model = s.Model ?? c.Model;
+        var inUse = ClaudeEffort.Resolve(s.Effort, model, s.Cwd);
+        var fallback = s.Effort is null ? inUse : ClaudeEffort.Resolve(null, model, s.Cwd);
+        return new SessionHeader(s.Id, s.TaskId, s.Cwd, s.DisplayName, status, model, s.Effort ?? "auto", inUse.Level, inUse.From, fallback.Level, mode,
+            c.TotalCostUsd, c.ContextTokens, c.QueuedPrompts, Activity(s), Subagents(s), s.Observed, s.Branch, Since(s, status));
     }
 
     private static bool IsAgentTool(string name) => name is "Agent" or "Task";

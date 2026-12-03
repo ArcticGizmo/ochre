@@ -197,6 +197,7 @@ export function App() {
   const setParam = useCallback((key: string, param: string | null) => setViewParams((p) => ({ ...p, [key]: param })), []);
 
   const opener = modules.find((m) => m.openFile)?.openFile;
+  const historian = modules.find((m) => m.openHistory)?.openHistory;
   const ctxRef = useRef<AppContext | null>(null);
   const ctx: AppContext = useMemo(
     () => ({
@@ -212,11 +213,12 @@ export function App() {
       onError: setError,
       openSettings: () => setSettingsOpen(true),
       openFile: opener ? (taskId, path, at) => ctxRef.current && opener(ctxRef.current, taskId, path, at) : undefined,
+      openHistory: historian ? (taskId, path) => ctxRef.current && historian(ctxRef.current, taskId, path) : undefined,
     }),
-    [tasks, openTask, openThread, reportViewing, openInWindow, setParam, opener],
+    [tasks, openTask, openThread, reportViewing, openInWindow, setParam, opener, historian],
   );
   ctxRef.current = ctx;
-  const fileLinks = useMemo(() => ({ tasks, openFile: ctx.openFile }), [tasks, ctx.openFile]);
+  const fileLinks = useMemo(() => ({ tasks, openFile: ctx.openFile, openHistory: ctx.openHistory }), [tasks, ctx.openFile, ctx.openHistory]);
 
   // Go to file (Ctrl+P) looks in the task this window shows: the selected task, or a module view's own task.
   const GoToFile = modules.find((m) => m.GoToFile)?.GoToFile;

@@ -2070,14 +2070,22 @@ button.sig {
   white-space: nowrap;
 }
 
+/* Not overflow: hidden, which would clip the halves' menus; the halves round their own outer corners instead. */
 .sig.joined {
   padding: 0;
   gap: 0;
-  overflow: hidden;
 }
 
 .sig.joined .menu + .menu {
   border-left: 1px solid var(--line);
+}
+
+.sig.joined .menu:first-child button.sig-half {
+  border-radius: 12px 0 0 12px;
+}
+
+.sig.joined .menu:last-child button.sig-half {
+  border-radius: 0 12px 12px 0;
 }
 
 button.sig-half {
@@ -2092,6 +2100,16 @@ button.sig-half {
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
+}
+
+.sig-sub {
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+  font-weight: 400;
+}
+
+button.sig {
+  cursor: pointer;
 }
 
 button.sig-half:hover,

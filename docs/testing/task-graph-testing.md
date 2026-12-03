@@ -45,3 +45,57 @@ Checked headless on 2026-12-03 (profile `task-graph`, the host built into the sc
 - Switching the checkout to another branch took it off the task within seconds.
 
 For the user: the same by hand, and on T-0009 the branch pill of the agent in `Safety-Virtual--5`, which should now offer Claim.
+
+## Slice 2: the Repos card and claiming
+
+What changed:
+
+- **Each repo on the Repos card** shows:
+  - **Branches**, the ones the task owns, as chips. A chip with a problem is amber.
+  - **Its checkouts:** the task's own worktrees, then checkouts on its branches, each with its kind ("Git worktree", "Sprig slot"), path and git status.
+  - **"N other checkouts of …"**, folded. Each other checkout says who owns its branch ("on T-0012", a link to that task) or "no task", with **Claim**. A detached checkout, or one on the default branch, has no Claim.
+- **Claim branch…** on each repo opens a dialog listing the repo's local branches, with a filter. It marks the ones this task owns and the other tasks that own each one. The default branch isn't listed, and the dialog says why.
+- **Warnings, each with its fix.** Nothing is blocked while they show.
+  - A branch another open task owns too: it names the task, with Release.
+  - A branch the repo no longer has: with **Rename to …** when it was renamed, found from the "renamed" line git writes into the branch's reflog, else from the one branch that held its last seen commit. Release is always offered.
+  - A claimed default branch: why that's pointless, with Release.
+  - A recorded worktree now on another branch: what it's on now, with Claim for that branch.
+- **Link worktree… is gone**, with its dialog and the `worktrees.existing` and `worktrees.link` messages. A recorded worktree is still removed through its provider, or unlinked when that module is off.
+- **Today** lists found checkouts with a task's worktrees.
+
+## Checks (slice 2)
+
+Start from the task above (`Graph check` on `../ochre-test`) and a second one, `Other task`, on the same repo. In a terminal:
+
+```
+git -C ../ochre-test worktree add ../ochre-test.worktrees/tg-mine -b tg-mine
+git -C ../ochre-test worktree add ../ochre-test.worktrees/tg-theirs -b tg-theirs
+git -C ../ochre-test worktree add ../ochre-test.worktrees/tg-free -b tg-free
+git -C ../ochre-test branch tg-old
+```
+
+| Try | Before | After |
+|---|---|---|
+| On Graph check: Claim branch…, pick `tg-mine`, Claim; then `tg-old` | Link worktree… | Branches `tg-mine` and `tg-old`; the `tg-mine` checkout listed as the task's |
+| On Other task: Claim branch…, `tg-theirs`, then `tg-mine` | | On both tasks: "tg-mine is also owned by T-…", with Release |
+| `git -C ../ochre-test branch -m tg-old tg-renamed`, then focus the window | | "tg-old isn't in ochre-test any more; it looks renamed. Rename to tg-renamed  Release". Rename: the chip reads `tg-renamed` |
+| `git -C ../ochre-test branch -D tg-renamed` (after the rename, so it's the task's) | | "isn't in ochre-test any more." with Release only |
+| Open "N other checkouts" on Graph check | | `tg-theirs` "on T-…" (a link), `tg-free` "no task" with Claim, a detached one with neither |
+| Claim on `tg-free` | | It moves up among the task's checkouts |
+| Today | Only recorded worktrees | Found checkouts too |
+
+Afterwards: `git -C ../ochre-test worktree remove --force ../ochre-test.worktrees/<name>` for each, and `git -C ../ochre-test branch -D tg-mine tg-theirs tg-free`.
+
+Automated: 9 more cases in `TaskFoldersTests` (37 in all):
+- the repo view sorts checkouts by owner;
+- shared, missing and default branches come back as data, never as errors, and a done task never counts as an owner;
+- a branch renamed twice is found through its reflog's rename lines, and several branches on one commit give no guess;
+- a recorded worktree that moved says where it is now;
+- a recorded worktree of a dropped repo still shows;
+- local branches come from loose and packed refs;
+- Release and Rename change only their own entries.
+
+Checked headless on 2026-12-03 (profile `task-graph`, scratch-built host), with the setup above:
+- The card showed the shared branch on both tasks, the deleted branch with Release only, and the renamed one with exactly "Rename to tg-renamed".
+- Rename, Release, Claim from the other checkouts, and Claim through the dialog each changed the task and redrew the card.
+- The dialog left out `main` and marked the owners.

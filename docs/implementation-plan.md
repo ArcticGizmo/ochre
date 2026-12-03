@@ -669,6 +669,13 @@ Planned 2026-12-03 with the user, from the link map (`docs/design/task-graph/`, 
 - Owned branches show under the repo: Claim branch… (a dialog listing the repo's branches, the default one left out), Release, and Rename when the name is gone (suggesting a branch at or after `seen`).
 - Warnings in one shared style, each naming its routes and carrying its fix: a branch two tasks own (Release), a missing branch (Rename), a recorded worktree on another branch, a hand-written default branch.
 - Link worktree… goes from the Repos card; Only unlink stays in the remove dialog.
+- Done 2026-12-03; see `docs/testing/task-graph-testing.md`. 9 more cases in `TaskFoldersTests` (37). Decisions made while building:
+  - **`RepoViews` (Core) builds the card's data** and `tasks.repos` serves it. Problems are fields, not errors: `AlsoOwnedBy`, `Exists`, `IsDefault`, `RenamedTo`, `NowOn`. The page words them as warnings. Done tasks never count as owners.
+  - **A rename is found from the reflog, not from commits.** Every branch made from the same commit shares its tip, so "the branch now at its last seen commit" suggested every branch. `git branch -m` writes "Branch: renamed refs/heads/old to refs/heads/new" into the reflog and moves the log with the branch, so that line answers exactly, through later renames too. Only when it's missing does the one branch, never the default, that held the last seen commit count; several such branches give no suggestion. `seen` is written on Claim and Rename only, so reading never writes the task file.
+  - **Labels come from the providers' `ExistingAsync`**, merged as ADR 0025 does, so a sprig slot reads "Sprig slot". With a provider off or unready, a checkout reads "Git worktree".
+  - **The card asks the host again** on its task changing, `git.changed` and window focus. There are no folder watchers, so a worktree made in a terminal shows the next time the window gets focus.
+  - **Removed:** `LinkWorktreeDialog`, `worktrees.existing`, `worktrees.link` and their messages. Providers keep `ExistingAsync`, now used for labels.
+  - **Today** lists found checkouts beside recorded worktrees.
 
 ### Slice 3: one resolver for everything else
 

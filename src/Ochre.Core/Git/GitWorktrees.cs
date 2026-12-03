@@ -176,6 +176,95 @@ internal static class GitWorktreeScanner
         return true;
     }
 
+    /// <summary>The repo's local branches and their tips, from loose refs and <c>packed-refs</c> (a loose ref wins).
+    /// Names that aren't valid branch names are skipped. Empty on any failure.</summary>
+    public static IReadOnlyList<(string Name, string Tip)> LocalBranches(string repo)
+    {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            if (CommonDir(repo) is not { } common) return [];
+            var packed = Path.Combine(common, "packed-refs");
+            if (File.Exists(packed))
+                foreach (var line in File.ReadLines(packed))
+                {
+                    var space = line.IndexOf(' ');
+                    if (space < 40 || !IsSha(line[..space])) continue;
+                    var reference = line[(space + 1)..].Trim();
+                    if (!reference.StartsWith("refs/heads/", StringComparison.Ordinal)) continue;
+                    var name = reference["refs/heads/".Length..];
+                    if (IsValidBranchName(name)) found[name] = line[..space];
+                }
+            var heads = Path.Combine(common, "refs", "heads");
+            if (Directory.Exists(heads))
+                foreach (var file in Directory.EnumerateFiles(heads, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+                {
+                    var name = Path.GetRelativePath(heads, file).Replace(Path.DirectorySeparatorChar, '/');
+                    if (IsValidBranchName(name) && File.ReadLines(file).FirstOrDefault()?.Trim() is { } sha && IsSha(sha)) found[name] = sha;
+                }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return [];
+        }
+        return found.Select(kv => (kv.Key, kv.Value)).OrderBy(b => b.Item1, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// Where branch <paramref name="oldName"/> went when the repo no longer has it. First, a reflog line saying so:
+    /// <c>git branch -m</c> writes "Branch: renamed refs/heads/old to refs/heads/new" and moves the log with the branch,
+    /// so later renames still carry the line. Failing that, the one branch (never the default) that has been at
+    /// <paramref name="seen"/>; several such branches is no answer, since branches made from the same commit all match.
+    /// </summary>
+    public static IReadOnlyList<string> RenamedTo(string repo, string oldName, string? seen)
+    {
+        if (!IsValidBranchName(oldName)) return [];
+        try
+        {
+            if (CommonDir(repo) is not { } common) return [];
+            var marker = $"renamed refs/heads/{oldName} to refs/heads/";
+            foreach (var (name, _) in LocalBranches(repo))
+            {
+                var log = Path.Combine([common, "logs", "refs", "heads", .. name.Split('/')]);
+                if (File.Exists(log) && File.ReadLines(log).Any(l => l.Contains(marker, StringComparison.Ordinal))) return [name];
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return [];
+        }
+        if (seen is null) return [];
+        var defaultBranch = DefaultBranch(repo);
+        var held = BranchesThatHeld(repo, seen).Where(b => b != defaultBranch).ToList();
+        return held.Count == 1 ? held : [];
+    }
+
+    /// <summary>The local branches that are, or have been, at <paramref name="sha"/>: their tip is it, or their reflog names it.</summary>
+    public static IReadOnlyList<string> BranchesThatHeld(string repo, string sha)
+    {
+        if (!IsSha(sha)) return [];
+        var hits = new List<string>();
+        try
+        {
+            if (CommonDir(repo) is not { } common) return [];
+            foreach (var (name, tip) in LocalBranches(repo))
+            {
+                if (tip.Equals(sha, StringComparison.OrdinalIgnoreCase))
+                {
+                    hits.Add(name);
+                    continue;
+                }
+                var log = Path.Combine([common, "logs", "refs", "heads", .. name.Split('/')]);
+                if (File.Exists(log) && File.ReadLines(log).Any(l => l.Contains(sha, StringComparison.OrdinalIgnoreCase))) hits.Add(name);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return [];
+        }
+        return hits;
+    }
+
     private static bool IsSha(string s) => s.Length is 40 or 64 && s.All(char.IsAsciiHexDigit);
 
     // "ref: refs/heads/<branch>" is the branch; detached (a bare sha) or unreadable is null.

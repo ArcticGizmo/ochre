@@ -197,6 +197,124 @@ public sealed class TaskFoldersTests : IDisposable
         Assert.Null(GitWorktreeScanner.BranchTip(repo, "origin/main"));
     }
 
+    private static TaskDocument Doc(string id, string repo, string extra = "") =>
+        TaskDocument.Parse($"---\nid: {id}\ntitle: t\nstate: active\nrepos:\n  - {repo}\n{extra}---\n");
+
+    private static string Owning(string repo, params string[] names) =>
+        "branches:\n" + string.Concat(names.Select(n => $"  - repo: {repo}\n    name: {n}\n    seen: {Sha}\n"));
+
+    [Fact]
+    public void TheRepoViewSortsCheckoutsByWhoOwnsThem()
+    {
+        var (repo, x, y, _) = Layout();
+        var mine = Doc("T-0001", repo, Owning(repo, "feature/x"));
+        var theirs = Doc("T-0002", repo, Owning(repo, "feature/y"));
+        var view = RepoViews.For("T-0001", mine, [mine.ToSummary("T-0001"), theirs.ToSummary("T-0002")]).Single();
+
+        Assert.True(view.OnTask);
+        Assert.Equal("main", view.DefaultBranch);
+        Assert.Equal(CheckoutKind.Found, view.Checkouts.Single(c => c.Path == x).Kind);
+        var other = view.Checkouts.Single(c => c.Path == y);
+        Assert.Equal(CheckoutKind.Other, other.Kind);
+        Assert.Equal(["T-0002"], other.OwnedBy);
+        Assert.Equal(CheckoutKind.Found, view.Checkouts[0].Kind);
+    }
+
+    [Fact]
+    public void SharedMissingAndDefaultBranchesAreWarningsNotErrors()
+    {
+        var (repo, _, _, _) = Layout();
+        var mine = Doc("T-0001", repo, Owning(repo, "feature/x", "gone", "main", "feature/x"));
+        var theirs = Doc("T-0002", repo, Owning(repo, "feature/x"));
+        var done = TaskDocument.Parse($"---\nid: T-0003\ntitle: t\nstate: done\nrepos:\n  - {repo}\n{Owning(repo, "feature/x")}---\n");
+        var view = RepoViews.For("T-0001", mine, [mine.ToSummary("T-0001"), theirs.ToSummary("T-0002"), done.ToSummary("T-0003")]).Single();
+
+        Assert.Equal(["feature/x", "gone", "main"], view.Branches.Select(b => b.Name));
+        Assert.Equal(["T-0002"], view.Branches[0].AlsoOwnedBy);
+        Assert.False(view.Branches[1].Exists);
+        Assert.True(view.Branches[2].IsDefault);
+    }
+
+    [Fact]
+    public void ARenamedBranchIsFoundByTheRenameRecordItsReflogCarries()
+    {
+        var (repo, _, _, _) = Layout();
+        const string later = "1111111111111111111111111111111111111111";
+        var git = Path.Combine(repo, ".git");
+        Write(Path.Combine(git, "refs", "heads", "feature", "renamed"), later + "\n");
+        Write(Path.Combine(git, "logs", "refs", "heads", "feature", "renamed"),
+            $"{"0".PadRight(40, '0')} {Sha} A <a@example.com> 1 +0000\tbranch: Created from main\n" +
+            $"{Sha} {Sha} A <a@example.com> 2 +0000\tBranch: renamed refs/heads/feature/old to refs/heads/feature/mid\n" +
+            $"{Sha} {Sha} A <a@example.com> 3 +0000\tBranch: renamed refs/heads/feature/mid to refs/heads/feature/renamed\n" +
+            $"{Sha} {later} A <a@example.com> 4 +0000\tcommit: more\n");
+        var mine = Doc("T-0001", repo, Owning(repo, "feature/old"));
+
+        Assert.Equal(["feature/renamed"], GitWorktreeScanner.RenamedTo(repo, "feature/old", Sha));
+        var view = RepoViews.For("T-0001", mine, [mine.ToSummary("T-0001")]).Single();
+        Assert.Equal(["feature/renamed"], view.Branches.Single().RenamedTo);
+    }
+
+    [Fact]
+    public void ADeletedBranchGetsNoGuessWhenSeveralBranchesSharedItsCommit()
+    {
+        var (repo, _, _, _) = Layout();
+        // main and feature/x are both at Sha; main is the default, so feature/x would be the one guess.
+        Assert.Equal(["feature/x"], GitWorktreeScanner.RenamedTo(repo, "gone", Sha));
+        Write(Path.Combine(repo, ".git", "refs", "heads", "feature", "z"), Sha + "\n");
+        Assert.Empty(GitWorktreeScanner.RenamedTo(repo, "gone", Sha));
+    }
+
+    [Fact]
+    public void ARecordedWorktreeThatMovedBranchSaysWhereItIsNow()
+    {
+        var (repo, x, _, _) = Layout();
+        var mine = Doc("T-0001", repo, $"worktrees:\n  - path: {x}\n    repo: {repo}\n    provider: git-worktree\n    branch: feature/old\n");
+        var view = RepoViews.For("T-0001", mine, [mine.ToSummary("T-0001")]).Single();
+        var c = view.Checkouts.Single(c => c.Path == x);
+        Assert.Equal(CheckoutKind.Recorded, c.Kind);
+        Assert.Equal("feature/x", c.NowOn);
+        Assert.Equal(OwnedBranchSource.Worktree, view.Branches.Single().Source);
+    }
+
+    [Fact]
+    public void AWorktreeOfARepoTheTaskDroppedStillShowsUnderItsRepo()
+    {
+        var (repo, x, _, _) = Layout();
+        var other = Dir("src", "other");
+        var mine = Doc("T-0001", other, $"worktrees:\n  - path: {x}\n    repo: {repo}\n    provider: git-worktree\n    branch: feature/x\n");
+        var views = RepoViews.For("T-0001", mine, [mine.ToSummary("T-0001")]);
+        Assert.Equal(2, views.Count);
+        Assert.False(views[1].OnTask);
+        Assert.Equal(x, views[1].Checkouts.Single(c => c.Kind == CheckoutKind.Recorded).Path);
+    }
+
+    [Fact]
+    public void LocalBranchesComeFromLooseAndPackedRefs()
+    {
+        var (repo, _, _, _) = Layout();
+        Write(Path.Combine(repo, ".git", "packed-refs"), $"{Sha} refs/heads/packed\n{Sha} refs/heads/feature/x\n{Sha} refs/tags/v1\n");
+        var names = GitWorktreeScanner.LocalBranches(repo).Select(b => b.Name).ToList();
+        Assert.Equal(["feature/x", "main", "packed"], names);
+        var claimable = RepoViews.BranchesToClaim("T-0001", Doc("T-0001", repo, Owning(repo, "packed")), repo, []);
+        Assert.True(claimable.Single(b => b.Name == "main").IsDefault);
+        Assert.True(claimable.Single(b => b.Name == "packed").Owned);
+    }
+
+    [Fact]
+    public void ReleaseAndRenameChangeOnlyTheirEntries()
+    {
+        var text = "---\nid: T-0001\ntitle: t\nstate: active\nbranches:\n  - repo: C:\\git\\shop\n    name: a\n    note: kept\n  - repo: C:\\git\\shop\n    name: a\n  - repo: C:\\git\\shop\n    name: b\n---\n";
+        var doc = TaskDocument.Parse(text);
+        Assert.True(doc.RenameBranch("c:\\git\\SHOP", "a", "c", Sha));
+        Assert.Equal(["c", "b"], doc.Branches.Select(b => b.Name));
+        Assert.Contains("note: kept", doc.Serialize());
+        Assert.Equal(Sha, doc.Branches[0].Seen);
+        Assert.True(doc.RemoveBranch("C:\\git\\shop", "b"));
+        Assert.False(doc.RemoveBranch("C:\\git\\shop", "b"));
+        Assert.True(doc.RemoveBranch("C:\\git\\shop", "c"));
+        Assert.DoesNotContain("branches:", doc.Serialize());
+    }
+
     [Fact]
     public void BranchesRoundTripAndHandEditsNeverThrow()
     {

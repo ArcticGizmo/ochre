@@ -1013,6 +1013,85 @@ span.head-end {
   min-width: 0;
 }
 
+/* The Repos card (ADR 0027): a repo, the branches the task owns in it, then its checkouts. */
+.repo-block + .repo-block {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.repo-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.owned-branches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 4px 0 4px 2px;
+  font-size: 12.5px;
+}
+
+.owned-branch {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.owned-branch.trouble {
+  border-color: color-mix(in srgb, var(--warn) 60%, transparent);
+  color: var(--warn);
+}
+
+.repo-block .warn-line {
+  margin: 4px 0;
+}
+
+.checkouts {
+  margin: 2px 0 0 14px;
+}
+
+/* The path gives way; names, owners and actions keep to one line. */
+.repo-row > button,
+.repo-row > .muted,
+.checkouts li > code,
+.checkouts li > .muted,
+.checkouts li > button,
+.checkouts li > .kind {
+  flex: none;
+  white-space: nowrap;
+}
+
+.others-toggle {
+  margin: 4px 0 0 14px;
+  font-size: 12.5px;
+}
+
+.checkouts.others {
+  opacity: 0.85;
+}
+
+.claim-filter {
+  width: 100%;
+  margin: 4px 0 8px;
+}
+
+.claim-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.claim-list label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+}
+
 .kind {
   font-size: 11px;
   text-transform: uppercase;

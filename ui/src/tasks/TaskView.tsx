@@ -9,7 +9,6 @@ import { SessionView } from '../sessions/SessionView';
 import { StartAgentDialog } from '../sessions/StartAgentDialog';
 import { LinkAgentDialog } from '../sessions/LinkAgentDialog';
 import { AgentRow } from '../sessions/AgentRow';
-import { LinkWorktreeDialog } from '../worktrees/LinkWorktreeDialog';
 import { NewWorktreeDialog } from '../worktrees/NewWorktreeDialog';
 import { useWorktreeProviders } from '../worktrees/useWorktreeProviders';
 import { useSessions } from '../sessions/useSessions';
@@ -44,7 +43,6 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
   const [deleting, setDeleting] = useState(false);
   const [startingAgent, setStartingAgent] = useState(false);
   const [addingWorktree, setAddingWorktree] = useState(false);
-  const [linkingWorktree, setLinkingWorktree] = useState(false);
   const [linkingAgent, setLinkingAgent] = useState(false);
   const providers = useWorktreeProviders();
   const [parking, setParking] = useState(false);
@@ -208,9 +206,6 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
                   <button className="link" onClick={() => setAddingWorktree(true)}>
                     New worktree…
                   </button>
-                  <button className="link" onClick={() => setLinkingWorktree(true)}>
-                    Link worktree…
-                  </button>
                 </>
               )}
               <button className="link icon-only" aria-label="Add a repo" title="Add a repo" onClick={() => setAddingRepo(true)}>
@@ -221,7 +216,7 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
             </span>
           }
         >
-          <TaskFolders taskId={task.id} repos={task.repos} worktrees={task.worktrees} statuses={folderStatuses} ctx={ctx} onSaveRepos={(repos) => update({ repos })} />
+          <TaskFolders taskId={task.id} repos={task.repos} statuses={folderStatuses} ctx={ctx} onSaveRepos={(repos) => update({ repos })} />
         </SectionShell>
       ),
     },
@@ -583,8 +578,6 @@ export function TaskView({ id, openSession, onOpenSession, sections, agentsActio
         providers={providers}
         onClose={() => setAddingWorktree(false)}
       />
-
-      <LinkWorktreeDialog open={linkingWorktree} taskId={task.id} repos={task.repos} onClose={() => setLinkingWorktree(false)} />
 
       <LinkAgentDialog open={linkingAgent} taskId={task.id} onClose={() => setLinkingAgent(false)} />
 

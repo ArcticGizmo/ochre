@@ -252,6 +252,35 @@ public sealed partial class TaskDocument
         return true;
     }
 
+    /// <summary>Stops owning a branch: every entry for it in that repo goes, hand-written duplicates included. False
+    /// when the task didn't list it.</summary>
+    public bool RemoveBranch(string repo, string name)
+    {
+        if (!_front.Children.TryGetValue(new YamlScalarNode("branches"), out var node) || node is not YamlSequenceNode seq) return false;
+        var matches = seq.Children.OfType<YamlMappingNode>()
+            .Where(m => string.Equals(Scalar(m, "repo"), repo, StringComparison.OrdinalIgnoreCase) && Scalar(m, "name") == name).ToList();
+        if (matches.Count == 0) return false;
+        foreach (var m in matches) seq.Children.Remove(m);
+        if (seq.Children.Count == 0) Remove("branches");
+        _frontDirty = true;
+        return true;
+    }
+
+    /// <summary>Points an owned branch at its new name (it was renamed), keeping any other keys of the entry. False
+    /// when the task didn't list it.</summary>
+    public bool RenameBranch(string repo, string from, string to, string? seen)
+    {
+        if (!_front.Children.TryGetValue(new YamlScalarNode("branches"), out var node) || node is not YamlSequenceNode seq) return false;
+        var matches = seq.Children.OfType<YamlMappingNode>()
+            .Where(m => string.Equals(Scalar(m, "repo"), repo, StringComparison.OrdinalIgnoreCase) && Scalar(m, "name") == from).ToList();
+        if (matches.Count == 0) return false;
+        matches[0].Children[new YamlScalarNode("name")] = new YamlScalarNode(SingleLine(to));
+        if (seen is not null) matches[0].Children[new YamlScalarNode("seen")] = new YamlScalarNode(SingleLine(seen));
+        foreach (var extra in matches.Skip(1)) seq.Children.Remove(extra);
+        _frontDirty = true;
+        return true;
+    }
+
     public ParkNote? Park
     {
         get

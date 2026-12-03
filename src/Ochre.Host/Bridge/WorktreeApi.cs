@@ -85,39 +85,62 @@ internal static class WorktreeApi
             return new Ack();
         });
 
-        bridge.Handle("worktrees.existing", j.ExistingWorktreesRequest, j.ExistingWorktreesDto, async r =>
+        // The Repos card (ADR 0027): each repo's checkouts with their owners, and the task's branches with what's wrong
+        // with them. Read fresh each time; nothing here changes the task.
+        bridge.Handle("tasks.repos", j.TaskIdRequest, j.IReadOnlyListRepoViewDto, async r =>
         {
-            var (doc, repo) = TaskRepo(r.TaskId, r.Repo, store);
-            var (found, problems) = await Existing(doc, repo, modules).ConfigureAwait(true);
-            return new ExistingWorktreesDto(
-                found.Select(c => new ExistingWorktreeDto(c.Worktree.Path, c.Worktree.Branch, c.Provider.Id, c.Provider.Name, c.Worktree.Key, c.Worktree.Unavailable)).ToList(),
-                problems);
+            if (!TaskStore.IsTaskId(r.Id)) throw new BridgeRejectException("invalid task id");
+            var doc = store.Get(r.Id) ?? throw new BridgeRejectException("no such task");
+            var views = await Task.Run(() => RepoViews.For(r.Id, doc, store.List())).ConfigureAwait(true);
+            var dtos = new List<RepoViewDto>();
+            foreach (var v in views)
+            {
+                var labels = v.Exists ? await Labels(v.Repo, modules).ConfigureAwait(true) : new Dictionary<string, string>();
+                dtos.Add(new RepoViewDto(v.Repo, v.OnTask, v.Exists, v.Branch, v.DefaultBranch,
+                    v.Checkouts.Select(c => new RepoCheckoutDto(c.Path, c.Branch, c.Exists, KindWord(c.Kind), Label(c, labels, modules), c.Recorded is { } w ? ToDto(w) : null, c.OwnedBy, c.NowOn)).ToList(),
+                    v.Branches.Select(b => new OwnedBranchDto(b.Name, b.Source == OwnedBranchSource.Claimed, b.Exists, b.IsDefault, b.AlsoOwnedBy, b.RenamedTo)).ToList()));
+            }
+            return (IReadOnlyList<RepoViewDto>)dtos;
         });
 
-        // The folder must be one the providers list for the repo now: the renderer only picks from that list.
-        bridge.Handle("worktrees.link", j.LinkWorktreeRequest, j.WorktreeDto, async r =>
+        bridge.Handle("tasks.repoBranches", j.RepoBranchesRequest, j.IReadOnlyListRepoBranchDto, async r =>
         {
             var (doc, repo) = TaskRepo(r.TaskId, r.Repo, store);
-            var (found, problems) = await Existing(doc, repo, modules).ConfigureAwait(true);
-            if (problems.Count > 0) throw new BridgeRejectException($"not every kind of worktree could be checked, so this one can't be linked yet: {problems[0]}");
-            var pick = found.FirstOrDefault(c => ExistingWorktrees.SamePath(c.Worktree.Path, r.Path))
-                ?? throw new BridgeRejectException("that folder isn't a worktree of this repo that the task can link");
-            if (pick.Worktree.Unavailable is { } why) throw new BridgeRejectException($"it can't be linked: {why}");
-            var worktree = new TaskWorktree(pick.Worktree.Path, repo, pick.Provider.Id, pick.Worktree.Branch, DateTimeOffset.UtcNow, pick.Worktree.Key);
-            try
+            var list = await Task.Run(() => RepoViews.BranchesToClaim(r.TaskId, doc, repo, store.List())).ConfigureAwait(true);
+            return (IReadOnlyList<RepoBranchDto>)list.Select(b => new RepoBranchDto(b.Name, b.IsDefault, b.Owned, b.OwnedBy)).ToList();
+        });
+
+        bridge.Handle("tasks.releaseBranch", j.ReleaseBranchRequest, j.Ack, async r =>
+        {
+            if (!TaskStore.IsTaskId(r.TaskId)) throw new BridgeRejectException("invalid task id");
+            var doc = store.Get(r.TaskId) ?? throw new BridgeRejectException("no such task");
+            var owned = doc.Branches.FirstOrDefault(b => string.Equals(b.Repo, r.Repo, StringComparison.OrdinalIgnoreCase) && b.Name == r.Branch)
+                ?? throw new BridgeRejectException("the task doesn't list that branch");
+            await Recording(r.TaskId, store, d => d.RemoveBranch(owned.Repo, owned.Name) ? $"released branch {owned.Name} in {Path.GetFileName(owned.Repo)}" : null).ConfigureAwait(true);
+            TaskFolders.Forget(owned.Repo);
+            return new Ack();
+        });
+
+        // A rename points the entry at a branch the repo has now; the host reads its tip again.
+        bridge.Handle("tasks.renameBranch", j.RenameBranchRequest, j.Ack, async r =>
+        {
+            if (!TaskStore.IsTaskId(r.TaskId)) throw new BridgeRejectException("invalid task id");
+            var doc = store.Get(r.TaskId) ?? throw new BridgeRejectException("no such task");
+            var owned = doc.Branches.FirstOrDefault(b => string.Equals(b.Repo, r.Repo, StringComparison.OrdinalIgnoreCase) && b.Name == r.From)
+                ?? throw new BridgeRejectException("the task doesn't list that branch");
+            if (!Core.Git.GitWorktreeScanner.IsValidBranchName(r.To)) throw new BridgeRejectException("that isn't a branch name");
+            var tip = await Task.Run(() => Core.Git.GitWorktreeScanner.BranchTip(owned.Repo, r.To)).ConfigureAwait(true)
+                ?? throw new BridgeRejectException($"{Path.GetFileName(owned.Repo)} has no branch {r.To}");
+            await Recording(r.TaskId, store, d =>
             {
-                await store.UpdateAsync(r.TaskId, UserAuthor, d =>
-                {
-                    if (d.Worktrees.Any(w => ExistingWorktrees.SamePath(w.Path, worktree.Path))) return null;
-                    d.AddWorktree(worktree);
-                    return $"linked worktree {worktree.Branch ?? worktree.Path} ({pick.Provider.Id})";
-                }).ConfigureAwait(true);
-            }
-            catch (Exception ex) when (ex is KeyNotFoundException or TaskFormatException)
-            {
-                throw new BridgeRejectException($"the task couldn't record the worktree: {ex.Message}");
-            }
-            return ToDto(worktree);
+                // Already owning the new name: the old entry just goes.
+                var changed = d.Branches.Any(b => string.Equals(b.Repo, owned.Repo, StringComparison.OrdinalIgnoreCase) && b.Name == r.To)
+                    ? d.RemoveBranch(owned.Repo, r.From)
+                    : d.RenameBranch(owned.Repo, r.From, r.To, tip);
+                return changed ? $"branch {r.From} is now {r.To} in {Path.GetFileName(owned.Repo)}" : null;
+            }).ConfigureAwait(true);
+            TaskFolders.Forget(owned.Repo);
+            return new Ack();
         });
 
         // Where the page should take a path (an agent's folder): the task folder holding it, or the checkout of a task
@@ -184,30 +207,50 @@ internal static class WorktreeApi
         return (doc, match);
     }
 
-    // Every running provider's answer, merged so each folder has one owner; a provider that can't answer is a problem
-    // rather than a failure, so the others still show.
-    private sealed record Found(IWorktreeProvider Provider, ExistingWorktree Worktree);
-
-    private static async Task<(IReadOnlyList<Found> Found, IReadOnlyList<string> Problems)> Existing(
-        TaskDocument doc, string repo, ModuleHost modules)
+    // What each running provider calls the repo's checkouts, merged so a sprig slot reads as one rather than as a
+    // plain git worktree (ADR 0025). A provider that can't answer just labels nothing.
+    private static async Task<Dictionary<string, string>> Labels(string repo, ModuleHost modules)
     {
-        var providers = modules.WorktreeProviders;
         var listed = new List<ClaimedWorktree>();
-        var problems = new List<string>();
-        foreach (var p in providers)
+        foreach (var p in modules.WorktreeProviders)
         {
             try
             {
                 var found = await p.ExistingAsync(repo, CancellationToken.None).ConfigureAwait(true);
                 listed.AddRange(found.Select(w => new ClaimedWorktree(p.Id, w)));
             }
-            catch (WorktreeException ex)
+            catch (WorktreeException)
             {
-                problems.Add($"{p.Name}: {ex.Message}");
             }
         }
-        var merged = ExistingWorktrees.Merge(listed, TaskFolders.Of(doc).Select(f => f.Path));
-        return (merged.Select(c => new Found(providers.First(p => p.Id == c.Provider), c.Worktree)).ToList(), problems);
+        var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in ExistingWorktrees.Merge(listed, []))
+            labels[c.Worktree.Path] = modules.WorktreeProvider(c.Provider)?.Name ?? "Worktree";
+        return labels;
+    }
+
+    private static string Label(RepoCheckout c, Dictionary<string, string> labels, ModuleHost modules) =>
+        c.Recorded is { } w && modules.WorktreeProvider(w.Provider) is { } p ? p.Name
+        : labels.TryGetValue(c.Path, out var label) ? label
+        : "Git worktree";
+
+    private static string KindWord(CheckoutKind k) => k switch
+    {
+        CheckoutKind.Recorded => "recorded",
+        CheckoutKind.Found => "found",
+        _ => "other",
+    };
+
+    private static async Task Recording(string taskId, TaskStore store, Func<TaskDocument, string?> change)
+    {
+        try
+        {
+            await store.UpdateAsync(taskId, UserAuthor, change).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is KeyNotFoundException or TaskFormatException)
+        {
+            throw new BridgeRejectException($"the task couldn't be updated: {ex.Message}");
+        }
     }
 
     private static (string Id, string Repo, IWorktreeProvider Provider, string Branch) Check(WorktreeRequest r, TaskStore store, ModuleHost modules)

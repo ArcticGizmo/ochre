@@ -33,24 +33,6 @@ public sealed record WorktreePathRequest(string TaskId, string Path);
 /// <param name="RemoveDescription">What removing does to the folder, from its provider.</param>
 public sealed record WorktreeCheckDto(bool Exists, string? Branch, int Changed, int? UnpushedCommits, int RunningAgents, bool ProviderRunning, bool CanDiscardChanges, string RemoveLabel, string RemoveDescription);
 
-/// <param name="Repo">One of the task's repos.</param>
-public sealed record ExistingWorktreesRequest(string TaskId, string Repo);
-
-/// <param name="Provider">The provider that would own it on the task, and remove it.</param>
-/// <param name="ProviderName">That provider's name ("Sprig slot").</param>
-/// <param name="Branch">What it has checked out; null when detached.</param>
-/// <param name="Key">The provider's own name for it, e.g. a sprig workspace key.</param>
-/// <param name="Unavailable">Why it can't be linked (a free sprig slot); null when it can.</param>
-public sealed record ExistingWorktreeDto(string Path, string? Branch, string Provider, string ProviderName, string? Key, string? Unavailable);
-
-/// <param name="Worktrees">The repo's checkouts the task doesn't have yet.</param>
-/// <param name="Problems">Providers that couldn't answer. Nothing can be linked until they can, so a sprig slot is never recorded as a plain worktree.</param>
-public sealed record ExistingWorktreesDto(IReadOnlyList<ExistingWorktreeDto> Worktrees, IReadOnlyList<string> Problems);
-
-/// <param name="Repo">One of the task's repos.</param>
-/// <param name="Path">One of the folders worktrees.existing listed for that repo.</param>
-public sealed record LinkWorktreeRequest(string TaskId, string Repo, string Path);
-
 /// <summary>A branch the task owns (ADR 0027).</summary>
 public sealed record BranchDto(string Repo, string Name);
 
@@ -72,6 +54,37 @@ public sealed record UnownedCheckoutDto(string Path, string Repo, string? Branch
 /// <param name="Repo">One of the task's repos.</param>
 /// <param name="Branch">A local branch of that repo.</param>
 public sealed record ClaimBranchRequest(string TaskId, string Repo, string Branch);
+
+/// <param name="Branch">A branch the task owns in that repo.</param>
+public sealed record ReleaseBranchRequest(string TaskId, string Repo, string Branch);
+
+/// <param name="From">A branch the task owns that the repo no longer has.</param>
+/// <param name="To">A local branch of the repo, usually one <c>RenamedTo</c> suggested.</param>
+public sealed record RenameBranchRequest(string TaskId, string Repo, string From, string To);
+
+public sealed record RepoBranchesRequest(string TaskId, string Repo);
+
+/// <param name="Owned">This task owns it already.</param>
+/// <param name="OwnedBy">Other open tasks that own it.</param>
+public sealed record RepoBranchDto(string Name, bool IsDefault, bool Owned, IReadOnlyList<string> OwnedBy);
+
+/// <param name="Kind">"recorded" (a worktree the task records), "found" (on a branch the task owns) or "other".</param>
+/// <param name="Label">What kind of checkout it is, from the module that manages it ("Git worktree", "Sprig slot").</param>
+/// <param name="Recorded">The task's entry for it, when it records it.</param>
+/// <param name="OwnedBy">For another checkout: the other open tasks that own its branch.</param>
+/// <param name="NowOn">A recorded worktree has moved off the branch it was made on: what it's on now.</param>
+public sealed record RepoCheckoutDto(string Path, string? Branch, bool Exists, string Kind, string Label, WorktreeDto? Recorded, IReadOnlyList<string> OwnedBy, string? NowOn);
+
+/// <param name="Claimed">In the task's branches list, so it can be released; false for a recorded worktree's branch.</param>
+/// <param name="Exists">The repo has it now.</param>
+/// <param name="IsDefault">The repo's default branch, which every task on the repo shares.</param>
+/// <param name="AlsoOwnedBy">Other open tasks that own it too.</param>
+/// <param name="RenamedTo">When it's gone: the branches that held its last seen commit.</param>
+public sealed record OwnedBranchDto(string Name, bool Claimed, bool Exists, bool IsDefault, IReadOnlyList<string> AlsoOwnedBy, IReadOnlyList<string> RenamedTo);
+
+/// <param name="OnTask">One of the task's repos; false for the repo of a recorded worktree the task no longer lists.</param>
+/// <param name="Branch">What its main checkout has checked out.</param>
+public sealed record RepoViewDto(string Repo, bool OnTask, bool Exists, string? Branch, string? DefaultBranch, IReadOnlyList<RepoCheckoutDto> Checkouts, IReadOnlyList<OwnedBranchDto> Branches);
 
 /// <param name="DiscardChanges">Remove it even with uncommitted changes (the user saw the count).</param>
 /// <param name="DeleteBranch">Also delete its branch.</param>

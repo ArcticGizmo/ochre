@@ -249,25 +249,6 @@ export interface EditorWriteRequest {
 
 export type Empty = Record<string, never>;
 
-export interface ExistingWorktreeDto {
-  path: string;
-  branch: string | null;
-  provider: string;
-  providerName: string;
-  key: string | null;
-  unavailable: string | null;
-}
-
-export interface ExistingWorktreesDto {
-  worktrees: ExistingWorktreeDto[];
-  problems: string[];
-}
-
-export interface ExistingWorktreesRequest {
-  taskId: string;
-  repo: string;
-}
-
 export interface FolderCompleteRequest {
   text: string;
 }
@@ -458,12 +439,6 @@ export interface LinkDto {
   summary: string | null;
 }
 
-export interface LinkWorktreeRequest {
-  taskId: string;
-  repo: string;
-  path: string;
-}
-
 export interface LocateFolderRequest {
   taskId: string;
   path: string;
@@ -517,6 +492,15 @@ export interface OpenTerminalRequest {
 export interface OpenUrlRequest {
   url: string;
   newWindow: boolean;
+}
+
+export interface OwnedBranchDto {
+  name: string;
+  claimed: boolean;
+  exists: boolean;
+  isDefault: boolean;
+  alsoOwnedBy: string[];
+  renamedTo: string[];
 }
 
 export interface ParkDto {
@@ -574,11 +558,24 @@ export interface QuestionOptionDto {
   description: string;
 }
 
+export interface ReleaseBranchRequest {
+  taskId: string;
+  repo: string;
+  branch: string;
+}
+
 export interface RemoveWorktreeRequest {
   taskId: string;
   path: string;
   discardChanges: boolean;
   deleteBranch: boolean;
+}
+
+export interface RenameBranchRequest {
+  taskId: string;
+  repo: string;
+  from: string;
+  to: string;
 }
 
 export interface RenameSectionRequest {
@@ -590,6 +587,39 @@ export interface RenameSectionRequest {
 export interface RenameSessionRequest {
   id: string;
   name: string;
+}
+
+export interface RepoBranchDto {
+  name: string;
+  isDefault: boolean;
+  owned: boolean;
+  ownedBy: string[];
+}
+
+export interface RepoBranchesRequest {
+  taskId: string;
+  repo: string;
+}
+
+export interface RepoCheckoutDto {
+  path: string;
+  branch: string | null;
+  exists: boolean;
+  kind: string;
+  label: string;
+  recorded: WorktreeDto | null;
+  ownedBy: string[];
+  nowOn: string | null;
+}
+
+export interface RepoViewDto {
+  repo: string;
+  onTask: boolean;
+  exists: boolean;
+  branch: string | null;
+  defaultBranch: string | null;
+  checkouts: RepoCheckoutDto[];
+  branches: OwnedBranchDto[];
 }
 
 export interface RespondRequest {
@@ -1159,11 +1189,13 @@ export interface Requests {
   'worktrees.create': { req: WorktreeRequest; res: WorktreeDto };
   'worktrees.check': { req: WorktreePathRequest; res: WorktreeCheckDto };
   'worktrees.remove': { req: RemoveWorktreeRequest; res: Ack };
-  'worktrees.existing': { req: ExistingWorktreesRequest; res: ExistingWorktreesDto };
-  'worktrees.link': { req: LinkWorktreeRequest; res: WorktreeDto };
   'worktrees.unlink': { req: WorktreePathRequest; res: Ack };
   'tasks.locateFolder': { req: LocateFolderRequest; res: LocatedFolderDto };
   'tasks.claimBranch': { req: ClaimBranchRequest; res: Ack };
+  'tasks.releaseBranch': { req: ReleaseBranchRequest; res: Ack };
+  'tasks.renameBranch': { req: RenameBranchRequest; res: Ack };
+  'tasks.repoBranches': { req: RepoBranchesRequest; res: RepoBranchDto[] };
+  'tasks.repos': { req: TaskIdRequest; res: RepoViewDto[] };
   'window.get': { req: Empty; res: WindowInfo };
   'window.setTask': { req: WindowTaskRequest; res: Ack };
   'window.setUnsaved': { req: WindowUnsavedRequest; res: Ack };

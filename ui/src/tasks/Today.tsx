@@ -122,15 +122,13 @@ export function Today({ tasks, live, folderStatuses, onOpenTask, onOpenAgent, on
                     <FolderStatus statuses={folderStatuses} taskId={t.id} path={r} />
                   </span>
                 ))}
-                {t.worktrees
-                  .filter((w) => w.exists)
-                  .map((w) => (
-                    <span key={w.path} className="folder-ref">
-                      <span className="kind">worktree</span>
-                      <PathText path={w.path} />
-                      <FolderStatus statuses={folderStatuses} taskId={t.id} path={w.path} />
-                    </span>
-                  ))}
+                {[...t.worktrees.filter((w) => w.exists).map((w) => w.path), ...t.checkouts.map((c) => c.path)].map((path) => (
+                  <span key={path} className="folder-ref">
+                    <span className="kind">worktree</span>
+                    <PathText path={path} />
+                    <FolderStatus statuses={folderStatuses} taskId={t.id} path={path} />
+                  </span>
+                ))}
               </div>
             </div>
           )}
